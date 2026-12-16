@@ -198,7 +198,30 @@ MonoBehaviour:
       - rid: 6907809724832415784
       - rid: 6907809724832415785
     m_RuntimeSettings:
-      m_List: []
+      m_List:
+      - rid: 6907809724832415750
+      - rid: 6907809724832415752
+      - rid: 6907809724832415754
+      - rid: 6907809724832415755
+      - rid: 6907809724832415758
+      - rid: 6907809724832415759
+      - rid: 6907809724832415760
+      - rid: 6907809724832415761
+      - rid: 6907809724832415762
+      - rid: 6907809724832415763
+      - rid: 6907809724832415764
+      - rid: 6907809724832415765
+      - rid: 6907809724832415769
+      - rid: 6907809724832415770
+      - rid: 6907809724832415771
+      - rid: 6907809724832415774
+      - rid: 6907809724832415775
+      - rid: 6907809724832415779
+      - rid: 6907809724832415780
+      - rid: 6907809724832415781
+      - rid: 6907809724832415782
+      - rid: 6907809724832415783
+      - rid: 6907809724832415784
   renderingLayerNames:
   - Default
   lightLayerName0: 
@@ -554,7 +577,7 @@ MonoBehaviour:
       type: {class: HDRPDefaultVolumeProfileSettings, ns: UnityEngine.Rendering.HighDefinition, asm: Unity.RenderPipelines.HighDefinition.Runtime}
       data:
         m_Version: 0
-        m_VolumeProfile: {fileID: 0}
+        m_VolumeProfile: {fileID: 11400000, guid: e9c6e92313c30012195307475ee034af, type: 2}
     - rid: 6907809724832415766
       type: {class: HDRPRayTracingResources, ns: UnityEngine.Rendering.HighDefinition, asm: Unity.RenderPipelines.HighDefinition.Runtime}
       data:

@@ -27,7 +27,7 @@ namespace BlightedHorizon
 
 		private CustomPassVolume pass;
 
-		private FullScreenCustomPass full;
+		private ArcadeCustomPass full;
 
 		private Material mat;
 
@@ -71,11 +71,10 @@ namespace BlightedHorizon
 				pass.isGlobal = true;
 				pass.injectionPoint = CustomPassInjectionPoint.BeforePostProcess;
 				pass.priority = 10f;
-				full = new FullScreenCustomPass
+				full = new ArcadeCustomPass
 				{
 					name = "Contours et aplats",
-					fullscreenPassMaterial = mat,
-					fetchColorBuffer = true,
+					material = mat,
 					targetColorBuffer = CustomPass.TargetBuffer.Camera,
 					targetDepthBuffer = CustomPass.TargetBuffer.None
 				};

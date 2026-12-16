@@ -222,6 +222,7 @@ namespace BlightedHorizon
 			cam.farClipPlane = 100f;
 			HDAdditionalCameraData hDAdditionalCameraData = gameObject3.AddComponent<HDAdditionalCameraData>();
 			hDAdditionalCameraData.antialiasing = HDAdditionalCameraData.AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+			hDAdditionalCameraData.stopNaNs = true;
 			hDAdditionalCameraData.customRenderingSettings = true;
 			string[] array3 = new string[10] { "MotionBlur", "DepthOfField", "Decals", "AtmosphericScattering", "Volumetrics", "FilmGrain", "ChromaticAberration", "LensDistortion", "Vignette", "Dithering" };
 			for (i = 0; i < array3.Length; i++)

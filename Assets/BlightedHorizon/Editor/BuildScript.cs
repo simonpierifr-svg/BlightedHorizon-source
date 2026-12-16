@@ -1,6 +1,7 @@
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace BlightedHorizon.EditorTools
 {
@@ -15,6 +16,12 @@ namespace BlightedHorizon.EditorTools
 
         static void Build(BuildTarget target, string defaultPath)
         {
+            if (target == BuildTarget.StandaloneLinux64)
+            {
+                // HDRP n'accepte que Vulkan sous Linux.
+                PlayerSettings.SetUseDefaultGraphicsAPIs(target, false);
+                PlayerSettings.SetGraphicsAPIs(target, new[] { GraphicsDeviceType.Vulkan });
+            }
             string outPath = System.Environment.GetEnvironmentVariable("BH_OUT");
             if (string.IsNullOrEmpty(outPath)) outPath = defaultPath;
             var opts = new BuildPlayerOptions

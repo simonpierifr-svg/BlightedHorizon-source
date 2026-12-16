@@ -24,6 +24,9 @@ Shader "FullScreen/BlightedHorizon/Arcade"
     float _Vivacite;
     float _Distance;
 
+    // copie de l'image de la caméra fournie par ArcadeCustomPass
+    TEXTURE2D_X(_ArcadeSource);
+
     float EyeDepthAt(int2 p)
     {
         p = clamp(p, int2(0, 0), int2(_ScreenSize.xy) - 1);
@@ -43,7 +46,8 @@ Shader "FullScreen/BlightedHorizon/Arcade"
         UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(varyings);
         int2 ps = int2(varyings.positionCS.xy);
         float rawDepth = LoadCameraDepth(ps);
-        float3 col = CustomPassLoadCameraColor(varyings.positionCS.xy, 0);
+        float3 col = LOAD_TEXTURE2D_X(_ArcadeSource, ps).rgb;
+        if (any(!isfinite(col))) col = 0.0;
 
         // ciel : pas de contours ni de paliers
         if (rawDepth <= 0.0)
@@ -51,15 +55,17 @@ Shader "FullScreen/BlightedHorizon/Arcade"
 
         float d = LinearEyeDepth(rawDepth, _ZBufferParams);
 
-        // --- aplats : quantification douce de la luminance (en espace exposé)
-        float expo = GetCurrentExposureMultiplier();
-        float3 c = col * expo;
-        float lum = max(Luminance(c), 1e-4);
+        // --- aplats : quantification douce de la luminance.
+        // Le tampon couleur de HDRP est déjà « pré-exposé » (valeurs proches de l'affichage) : on travaille directement dessus.
+        float3 c = col;
+        float lum = Luminance(c);
+        if (lum < 1e-5) return float4(col, 1);
         float steps = max(2.0, _Paliers);
         float q = lum * steps;
         float band = floor(q) + smoothstep(0.35, 0.65, frac(q));
-        float lumQ = max(band / steps, 0.04);
-        float3 cel = c * (lumQ / lum);
+        float lumQ = max(band / steps, 0.5 / steps);
+        // pas d'éclaircissement excessif des zones sombres
+        float3 cel = c * min(lumQ / lum, 2.0);
         c = lerp(c, cel, _Aplats * saturate(1.0 - d / (_Distance * 2.0)));
 
         // --- vivacité (saturation)
@@ -67,7 +73,7 @@ Shader "FullScreen/BlightedHorizon/Arcade"
         c = lerp(l2.xxx, c, 1.0 + _Vivacite);
 
         // --- contours : profondeur + normales (croix de Roberts sur 1 px, élargie au loin)
-        int r = d < 25.0 ? 1 : 1;
+        const int r = 1;
         float d1 = EyeDepthAt(ps + int2( r,  r));
         float d2 = EyeDepthAt(ps + int2(-r, -r));
         float d3 = EyeDepthAt(ps + int2( r, -r));
@@ -90,7 +96,9 @@ Shader "FullScreen/BlightedHorizon/Arcade"
         float3 ink = c * 0.12 + float3(0.01, 0.008, 0.012);
         c = lerp(c, ink, edge);
 
-        return float4(c / max(expo, 1e-6), 1);
+        c = max(c, 0.0);
+        if (any(!isfinite(c))) c = col;
+        return float4(c, 1);
     }
 
     ENDHLSL

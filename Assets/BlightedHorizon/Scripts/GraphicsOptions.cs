@@ -39,7 +39,7 @@ namespace BlightedHorizon
 
 		public float brightness;
 
-		public bool motionBlur = true;
+		public bool motionBlur;
 
 		public bool headBob = true;
 
@@ -128,7 +128,7 @@ namespace BlightedHorizon
 			sensitivity = PlayerPrefs.GetFloat("souris", 0.11f);
 			volume = PlayerPrefs.GetFloat("audio.volume", 1f);
 			brightness = PlayerPrefs.GetFloat("gfx.luminosite", 0f);
-			motionBlur = PlayerPrefs.GetInt("gfx.flou", 1) == 1;
+			motionBlur = PlayerPrefs.GetInt("gfx.flou", 0) == 1;
 			headBob = PlayerPrefs.GetInt("jeu.balancement", 1) == 1;
 		}
 
@@ -255,6 +255,8 @@ namespace BlightedHorizon
 				HDAdditionalCameraData component10 = main.GetComponent<HDAdditionalCameraData>();
 				if (component10 != null)
 				{
+					// une valeur invalide (NaN) d'un pixel ne doit pas noircir l'image via l'exposition automatique et le flou lumineux
+					component10.stopNaNs = true;
 					component10.allowDynamicResolution = scale > 0;
 					component10.allowDeepLearningSuperSampling = true;
 					component10.allowFidelityFX2SuperResolution = true;

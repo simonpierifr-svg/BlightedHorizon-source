@@ -284,7 +284,7 @@ namespace BlightedHorizon
 
 		public static string Key(string k)
 		{
-			return "<mark=#F2C53DF2 padding=\"9,9,5,5\"><color=#0B0E10><b> " + GameInput.Label(k) + " </b></color></mark>";
+			return "<mark=#F2C53D3A padding=\"9,9,5,5\"><color=#FFD75A><b> " + GameInput.Label(k) + " </b></color></mark>";
 		}
 	}
 }

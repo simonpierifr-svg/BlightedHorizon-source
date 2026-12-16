@@ -501,7 +501,7 @@ namespace BlightedHorizon
 			placeName.characterSpacing = 6f;
 			placeName.fontStyle = FontStyles.Bold;
 			placeSub = Text("Sous", rectTransform5, vector5, vector5, vector5, new Vector2(0f, -116f), new Vector2(1200f, 30f), 20f, Mute, TextAlignmentOptions.Top);
-			helpRoot = Box("Aide", parent, vector4, vector4, vector4, new Vector2(0f, 40f), new Vector2(980f, 470f), new Color(0.03f, 0.04f, 0.045f, 0.9f)).gameObject;
+			helpRoot = Box("Aide", parent, vector4, vector4, vector4, new Vector2(0f, -135f), new Vector2(980f, 470f), new Color(0.03f, 0.04f, 0.045f, 0.9f)).gameObject;
 			Box("Bandeau", helpRoot.transform, vector, vector2, vector, Vector2.zero, new Vector2(0f, 4f), UI.Accent);
 			helpText = Text("Commandes", helpRoot.transform, Vector2.zero, Vector2.one, vector4, Vector2.zero, new Vector2(-80f, -60f), 21f, Ink, TextAlignmentOptions.TopLeft);
 			helpText.lineSpacing = 26f;
@@ -686,7 +686,7 @@ namespace BlightedHorizon
 			return "<font-weight=700><size=170%>COMMANDES</size></font-weight>\n<color=#9AA6A2>Récolte, fabrique (Tab), bâtis ta base, protège-la avec une armoire à outils. Toutes les 3 nuits, une horde marche sur toi.</color>\n" + K("Z Q S D") + "  se déplacer     " + K("MAJ") + "  courir     " + K("C") + "  s'accroupir     " + K("ESPACE") + "  sauter\n" + K("1–6") + "  objet en main     " + K("CLIC") + "  utiliser, tirer     " + K("CLIC DROIT") + "  viser     " + K("R") + "  recharger\n" + K("TAB") + "  sac et fabrication     " + K("E") + "  interagir     " + K("X") + "  ramasser, démolir     " + K("T") + "  munition\n" + K("M") + "  carte     " + K("V") + "  vue     " + K("F") + "  lampe     " + K("H") + "  cette aide     " + K("F3") + "  performances     " + K("ÉCHAP") + "  pause\n<color=#C9D2CE>Corps à corps : clic = coup rapide (les coups s'enchaînent) · clic maintenu = coup chargé, repousse · clic droit = pousser · ESPACE face à un muret, une caisse ou un rocher = grimper dessus · un infecté lève les bras avant de mordre : recule ou repousse-le</color>\n<color=#9AA6A2><size=85%>Tests : N nuit · G invincible · K kit de construction · en pause : C mode créatif, S survie · une manette branchée est reconnue automatiquement</size></color>";
 			static string K(string k)
 			{
-				return "<mark=#F2C53DF2 padding=\"9,9,5,5\"><color=#0B0E10><b> " + k + " </b></color></mark>";
+				return "<mark=#F2C53D3A padding=\"9,9,5,5\"><color=#FFD75A><b> " + k + " </b></color></mark>";
 			}
 		}
 

@@ -63,8 +63,15 @@ Shader "BlightedHorizon/Particules"
         UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
         float4 c = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor * i.color;
         // source de lumière : intensité physique, suit l'exposition de la caméra ; sinon éclat constant à l'écran
-        float k = _Intensity * lerp(1.0, GetCurrentExposureMultiplier(), saturate(_UseExposure));
+        // (pas de lerp : une exposition invalide ne doit pas contaminer les particules qui ne l'utilisent pas)
+        float k = _Intensity;
+        if (_UseExposure > 0.5)
+        {
+            float e = GetCurrentExposureMultiplier();
+            k *= (isfinite(e) && e > 0.0) ? e : 1.0;
+        }
         c.rgb *= k;
+        c = (any(!isfinite(c))) ? float4(0, 0, 0, 0) : c;
         return c;
     }
     ENDHLSL
