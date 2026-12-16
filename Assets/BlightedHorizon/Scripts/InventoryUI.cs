@@ -1162,13 +1162,14 @@ namespace BlightedHorizon
 					Recipe rec = item2;
 					ItemDef itemDef = Items.Get(item2.result);
 					bool flag = me.CanCraft(item2);
-					Color color = ((rec == selected) ? new Color(1f, 1f, 1f, 0.2f) : new Color(1f, 1f, 1f, 0.05f));
+					Color color = ((rec == selected) ? new Color(0.24f, 0.2f, 0.08f, 0.94f) : new Color(0.06f, 0.08f, 0.09f, 0.78f));
 					Button button = UI.Button(recipeList, "Recette " + itemDef.name, "", new Vector2(0f, -num * 66), new Vector2(330f, 60f), primary: false, () =>
 					{
 						selected = rec;
 						craftDirty = (dirty = true);
 					});
 					button.GetComponent<Image>().color = color;
+					button.GetComponent<HoverFx>()?.SetBase(color);
 					RawImage rawImage = UI.Rect(button.transform, "Icône", TL, TL, new Vector2(6f, -4f), new Vector2(52f, 52f)).gameObject.AddComponent<RawImage>();
 					rawImage.texture = IconFactory.Get(item2.result);
 					rawImage.raycastTarget = false;

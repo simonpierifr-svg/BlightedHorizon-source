@@ -73,6 +73,12 @@ namespace BlightedHorizon
 
 		private TMP_Text helpText;
 
+		private TMP_Text hintText;
+
+		private float hintT;
+
+		private bool helpChecked;
+
 		private TMP_Text progressText;
 
 		private TMP_Text chipsText;
@@ -134,6 +140,8 @@ namespace BlightedHorizon
 		private CanvasGroup toastGroup;
 
 		private CanvasGroup placeGroup;
+
+		private CanvasGroup clockGroup;
 
 		private CanvasGroup noiseGroup;
 
@@ -398,6 +406,9 @@ namespace BlightedHorizon
 			Transform parent4 = Box("BruitFond", rectTransform, vector6, vector6, vector6, Vector2.zero, new Vector2(160f, 3f), new Color(1f, 1f, 1f, 0.15f)).transform;
 			noiseFill = Box("BruitNiveau", parent4, Vector2.zero, new Vector2(0f, 1f), new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero, UI.Accent).rectTransform;
 			RectTransform parent5 = Rect("Horloge", parent2, vector, vector, vector, new Vector2(40f, -30f), new Vector2(520f, 170f));
+			clockGroup = parent5.gameObject.AddComponent<CanvasGroup>();
+			clockGroup.interactable = false;
+			clockGroup.blocksRaycasts = false;
 			Box("Fond", parent5, Vector2.zero, Vector2.one, new Vector2(0f, 0.5f), new Vector2(-40f, 0f), new Vector2(120f, 30f), Panel, UI.HGradient);
 			dayText = Text("Jour", parent5, vector, vector, vector, new Vector2(0f, -4f), new Vector2(200f, 30f), 22f, UI.Accent, TextAlignmentOptions.TopLeft, display: true);
 			dayText.characterSpacing = 5f;
@@ -506,6 +517,10 @@ namespace BlightedHorizon
 			helpText = Text("Commandes", helpRoot.transform, Vector2.zero, Vector2.one, vector4, Vector2.zero, new Vector2(-80f, -60f), 21f, Ink, TextAlignmentOptions.TopLeft);
 			helpText.lineSpacing = 26f;
 			helpText.text = HelpText(pad: false);
+			// rappel discret des touches principales (l'aide complète ne s'ouvre seule qu'à la première partie)
+			hintText = Text("Rappel des touches", parent, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 150f), new Vector2(1200f, 36f), 21f, Ink, TextAlignmentOptions.Center);
+			hintText.text = KeyChip("H") + "  aide     " + KeyChip("TAB") + "  sac et fabrication     " + KeyChip("M") + "  carte     " + KeyChip("ÉCHAP") + "  réglages";
+			hintText.alpha = 0f;
 			mapRoot = Box("Carte", parent, Vector2.zero, Vector2.one, vector4, Vector2.zero, Vector2.zero, new Color(0.02f, 0.03f, 0.035f, 0.82f)).gameObject;
 			RectTransform rectTransform6 = Rect("ImageCarte", mapRoot.transform, vector4, vector4, vector4, new Vector2(0f, 0f), new Vector2(900f, 900f));
 			mapImage = rectTransform6.gameObject.AddComponent<RawImage>();
@@ -677,6 +692,11 @@ namespace BlightedHorizon
 			}
 		}
 
+		private static string KeyChip(string k)
+		{
+			return "<mark=#F2C53D3A padding=\"9,9,5,5\"><color=#FFD75A><b> " + k + " </b></color></mark>";
+		}
+
 		private static string HelpText(bool pad)
 		{
 			if (pad)
@@ -758,10 +778,27 @@ namespace BlightedHorizon
 				helpText.text = HelpText(helpForPad);
 			}
 			UpdatePerf();
+			if (!helpChecked)
+			{
+				helpChecked = true;
+				if (PlayerPrefs.GetInt("aide.vue", 0) == 1)
+				{
+					helpT = 0f;
+					hintT = 10f;
+				}
+				else
+				{
+					helpT = 14f;
+					PlayerPrefs.SetInt("aide.vue", 1);
+					PlayerPrefs.Save();
+				}
+			}
 			if (helpT < 9000f)
 			{
 				helpT -= deltaTime;
 			}
+			hintT -= deltaTime;
+			hintText.alpha = (helpRoot.activeSelf || GameInput.UsingPad || isDead || (InventoryUI.I != null && InventoryUI.I.IsOpen) || (GraphicsOptions.I != null && GraphicsOptions.I.IsOpen)) ? 0f : Mathf.Clamp01(hintT / 1.5f) * Mathf.Clamp01((10f - hintT) * 2f);
 			helpRoot.SetActive(helpT > 0f && !isDead && (GraphicsOptions.I == null || !GraphicsOptions.I.IsOpen));
 			hudRoot.SetActive(!isDead);
 			toastT -= deltaTime;
@@ -777,7 +814,13 @@ namespace BlightedHorizon
 			{
 				alpha = ((num < 3.6f) ? 1f : Mathf.Clamp01(1f - (num - 3.6f) / 1.2f));
 			}
+			bool menuOuvert = (InventoryUI.I != null && InventoryUI.I.IsOpen) || (GraphicsOptions.I != null && GraphicsOptions.I.IsOpen);
+			if (menuOuvert)
+			{
+				alpha = 0f;
+			}
 			canvasGroup.alpha = alpha;
+			clockGroup.alpha = Mathf.MoveTowards(clockGroup.alpha, menuOuvert ? 0f : 1f, Time.unscaledDeltaTime * 6f);
 			flashA = Mathf.MoveTowards(flashA, 0f, deltaTime * 2.2f);
 			Color color = flash.color;
 			color.a = flashA;

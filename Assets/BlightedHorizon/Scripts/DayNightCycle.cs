@@ -91,6 +91,7 @@ namespace BlightedHorizon
 				}
 			}
 			Apply();
+			Vent.SetGlobal(Mathf.Max(weatherCloud * 0.8f, weatherDark), Time.time);
 		}
 
 		private static float Smooth(float a, float b, float x)

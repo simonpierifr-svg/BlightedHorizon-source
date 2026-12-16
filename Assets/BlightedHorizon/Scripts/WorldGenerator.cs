@@ -6107,6 +6107,38 @@ namespace BlightedHorizon
 					}
 				}
 			}
+			for (int num10 = 0; num10 < array.Length; num10++)
+			{
+				// vent : les arbres se balancent (les pins et les arbres morts moins), les feuilles frémissent
+				if (array[num10] == null)
+				{
+					continue;
+				}
+				string text10 = array[num10].name.ToLowerInvariant();
+				float amplitude = 0.22f;
+				float fremissement = 0.03f;
+				if (text10.Contains("mort") || text10.Contains("dead") || text10.Contains("trunk") || text10.Contains("log"))
+				{
+					amplitude = 0.05f;
+					fremissement = 0f;
+				}
+				else if (text10.Contains("buisson") || text10.Contains("bush"))
+				{
+					amplitude = 0.07f;
+					fremissement = 0.02f;
+				}
+				else if (text10.Contains("palm"))
+				{
+					amplitude = 0.35f;
+					fremissement = 0.04f;
+				}
+				else if (text10.Contains("sapin") || text10.Contains("pin") || text10.Contains("fir") || text10.Contains("epicea"))
+				{
+					amplitude = 0.16f;
+					fremissement = 0.015f;
+				}
+				Vent.Prototype(array[num10], amplitude, fremissement);
+			}
 			TreePrototype[] array3 = new TreePrototype[array.Length];
 			for (int k = 0; k < array.Length; k++)
 			{
@@ -6332,6 +6364,13 @@ namespace BlightedHorizon
 				list7.Add(detailPrototype);
 				list7.Add(detailPrototype2);
 				list7.Add(detailPrototype3);
+			}
+			foreach (DetailPrototype item in list7)
+			{
+				// vent : l'herbe ondule nettement, les plantes et les fleurs un peu moins
+				string text9 = ((item != null && item.prototype != null) ? item.prototype.name.ToLowerInvariant() : "");
+				bool flag9 = text9.Contains("flower") || text9.Contains("fleur") || text9.Contains("dandelion") || text9.Contains("fern") || text9.Contains("plant");
+				Vent.Prototype(item?.prototype, flag9 ? 0.06f : 0.1f, flag9 ? 0.012f : 0.01f);
 			}
 			td.detailPrototypes = list7.ToArray();
 			td.wavingGrassTint = Palette.Hex("C8D2B4");
