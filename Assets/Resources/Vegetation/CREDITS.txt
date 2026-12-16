@@ -1,0 +1,18 @@
+Végétation : Poly Haven (polyhaven.com), licence CC0 (domaine public).
+Modèles allégés dans Blender en 3 niveaux de détail (_LOD0, _LOD1, _LOD2).
+- island_tree_02 (feuillu)            https://polyhaven.com/a/island_tree_02
+- fir_sapling_medium (jeune sapin)    https://polyhaven.com/a/fir_sapling_medium
+- dead_tree_trunk_02 (tronc mort)     https://polyhaven.com/a/dead_tree_trunk_02
+- grass_medium_02 (herbe)             https://polyhaven.com/a/grass_medium_02
+- fern_02 (fougère)                   https://polyhaven.com/a/fern_02
+- dandelion_01 (pissenlit)            https://polyhaven.com/a/dandelion_01
+- feuillage (feuilles du jacaranda_tree)  https://polyhaven.com/a/jacaranda_tree
+
+Arbres réalistes — Sketchfab, licence CC Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/), séparés et recentrés dans Blender :
+- sapin_a, sapin_b, sapin_c, sapin_jeune : « Realistic fir trees pack (LODS, gameready) » par lolipop_1707 — https://sketchfab.com/3d-models/f58e8b6d733e4b0586e5b7db847b89e7
+- pin_sylvestre, sapin_noble, sapin_haut, arbre_mort_a, arbre_mort_b : « Coniferous Forest Assets Pack » par dariiiii — https://sketchfab.com/3d-models/240ce9cf0ad3474f809a59f9446e63cd
+- epicea : « Spruce » par evolveduk — https://sketchfab.com/3d-models/a50a5df3164246a5af97992cec33a143
+- bouleau_a, bouleau_b, bouleau_c : « Birch trees » par Igor_K. — https://sketchfab.com/3d-models/de6263e5400b4a52a795decf84f06575
+- pin_mort : « Mid Poly Dead Pine Tree » par sujirour — https://sketchfab.com/3d-models/84b73e8b6efb4ca7b47409c89689927a
+- buisson (buisson à baies, d'après shrub_02) — Poly Haven (CC0) — https://polyhaven.com/a/shrub_02
+- ortie (touffe d'orties, d'après nettle_plant) — Poly Haven (CC0) — https://polyhaven.com/a/nettle_plant

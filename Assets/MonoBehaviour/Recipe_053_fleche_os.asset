@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 83ee5850408540cf3e965d8e98919526, type: 3}
+  m_Name: Recipe_053_fleche_os
+  m_EditorClassIdentifier:
+  result: {fileID: 11400000, guid: f84879d883fccfb4c89a8c188a4c15ea, type: 2}
+  amount: 2
+  craftTime: 3
+  ingredients:
+  - item: {fileID: 11400000, guid: 16a91d937b55db34eb2c0de8770c87df, type: 2}
+    amount: 20
+  - item: {fileID: 11400000, guid: e47317425e7b78e4bb4210c27da10b7a, type: 2}
+    amount: 10
+  workbenchLevel: 0
+  tab: Armes

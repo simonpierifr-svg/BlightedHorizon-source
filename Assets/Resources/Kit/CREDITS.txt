@@ -1,0 +1,2 @@
+Kit de façade Blighted Horizon — modélisé par script dans Blender 4.0 (Outils/Blender/kit_facade.py), créé pour le jeu.
+Pour le régénérer : blender -b --factory-startup -P Outils/Blender/kit_facade.py -- Assets/BlightedHorizon/Resources/Kit

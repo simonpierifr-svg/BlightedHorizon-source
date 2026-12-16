@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 83ee5850408540cf3e965d8e98919526, type: 3}
+  m_Name: Recipe_052_fusil_a_pompe
+  m_EditorClassIdentifier:
+  result: {fileID: 11400000, guid: e2fbb3a85c6f2154ea95b7c90864ef9d, type: 2}
+  amount: 1
+  craftTime: 35
+  ingredients:
+  - item: {fileID: 11400000, guid: bb899b7beb43ed64a87423c1d915ef06, type: 2}
+    amount: 2
+  - item: {fileID: 11400000, guid: e0ad4ba9b0c17da4bb93ce930058a65d, type: 2}
+    amount: 1
+  - item: {fileID: 11400000, guid: 396bbbe13450afd419610edd717a20dc, type: 2}
+    amount: 6
+  - item: {fileID: 11400000, guid: 68592904e0dbc1946b973cd50ab7abdd, type: 2}
+    amount: 220
+  - item: {fileID: 11400000, guid: 16a91d937b55db34eb2c0de8770c87df, type: 2}
+    amount: 40
+  workbenchLevel: 2
+  tab: Armes
