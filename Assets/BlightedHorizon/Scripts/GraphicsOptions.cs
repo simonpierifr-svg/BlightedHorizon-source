@@ -63,6 +63,8 @@ namespace BlightedHorizon
 
 		private Volume overrides;
 
+		private Volume menuBlur;
+
 		private VolumeProfile profile;
 
 		private Canvas canvas;
@@ -191,6 +193,35 @@ namespace BlightedHorizon
 				vignette.smoothness.Override(0.5f);
 			}
 			profile.Add<ShadowsMidtonesHighlights>().shadows.Override(new Vector4(0.96f, 0.99f, 1.06f, 0.04f));
+			// arrière-plan flou et un peu assombri quand un menu (inventaire, pause) est ouvert
+			GameObject gameObject2 = new GameObject("Flou des menus (volume)");
+			gameObject2.transform.SetParent(transform, worldPositionStays: false);
+			menuBlur = gameObject2.AddComponent<Volume>();
+			menuBlur.isGlobal = true;
+			menuBlur.priority = 60f;
+			menuBlur.weight = 0f;
+			menuBlur.enabled = false;
+			VolumeProfile volumeProfile2 = (menuBlur.profile = ScriptableObject.CreateInstance<VolumeProfile>());
+			DepthOfField depthOfField = volumeProfile2.Add<DepthOfField>();
+			depthOfField.focusMode.Override(DepthOfFieldMode.Manual);
+			depthOfField.nearFocusStart.Override(0f);
+			depthOfField.nearFocusEnd.Override(0f);
+			depthOfField.farFocusStart.Override(0.6f);
+			depthOfField.farFocusEnd.Override(4f);
+			ColorAdjustments colorAdjustments2 = volumeProfile2.Add<ColorAdjustments>();
+			colorAdjustments2.postExposure.Override(-0.3f);
+			colorAdjustments2.saturation.Override(-20f);
+		}
+
+		private void UpdateMenuBlur()
+		{
+			if (menuBlur == null)
+			{
+				return;
+			}
+			bool flag = IsOpen || (InventoryUI.I != null && InventoryUI.I.IsOpen);
+			menuBlur.weight = Mathf.MoveTowards(menuBlur.weight, flag ? 1f : 0f, Time.unscaledDeltaTime * 5f);
+			menuBlur.enabled = menuBlur.weight > 0.001f;
 		}
 
 		public void Apply()
@@ -264,6 +295,8 @@ namespace BlightedHorizon
 				}
 			}
 			Light sun = RenderSettings.sun;
+			EclatSoleil.Enabled = num >= 1;
+			EclatSoleil.Attach(sun);
 			HDAdditionalLightData hDAdditionalLightData = ((sun != null) ? sun.GetComponent<HDAdditionalLightData>() : null);
 			if (hDAdditionalLightData != null)
 			{
@@ -577,6 +610,7 @@ namespace BlightedHorizon
 
 		private void Update()
 		{
+			UpdateMenuBlur();
 			if (IsOpen && GameManager.I != null && GameManager.I.LocalPlayer != null && Keyboard.current != null)
 			{
 				if (Keyboard.current[Key.C].wasPressedThisFrame && !PlayerStats.Creative)

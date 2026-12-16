@@ -90,6 +90,11 @@ namespace BlightedHorizon
 			{
 				value = Render("bh_" + id, id);
 			}
+			if (value == null && Kenney.On && Kenney.Held.TryGetValue(id, out var held) && Kenney.Has(held.path))
+			{
+				// même modèle que celui tenu en main dans le style arcade
+				value = Render("K:" + held.path, id);
+			}
 			if (value == null && Models.TryGetValue(id, out var value2))
 			{
 				value = Render(value2, id);
@@ -109,6 +114,10 @@ namespace BlightedHorizon
 			if (model.StartsWith("X:"))
 			{
 				gameObject = HeldModels.Weapon(model.Substring(2));
+			}
+			else if (model.StartsWith("K:"))
+			{
+				gameObject = Kenney.Spawn(model.Substring(2));
 			}
 			else if (model.StartsWith("W:"))
 			{

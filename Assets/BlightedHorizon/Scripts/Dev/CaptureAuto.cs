@@ -11,11 +11,11 @@ namespace BlightedHorizon
     /// <summary>
     /// Captures d'écran automatiques pour vérifier le rendu (inactif sans l'option).
     /// Lancement : -solo -marche-auto -captures &lt;dossier&gt; [-captures-n 8] [-captures-dt 6] [-captures-attente 30]
-    ///             [-heure &lt;temps du cycle&gt;] [-sans-arcade] [-sans-nuages] [-expo-fixe &lt;EV&gt;]
+    ///             [-heure &lt;temps du cycle&gt;] [-sans-arcade] [-sans-nuages] [-regard-soleil] [-inventaire] [-expo-fixe &lt;EV&gt;]
     /// </summary>
     public class CaptureAuto : MonoBehaviour
     {
-        string dir; int count = 8; float dt = 6f, wait = 30f, time = -1f, fixedEv = float.NaN; bool noArcade, noClouds;
+        string dir; int count = 8; float dt = 6f, wait = 30f, time = -1f, fixedEv = float.NaN; bool noArcade, noClouds, lookSun, inventory;
 
         static float F(string s) => float.Parse(s, NumberStyles.Float, CultureInfo.InvariantCulture);
 
@@ -23,7 +23,7 @@ namespace BlightedHorizon
         static void Boot()
         {
             string[] a = Environment.GetCommandLineArgs();
-            string d = null; int n = 8; float step = 6f, w = 30f, t = -1f, ev = float.NaN; bool na = false, nc = false;
+            string d = null; int n = 8; float step = 6f, w = 30f, t = -1f, ev = float.NaN; bool na = false, nc = false, ls = false, inv = false;
             for (int i = 0; i < a.Length; i++)
             {
                 bool more = i + 1 < a.Length;
@@ -35,12 +35,14 @@ namespace BlightedHorizon
                 else if (a[i] == "-expo-fixe" && more) ev = F(a[i + 1]);
                 else if (a[i] == "-sans-arcade") na = true;
                 else if (a[i] == "-sans-nuages") nc = true;
+                else if (a[i] == "-regard-soleil") ls = true;
+                else if (a[i] == "-inventaire") inv = true;
             }
             if (string.IsNullOrEmpty(d)) return;
             var go = new GameObject("CaptureAuto");
             DontDestroyOnLoad(go);
             var c = go.AddComponent<CaptureAuto>();
-            c.dir = d; c.count = n; c.dt = step; c.wait = w; c.time = t; c.fixedEv = ev; c.noArcade = na; c.noClouds = nc;
+            c.dir = d; c.count = n; c.dt = step; c.wait = w; c.time = t; c.fixedEv = ev; c.noArcade = na; c.noClouds = nc; c.lookSun = ls; c.inventory = inv;
         }
 
         void Log(string s) => File.AppendAllText(Path.Combine(dir, "journal.txt"), s + "\n");
@@ -72,6 +74,18 @@ namespace BlightedHorizon
             for (int i = 0; i < count; i++)
             {
                 if (noArcade) Arcade.Outlines = false;
+                var me = GameManager.I != null ? GameManager.I.LocalPlayer : null;
+                if (lookSun && me != null && RenderSettings.sun != null)
+                {
+                    Vector3 f = RenderSettings.sun.transform.forward;
+                    me.SetLook(Mathf.Atan2(-f.x, -f.z) * Mathf.Rad2Deg + 12f, -Mathf.Asin(Mathf.Clamp(-f.y, -1f, 1f)) * Mathf.Rad2Deg + 14f);
+                }
+                if (inventory && i == count - 1 && InventoryUI.I != null && !InventoryUI.I.IsOpen)
+                {
+                    InventoryUI.I.Open();
+                    float tInv = Time.realtimeSinceStartup;
+                    while (Time.realtimeSinceStartup - tInv < 6f) yield return null;
+                }
                 if (time >= 0f && DayNightCycle.Instance != null) DayNightCycle.Instance.time = time;
                 yield return new WaitForEndOfFrame();
                 string p = Path.Combine(dir, "capture_" + i.ToString("00") + ".png");

@@ -157,6 +157,13 @@ namespace BlightedHorizon
 
 		public float Pitch => pitch;
 
+		/// <summary>Oriente le regard (outils de capture et de test).</summary>
+		public void SetLook(float yawDeg, float pitchDeg)
+		{
+			yaw = yawDeg;
+			pitch = pitchDeg;
+		}
+
 		public bool TorchOn => torchVar.Value;
 
 		public bool InFirstPerson

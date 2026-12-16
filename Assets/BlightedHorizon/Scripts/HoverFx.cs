@@ -33,6 +33,12 @@ namespace BlightedHorizon
 			basePos = label.rectTransform.anchoredPosition;
 		}
 
+		public void SetBase(Color c)
+		{
+			baseBg = c;
+			Apply();
+		}
+
 		public void OnPointerEnter(PointerEventData e)
 		{
 			over = true;
