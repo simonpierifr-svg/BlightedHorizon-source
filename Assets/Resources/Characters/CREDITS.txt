@@ -1,0 +1,20 @@
+Personnages : « Ultimate Animated Character Pack » par Quaternius (quaternius.com), licence CC0 1.0, via opengameart.org/content/animated-characters-pack
+Armes : « Low Poly Animated Guns / FPS Pack » par Quaternius, licence CC0 1.0, via opengameart.org/content/low-poly-animated-guns
+
+Infectés réalistes — Sketchfab, licence CC Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/) :
+- Infecte_Rodeur : « Zombie » par pxltiger — https://sketchfab.com/3d-models/zombie-73ef58af341e46afba1da53366ed79cf
+- Infecte_Hazmat : « Zombie Hazmat » par LxNazarov — https://sketchfab.com/3d-models/zombie-hazmat-49b3b4307f6a4d2386fdb02354158d04
+- Infecte_Ecorche : « ANIMATION ZOMBIE » par Mud1667 — https://sketchfab.com/3d-models/animation-zombie-0d0b5b62fd8e48b9bd31f3769d2877e7
+Modifications : conversion FBX, os et animations renommés, maillages fusionnés, textures réduites à 1024 px.
+- Infecte_Soldat : « Zombie Soldier » par better_peter — https://sketchfab.com/3d-models/176e930e63d144cc8f615b8dd3a8c74f
+- Infecte_Femme : « Zombie Walk / Idle / Hard Attack Animation » par Faye_99 (modèle « .fuse female zombie 1 » par livrosparacriancas) —
+  https://sketchfab.com/3d-models/6c3b160f56314b0ba9e8845ee5761151 , https://sketchfab.com/3d-models/2b706b676a57495a85700b35d8e2aebc ,
+  https://sketchfab.com/3d-models/b7b7c4ed12c7456f9c5c7da8af4f4f6d , https://sketchfab.com/3d-models/98415df5d3124381a46ccef5c2e02b71
+  Modifications : animations réunies sur un seul squelette, os renommés, conversion FBX.
+
+Soldats réalistes — Sketchfab, licence CC Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/) :
+- Soldat_Garde : « German Bundeswehr soldier - rigged » par 42manako — https://sketchfab.com/3d-models/german-bundeswehr-soldier-rigged-3d7944fea17b494abf220cc11ddabfd1
+- Soldat_Mercenaire : « German KSK operator - rigged » par 42manako — https://sketchfab.com/3d-models/german-ksk-operator-rigged-110daf3d1884412989e41dc95866c579
+- Animations des deux (attente, marche, course, tir, mort) : « Modern Army Soldier with +24 pro Animations » par abdlilah ben (m152027350) —
+  https://sketchfab.com/3d-models/modern-army-soldier-with-24-pro-animations-37566d930fa7404f87847b7fca8dca97
+  Modifications : animations transférées sur les deux squelettes, os renommés, maillages fusionnés, conversion FBX, teinte assombrie en jeu pour les mercenaires.

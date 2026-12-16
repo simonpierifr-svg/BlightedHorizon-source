@@ -1,0 +1,606 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace BlightedHorizon
+{
+	public static class HeldModels
+	{
+		public static bool NoOrient;
+
+		public static readonly Dictionary<string, Vector3> KenneyRot = new Dictionary<string, Vector3>
+		{
+			{
+				"hachette",
+				new Vector3(0f, 0f, 90f)
+			},
+			{
+				"hache_pierre",
+				new Vector3(0f, 0f, 90f)
+			},
+			{
+				"pioche",
+				new Vector3(0f, 0f, 90f)
+			},
+			{
+				"pioche_pierre",
+				new Vector3(0f, 0f, 90f)
+			},
+			{
+				"marteau",
+				new Vector3(0f, 0f, 90f)
+			},
+			{
+				"masse",
+				new Vector3(0f, 0f, 90f)
+			},
+			{
+				"pied_de_biche",
+				new Vector3(0f, 0f, 90f)
+			},
+			{
+				"machette",
+				new Vector3(0f, 0f, 90f)
+			},
+			{
+				"couteau_os",
+				new Vector3(0f, 0f, 90f)
+			},
+			{
+				"epee",
+				new Vector3(0f, 0f, 90f)
+			},
+			{
+				"arc",
+				new Vector3(-90f, 0f, 0f)
+			},
+			{
+				"arbalete",
+				new Vector3(0f, 180f, 0f)
+			}
+		};
+
+		public static GameObject Create(string id, Transform parent)
+		{
+			ItemDef itemDef = Items.Get(id);
+			if (itemDef == null)
+			{
+				return null;
+			}
+			GameObject gameObject = null;
+			float num = 0.3f;
+			bool flag = false;
+			bool flag2 = itemDef.kind != ItemKind.Wear && itemDef.kind != ItemKind.Deployable && itemDef.kind != ItemKind.Gun;
+			bool flag3 = Kenney.On && Kenney.Held.TryGetValue(id, out (string, float) value) && Kenney.Has(value.Item1);
+			if (flag3)
+			{
+				GameObject gameObject2 = Kenney.Spawn(Kenney.Held[id].path);
+				num = Kenney.Held[id].len;
+				if (gameObject2 != null)
+				{
+					gameObject = new GameObject(gameObject2.name);
+					gameObject2.transform.SetParent(gameObject.transform, worldPositionStays: false);
+				}
+			}
+			else if (((id != "torche") & flag2) && PropLibrary.Has("bh_" + id))
+			{
+				gameObject = Prop("bh_" + id);
+				Vector3 vector = PropLibrary.NativeDims("bh_" + id);
+				num = Mathf.Max(vector.x, Mathf.Max(vector.y, vector.z));
+				flag = true;
+				if (itemDef.kind != ItemKind.Melee && itemDef.kind != ItemKind.Tool)
+				{
+					num = Mathf.Min(num, 0.3f);
+				}
+				if (id == "molotov")
+				{
+					ParticleSystem particleSystem = Gore.Fire(gameObject.transform, new Vector3(0f, vector.y * 0.97f, 0f));
+					if (particleSystem != null)
+					{
+						particleSystem.transform.localScale = Vector3.one * 0.15f;
+						particleSystem.Play();
+					}
+				}
+			}
+			else
+			{
+				switch (id)
+				{
+				case "hachette":
+					gameObject = Prop("hatchet");
+					num = 0.5f;
+					break;
+				case "pioche":
+					gameObject = Prop("picke_dirty_01");
+					num = 0.75f;
+					break;
+				case "marteau":
+					gameObject = Prop("cross_pein_hammer");
+					num = 0.36f;
+					break;
+				case "pied_de_biche":
+					gameObject = Prop("crowbar_01");
+					num = 0.62f;
+					break;
+				case "machette":
+					gameObject = Prop("machete");
+					num = 0.55f;
+					break;
+				case "batte":
+					gameObject = Prop("baseball_bat");
+					num = 0.84f;
+					break;
+				case "masse":
+					gameObject = Prop("sledgehammer_01");
+					num = 0.9f;
+					break;
+				case "arbalete":
+				case "fusil_a_pompe":
+				case "fusil_chasse":
+				case "fusil_assaut":
+				case "arc":
+				case "fusil_pompe":
+					gameObject = Weapon(id);
+					num = id switch
+					{
+						"arc" => 1.2f, 
+						"fusil_assaut" => 0.88f, 
+						"fusil_a_pompe" => 1f, 
+						"fusil_pompe" => 1.05f, 
+						"fusil_chasse" => 1.12f, 
+						_ => 0.8f, 
+					};
+					break;
+				case "pistolet":
+				{
+					GameObject gameObject3 = Resources.Load<GameObject>("Weapons/Pistol");
+					if (gameObject3 != null)
+					{
+						gameObject = Object.Instantiate(gameObject3);
+						gameObject.name = "Pistolet";
+					}
+					num = 0.22f;
+					break;
+				}
+				case "conserve":
+					gameObject = Prop("russian_food_cans_01");
+					num = 0.12f;
+					break;
+				case "eau":
+					gameObject = Prop("plastic_bottle_gallon");
+					num = 0.26f;
+					break;
+				case "champignon":
+				case "champignon_cuit":
+					gameObject = Prop("sf_cepe");
+					num = 0.13f;
+					break;
+				case "amanite":
+					gameObject = Prop("sf_amanite");
+					num = 0.17f;
+					break;
+				case "trousse":
+					gameObject = Prop("medical_box");
+					num = 0.26f;
+					break;
+				case "caillou":
+					gameObject = Prop("boulder_01");
+					num = 0.13f;
+					break;
+				case "lance":
+					gameObject = Stick(1.7f, 0.022f, Palette.Hex("6E5638"), tip: true);
+					num = 0f;
+					break;
+				case "lance_pierre":
+				{
+					gameObject = Stick(1.75f, 0.023f, Palette.Hex("6E5638"), tip: true);
+					num = 0f;
+					MeshRenderer[] componentsInChildren3 = gameObject.GetComponentsInChildren<MeshRenderer>();
+					foreach (MeshRenderer meshRenderer in componentsInChildren3)
+					{
+						if (meshRenderer.name.Contains("Capsule"))
+						{
+							meshRenderer.sharedMaterial = Prim.Mat(Palette.Hex("8C8A84"), 0.1f);
+						}
+					}
+					break;
+				}
+				case "hache_pierre":
+					gameObject = Prop("wooden_axe");
+					num = 0.55f;
+					break;
+				case "pioche_pierre":
+					gameObject = Prop("picke_dirty_01");
+					num = 0.7f;
+					break;
+				case "couteau":
+				case "couteau_os":
+					gameObject = Prop("machete");
+					num = 0.32f;
+					break;
+				case "epee":
+					gameObject = Prop("machete");
+					num = 0.85f;
+					break;
+				case "massue_os":
+					gameObject = Prop("baseball_bat");
+					num = 0.7f;
+					break;
+				case "torche":
+					gameObject = Torch();
+					num = 0f;
+					break;
+				case "molotov":
+					gameObject = new GameObject("Molotov");
+					Thrown.Bottle(gameObject.transform);
+					num = 0f;
+					break;
+				case "charge_artisanale":
+				case "charge_demolition":
+				{
+					gameObject = new GameObject("Charge");
+					Thrown.Charge(gameObject.transform, id == "charge_demolition");
+					Light[] componentsInChildren = gameObject.GetComponentsInChildren<Light>();
+					for (int i = 0; i < componentsInChildren.Length; i++)
+					{
+						Object.Destroy(componentsInChildren[i].gameObject);
+					}
+					ParticleSystem[] componentsInChildren2 = gameObject.GetComponentsInChildren<ParticleSystem>();
+					for (int i = 0; i < componentsInChildren2.Length; i++)
+					{
+						Object.Destroy(componentsInChildren2[i].gameObject);
+					}
+					num = 0f;
+					break;
+				}
+				case "grenade":
+					gameObject = new GameObject("Grenade");
+					Thrown.Grenade(gameObject.transform);
+					num = 0f;
+					break;
+				case "revolver":
+					gameObject = Weapon("revolver");
+					num = 0.29f;
+					break;
+				case "pm":
+					gameObject = Weapon("pm");
+					num = 0.76f;
+					break;
+				case "fusil_artisanal":
+					gameObject = Weapon("fusil_artisanal");
+					num = 0.92f;
+					break;
+				case "bandage":
+					gameObject = Roll();
+					num = 0f;
+					break;
+				case "plan":
+					gameObject = Sheet();
+					num = 0f;
+					break;
+				case "inhibiteur":
+					gameObject = Syringe();
+					num = 0f;
+					break;
+				default:
+					if (itemDef.kind == ItemKind.Resource || itemDef.kind == ItemKind.Ammo)
+					{
+						gameObject = Bundle(itemDef.tint);
+						num = 0f;
+					}
+					break;
+				}
+			}
+			if (gameObject == null)
+			{
+				return null;
+			}
+			GameObject gameObject4 = new GameObject("En main : " + itemDef.name);
+			gameObject4.transform.SetPositionAndRotation(new Vector3(0f, -2000f, 0f), Quaternion.identity);
+			gameObject.transform.SetParent(gameObject4.transform, worldPositionStays: false);
+			gameObject.transform.localPosition = Vector3.zero;
+			gameObject.transform.localRotation = Quaternion.identity;
+			gameObject.transform.localScale = Vector3.one;
+			Collider[] componentsInChildren4 = gameObject.GetComponentsInChildren<Collider>();
+			for (int i = 0; i < componentsInChildren4.Length; i++)
+			{
+				Object.Destroy(componentsInChildren4[i]);
+			}
+			int num2;
+			switch (id)
+			{
+			default:
+				num2 = ((id == "pm") ? 1 : 0);
+				break;
+			case "fusil_chasse":
+			case "fusil_pompe":
+			case "fusil_a_pompe":
+			case "fusil_assaut":
+			case "arbalete":
+			case "fusil_artisanal":
+				num2 = 1;
+				break;
+			}
+			bool flag4 = (byte)num2 != 0;
+			bool flag5 = id == "pistolet" || id == "revolver";
+			Quaternion quaternion = ((!NoOrient && HeldOrient.Table.TryGetValue(id, out (bool, float) value2)) ? (Quaternion.AngleAxis(value2.Item2, Vector3.forward) * (value2.Item1 ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity)) : Quaternion.identity);
+			if (flag3)
+			{
+				bool flag6 = itemDef.kind == ItemKind.Gun;
+				GameObject m = gameObject;
+				float length = num;
+				Quaternion fix = KenneyFix(id);
+				float forward;
+				if (id == "arc")
+				{
+					forward = 0.1f;
+				}
+				else
+				{
+					forward = (flag6 ? (num * ((id == "pistolet" || id == "revolver") ? 0.3f : 0.2f)) : (-1f));
+				}
+				Align(m, length, gun: false, fix, forward);
+			}
+			else if (flag)
+			{
+				Align(gameObject, num, gun: false, quaternion, (num > 0.35f) ? (num * 0.36f) : (-1f));
+			}
+			else if (num > 0f)
+			{
+				GameObject m2 = gameObject;
+				float length2 = num;
+				bool gun = flag5;
+				Quaternion fix2 = (((flag4 | flag5) || id == "arc" || id == "arbalete") ? Fix(id) : quaternion);
+				float forward2;
+				if (id == "arc")
+				{
+					forward2 = 0.1f;
+				}
+				else
+				{
+					forward2 = (flag4 ? (num * 0.17f) : (-1f));
+				}
+				Align(m2, length2, gun, fix2, forward2);
+			}
+			gameObject4.transform.SetParent(parent, worldPositionStays: false);
+			gameObject4.transform.localPosition = Vector3.zero;
+			gameObject4.transform.localRotation = Quaternion.identity;
+			gameObject4.transform.localScale = Vector3.one;
+			Renderer[] componentsInChildren5 = gameObject4.GetComponentsInChildren<Renderer>();
+			for (int i = 0; i < componentsInChildren5.Length; i++)
+			{
+				componentsInChildren5[i].shadowCastingMode = ShadowCastingMode.On;
+			}
+			return gameObject4;
+		}
+
+		public static bool HasEdge(string id)
+		{
+			return HeldOrient.Table.ContainsKey(id);
+		}
+
+		private static Quaternion KenneyFix(string id)
+		{
+			if (KenneyRot.TryGetValue(id, out var value))
+			{
+				return Quaternion.Euler(value);
+			}
+			if (!Kenney.Held.TryGetValue(id, out (string, float) value2) || !value2.Item1.StartsWith("Armes/blaster"))
+			{
+				return Quaternion.identity;
+			}
+			return Quaternion.Euler(0f, 180f, 0f);
+		}
+
+		private static GameObject Prop(string id)
+		{
+			return PropLibrary.Spawn(id, Vector3.zero, 0f, 1f, null, collider: false);
+		}
+
+		public static GameObject Weapon(string id)
+		{
+			GameObject gameObject = Resources.Load<GameObject>("Weapons/" + id + "/" + id);
+			if (gameObject == null)
+			{
+				return null;
+			}
+			GameObject gameObject2 = Object.Instantiate(gameObject);
+			gameObject2.name = id;
+			Texture2D[] array = Resources.LoadAll<Texture2D>("Weapons/" + id);
+			Renderer[] componentsInChildren = gameObject2.GetComponentsInChildren<Renderer>();
+			foreach (Renderer renderer in componentsInChildren)
+			{
+				Material[] sharedMaterials = renderer.sharedMaterials;
+				for (int j = 0; j < sharedMaterials.Length; j++)
+				{
+					string text = ((sharedMaterials[j] != null) ? sharedMaterials[j].name.ToLowerInvariant().Trim(' ', '_').Split(' ')[0] : "");
+					Texture2D texture2D = null;
+					Texture2D tex = null;
+					Texture2D[] array2 = array;
+					foreach (Texture2D texture2D2 in array2)
+					{
+						string text2 = texture2D2.name.ToLowerInvariant();
+						if (text2.Contains("_" + text + "_") || text2.Contains("_base_") || text2.Contains("_material_"))
+						{
+							if (text2.EndsWith("_nor"))
+							{
+								tex = texture2D2;
+							}
+							else if (text2.EndsWith("_diff") && (texture2D == null || text2.Contains("_" + text + "_")))
+							{
+								texture2D = texture2D2;
+							}
+						}
+					}
+					Color value = ((sharedMaterials[j] != null && sharedMaterials[j].HasProperty("_BaseColor")) ? sharedMaterials[j].GetColor("_BaseColor") : Color.white);
+					if (texture2D != null)
+					{
+						value = Color.white;
+					}
+					Material material = Mats.Lit(value, text.Contains("metal") ? 0.45f : 0.25f, text.Contains("metal") ? 0.6f : 0f);
+					Mats.Albedo(material, texture2D);
+					Mats.Normal(material, tex);
+					sharedMaterials[j] = material;
+				}
+				renderer.sharedMaterials = sharedMaterials;
+			}
+			return gameObject2;
+		}
+
+		private static Quaternion Fix(string id)
+		{
+			return id switch
+			{
+				"fusil_chasse" => Quaternion.Euler(0f, 0f, -90f) * Quaternion.Euler(0f, 180f, 0f), 
+				"fusil_assaut" => Quaternion.Euler(0f, 0f, 180f), 
+				"arbalete" => Quaternion.Euler(0f, 0f, 180f) * Quaternion.Euler(0f, 180f, 0f), 
+				"arc" => Quaternion.Euler(-90f, 0f, 0f), 
+				_ => Quaternion.identity, 
+			};
+		}
+
+		private static void Align(GameObject m, float length, bool gun, Quaternion fix = default(Quaternion), float forward = -1f)
+		{
+			Vector3 size = Bounds(m).size;
+			if (!gun)
+			{
+				if (size.x >= size.y && size.x >= size.z)
+				{
+					m.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+				}
+				else if (size.y >= size.x && size.y >= size.z)
+				{
+					m.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+				}
+			}
+			else
+			{
+				m.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+			}
+			if (fix.w != 0f || fix.x != 0f || fix.y != 0f || fix.z != 0f)
+			{
+				m.transform.localRotation = fix * m.transform.localRotation;
+			}
+			Bounds bounds = Bounds(m);
+			float a = Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z));
+			m.transform.localScale = Vector3.one * (length / Mathf.Max(a, 0.0001f));
+			bounds = Bounds(m);
+			Vector3 vector = m.transform.parent.InverseTransformPoint(bounds.center);
+			m.transform.localPosition -= new Vector3(vector.x, vector.y, vector.z - ((forward >= 0f) ? forward : (gun ? 0.02f : (length * 0.42f))));
+		}
+
+		private static Bounds Bounds(GameObject g)
+		{
+			Renderer[] componentsInChildren = g.GetComponentsInChildren<Renderer>();
+			if (componentsInChildren.Length == 0)
+			{
+				return new Bounds(g.transform.position, Vector3.one * 0.1f);
+			}
+			Bounds bounds = componentsInChildren[0].bounds;
+			Renderer[] array = componentsInChildren;
+			foreach (Renderer renderer in array)
+			{
+				bounds.Encapsulate(renderer.bounds);
+			}
+			return bounds;
+		}
+
+		private static GameObject Torch()
+		{
+			GameObject gameObject = Stick(0.55f, 0.02f, Palette.Hex("6E5638"), tip: false);
+			gameObject.name = "Torche";
+			GameObject gameObject2 = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+			Object.Destroy(gameObject2.GetComponent<Collider>());
+			gameObject2.transform.SetParent(gameObject.transform, worldPositionStays: false);
+			gameObject2.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+			gameObject2.transform.localScale = new Vector3(0.06f, 0.07f, 0.06f);
+			gameObject2.transform.localPosition = new Vector3(0f, 0f, 0.47f);
+			gameObject2.GetComponent<MeshRenderer>().sharedMaterial = Prim.Mat(Palette.Hex("2A2420"), 0.05f);
+			ParticleSystem particleSystem = Gore.Fire(gameObject.transform, new Vector3(0f, 0.02f, 0.5f));
+			if (particleSystem != null)
+			{
+				particleSystem.transform.localScale = Vector3.one * 0.32f;
+				particleSystem.Play();
+			}
+			GameObject gameObject3 = new GameObject("Lumière de la torche");
+			gameObject3.transform.SetParent(gameObject.transform, worldPositionStays: false);
+			gameObject3.transform.localPosition = new Vector3(0f, 0.1f, 0.55f);
+			Lights.Point(gameObject3, new Color(1f, 0.62f, 0.3f), 1100f, 14f, shadows: false);
+			gameObject3.AddComponent<Flicker>();
+			return gameObject;
+		}
+
+		private static GameObject Stick(float length, float radius, Color c, bool tip)
+		{
+			GameObject gameObject = new GameObject("Lance");
+			GameObject gameObject2 = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+			gameObject2.transform.SetParent(gameObject.transform, worldPositionStays: false);
+			gameObject2.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+			gameObject2.transform.localScale = new Vector3(radius * 2f, length / 2f, radius * 2f);
+			gameObject2.transform.localPosition = new Vector3(0f, 0f, length * 0.3f);
+			Texture2D tex = Resources.Load<Texture2D>("Textures/M_bark");
+			Material material = Prim.Mat(c, 0.1f);
+			Mats.Albedo(material, tex);
+			gameObject2.GetComponent<MeshRenderer>().sharedMaterial = material;
+			if (tip)
+			{
+				GameObject gameObject3 = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+				gameObject3.transform.SetParent(gameObject.transform, worldPositionStays: false);
+				gameObject3.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+				gameObject3.transform.localScale = new Vector3(radius * 1.6f, 0.09f, radius * 1.6f);
+				gameObject3.transform.localPosition = new Vector3(0f, 0f, length * 0.8f + 0.06f);
+				gameObject3.GetComponent<MeshRenderer>().sharedMaterial = Prim.Mat(Palette.Hex("3E3426"), 0.2f);
+			}
+			return gameObject;
+		}
+
+		private static GameObject Roll()
+		{
+			GameObject gameObject = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+			gameObject.name = "Bandage";
+			gameObject.transform.localScale = new Vector3(0.07f, 0.035f, 0.07f);
+			GameObject gameObject2 = new GameObject("Bandage");
+			gameObject.transform.SetParent(gameObject2.transform, worldPositionStays: false);
+			gameObject.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+			gameObject.transform.localPosition = new Vector3(0f, 0f, 0.05f);
+			gameObject.GetComponent<MeshRenderer>().sharedMaterial = Prim.Mat(Palette.Hex("E0DCD0"), 0.05f);
+			return gameObject2;
+		}
+
+		private static GameObject Sheet()
+		{
+			GameObject gameObject = new GameObject("Plan");
+			GameObject gameObject2 = GameObject.CreatePrimitive(PrimitiveType.Cube);
+			gameObject2.transform.SetParent(gameObject.transform, worldPositionStays: false);
+			gameObject2.transform.localScale = new Vector3(0.13f, 0.002f, 0.18f);
+			gameObject2.transform.localPosition = new Vector3(-0.04f, 0.03f, 0.07f);
+			gameObject2.transform.localRotation = Quaternion.Euler(-55f, 15f, 0f);
+			gameObject2.GetComponent<MeshRenderer>().sharedMaterial = Prim.Mat(Palette.Hex("4F86A0"), 0.05f);
+			return gameObject;
+		}
+
+		private static GameObject Syringe()
+		{
+			GameObject gameObject = new GameObject("Inhibiteur");
+			GameObject gameObject2 = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+			gameObject2.transform.SetParent(gameObject.transform, worldPositionStays: false);
+			gameObject2.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+			gameObject2.transform.localScale = new Vector3(0.022f, 0.06f, 0.022f);
+			gameObject2.transform.localPosition = new Vector3(0f, 0f, 0.07f);
+			Material sharedMaterial = Prim.Mat(Palette.Virus, 0.8f);
+			gameObject2.GetComponent<MeshRenderer>().sharedMaterial = sharedMaterial;
+			return gameObject;
+		}
+
+		private static GameObject Bundle(Color c)
+		{
+			GameObject gameObject = new GameObject("Ressource");
+			GameObject gameObject2 = GameObject.CreatePrimitive(PrimitiveType.Cube);
+			gameObject2.transform.SetParent(gameObject.transform, worldPositionStays: false);
+			gameObject2.transform.localScale = new Vector3(0.12f, 0.1f, 0.14f);
+			gameObject2.transform.localPosition = new Vector3(0f, 0f, 0.06f);
+			gameObject2.GetComponent<MeshRenderer>().sharedMaterial = Prim.Mat(c);
+			return gameObject;
+		}
+	}
+}

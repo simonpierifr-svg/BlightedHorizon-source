@@ -1,0 +1,616 @@
+using System;
+using TMPro;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+using UnityEngine.UI;
+
+namespace BlightedHorizon
+{
+	public class GraphicsOptions : MonoBehaviour
+	{
+		public static readonly string[] QualityNames = new string[4] { "BASSE", "MOYENNE", "ÉLEVÉE", "ULTRA" };
+
+		public static readonly string[] ScaleNames = new string[4] { "NATIVE (100 %)", "QUALITÉ (77 %)", "ÉQUILIBRÉE (67 %)", "PERFORMANCE (50 %)" };
+
+		private static readonly float[] ScalePct = new float[4] { 100f, 77f, 67f, 50f };
+
+		public static readonly int[] FpsCaps = new int[6] { 30, 60, 90, 120, 144, 0 };
+
+		public static readonly float[] Distances = new float[4] { 0.5f, 0.75f, 1f, 1.4f };
+
+		public int quality = 2;
+
+		public int scale = 1;
+
+		public int fps = 1;
+
+		public int distance = 2;
+
+		public bool vsync;
+
+		public float fov = 70f;
+
+		public float sensitivity = 0.11f;
+
+		public float volume = 1f;
+
+		public float brightness;
+
+		public bool motionBlur;
+
+		public bool headBob = true;
+
+		private TMP_Text arcLabel;
+
+		private TMP_Text volLabel;
+
+		private TMP_Text briLabel;
+
+		private TMP_Text mbLabel;
+
+		private TMP_Text hbLabel;
+
+		private TMP_Text invLabel;
+
+		private TMP_Text rumLabel;
+
+		private TMP_Text fsLabel;
+
+		private TMP_Text modeLabel;
+
+		private Volume overrides;
+
+		private VolumeProfile profile;
+
+		private Canvas canvas;
+
+		private GameObject root;
+
+		private GameObject optionsPanel;
+
+		private TMP_Text qLabel;
+
+		private TMP_Text sLabel;
+
+		private TMP_Text fLabel;
+
+		private TMP_Text dLabel;
+
+		private TMP_Text vLabel;
+
+		private TMP_Text fovLabel;
+
+		private TMP_Text mLabel;
+
+		private TMP_Text pLabel;
+
+		private TMP_Text titleLabel;
+
+		public static GraphicsOptions I { get; private set; }
+
+		public bool IsOpen { get; private set; }
+
+		private void Awake()
+		{
+			I = this;
+			Load();
+			DynamicResolutionHandler.SetDynamicResScaler(() => ScalePct[scale], DynamicResScalePolicyType.ReturnsPercentage);
+		}
+
+		private void Start()
+		{
+			BuildOverrides();
+			BuildMenu();
+			Apply();
+		}
+
+		private void Load()
+		{
+			int graphicsMemorySize = SystemInfo.graphicsMemorySize;
+			int num;
+			if (graphicsMemorySize >= 10000)
+			{
+				num = 3;
+			}
+			else
+			{
+				num = ((graphicsMemorySize >= 6000) ? 2 : ((graphicsMemorySize >= 3500) ? 1 : 0));
+			}
+			quality = PlayerPrefs.GetInt("gfx.qualite", num);
+			scale = PlayerPrefs.GetInt("gfx.echelle", 1);
+			fps = PlayerPrefs.GetInt("gfx.fps", 1);
+			distance = PlayerPrefs.GetInt("gfx.distance", (num >= 3) ? 3 : 2);
+			vsync = PlayerPrefs.GetInt("gfx.vsync", 1) == 1;
+			fov = PlayerPrefs.GetFloat("gfx.fov", 70f);
+			sensitivity = PlayerPrefs.GetFloat("souris", 0.11f);
+			volume = PlayerPrefs.GetFloat("audio.volume", 1f);
+			brightness = PlayerPrefs.GetFloat("gfx.luminosite", 0f);
+			motionBlur = PlayerPrefs.GetInt("gfx.flou", 0) == 1;
+			headBob = PlayerPrefs.GetInt("jeu.balancement", 1) == 1;
+		}
+
+		private void Save()
+		{
+			PlayerPrefs.SetInt("gfx.qualite", quality);
+			PlayerPrefs.SetInt("gfx.echelle", scale);
+			PlayerPrefs.SetInt("gfx.fps", fps);
+			PlayerPrefs.SetInt("gfx.distance", distance);
+			PlayerPrefs.SetInt("gfx.vsync", vsync ? 1 : 0);
+			PlayerPrefs.SetFloat("gfx.fov", fov);
+			PlayerPrefs.SetFloat("souris", sensitivity);
+			PlayerPrefs.SetFloat("manette.sensibilite", GameInput.PadSensitivity);
+			PlayerPrefs.SetFloat("audio.volume", volume);
+			PlayerPrefs.SetFloat("gfx.luminosite", brightness);
+			PlayerPrefs.SetInt("gfx.flou", motionBlur ? 1 : 0);
+			PlayerPrefs.SetInt("jeu.balancement", headBob ? 1 : 0);
+			PlayerPrefs.SetInt("manette.inverser", GameInput.InvertY ? 1 : 0);
+			PlayerPrefs.SetInt("manette.vibrations", GameInput.RumbleOn ? 1 : 0);
+			PlayerPrefs.Save();
+		}
+
+		private void BuildOverrides()
+		{
+			GameObject gameObject = new GameObject("Réglages graphiques (volume)");
+			gameObject.transform.SetParent(transform, worldPositionStays: false);
+			overrides = gameObject.AddComponent<Volume>();
+			overrides.isGlobal = true;
+			overrides.priority = 50f;
+			VolumeProfile volumeProfile = (overrides.profile = ScriptableObject.CreateInstance<VolumeProfile>());
+			profile = volumeProfile;
+			profile.Add<HDShadowSettings>();
+			profile.Add<ScreenSpaceAmbientOcclusion>();
+			profile.Add<ContactShadows>();
+			profile.Add<Fog>();
+			profile.Add<ScreenSpaceReflection>();
+			profile.Add<VolumetricClouds>();
+			profile.Add<GlobalIllumination>();
+			profile.Add<MotionBlur>();
+			ColorAdjustments colorAdjustments = profile.Add<ColorAdjustments>();
+			colorAdjustments.saturation.Override(3f);
+			colorAdjustments.contrast.Override(6f);
+			colorAdjustments.postExposure.Override(0.25f);
+			WhiteBalance whiteBalance = profile.Add<WhiteBalance>();
+			whiteBalance.temperature.Override(7f);
+			whiteBalance.tint.Override(2f);
+			if (Kenney.On)
+			{
+				colorAdjustments.saturation.Override(14f);
+				colorAdjustments.contrast.Override(12f);
+				colorAdjustments.postExposure.Override(0.35f);
+				whiteBalance.temperature.Override(10f);
+				whiteBalance.tint.Override(4f);
+				Bloom bloom = profile.Add<Bloom>();
+				bloom.intensity.Override(0.32f);
+				bloom.threshold.Override(1.05f);
+				bloom.scatter.Override(0.68f);
+				Vignette vignette = profile.Add<Vignette>();
+				vignette.intensity.Override(0.24f);
+				vignette.smoothness.Override(0.5f);
+			}
+			profile.Add<ShadowsMidtonesHighlights>().shadows.Override(new Vector4(0.96f, 0.99f, 1.06f, 0.04f));
+		}
+
+		public void Apply()
+		{
+			int num = quality;
+			if (profile != null)
+			{
+				profile.TryGet<HDShadowSettings>(out var component);
+				component.maxShadowDistance.Override((new float[4] { 80f, 130f, 170f, 210f })[num]);
+				profile.TryGet<ScreenSpaceAmbientOcclusion>(out var component2);
+				component2.active = num >= 1;
+				component2.quality.Override((num >= 3) ? 2 : ((num >= 2) ? 1 : 0));
+				profile.TryGet<ContactShadows>(out var component3);
+				component3.active = true;
+				component3.enable.Override(num >= 2);
+				profile.TryGet<Fog>(out var component4);
+				component4.active = true;
+				component4.enableVolumetricFog.Override(num >= 1);
+				component4.quality.Override((num >= 3) ? 2 : ((num >= 2) ? 1 : 0));
+				profile.TryGet<ScreenSpaceReflection>(out var component5);
+				component5.active = true;
+				component5.enabled.Override(num >= 2);
+				component5.quality.Override((num < 3) ? 1 : 2);
+				profile.TryGet<VolumetricClouds>(out var component6);
+				component6.active = num == 0;
+				component6.enable.Override(num >= 1);
+				profile.TryGet<GlobalIllumination>(out var component7);
+				component7.active = true;
+				component7.enable.Override(num >= 3);
+				component7.quality.Override(1);
+				component7.fullResolutionSS.Override(x: false);
+			}
+			if (profile != null)
+			{
+				if (profile.TryGet<ColorAdjustments>(out var component8))
+				{
+					component8.postExposure.Override((Kenney.On ? 0.35f : 0.25f) + brightness);
+				}
+				if (profile.TryGet<MotionBlur>(out var component9))
+				{
+					component9.active = !motionBlur;
+					component9.intensity.Override(0f);
+				}
+			}
+			AudioListener.volume = volume;
+			PlayerController.HeadBob = headBob;
+			Terrain terrain = ((GameManager.I != null && GameManager.I.world != null) ? GameManager.I.world.Terrain : null);
+			float num2 = Distances[distance];
+			if (terrain != null)
+			{
+				terrain.detailObjectDistance = (new float[4] { 45f, 65f, 85f, 100f })[num] * Mathf.Min(1.1f, num2);
+				terrain.detailObjectDensity = (new float[4] { 0.45f, 0.65f, 0.8f, 0.9f })[num];
+				terrain.treeDistance = Mathf.Min(1400f, 1000f * num2);
+				terrain.heightmapPixelError = (new float[4] { 10f, 7f, 5f, 3f })[num];
+			}
+			QualitySettings.lodBias = (new float[4] { 0.8f, 1f, 1.25f, 1.5f })[num] * Mathf.Min(num2, 1.2f);
+			Camera main = Camera.main;
+			if (main != null)
+			{
+				main.farClipPlane = 3000f * num2;
+				main.fieldOfView = fov;
+				HDAdditionalCameraData component10 = main.GetComponent<HDAdditionalCameraData>();
+				if (component10 != null)
+				{
+					// une valeur invalide (NaN) d'un pixel ne doit pas noircir l'image via l'exposition automatique et le flou lumineux
+					component10.stopNaNs = true;
+					component10.allowDynamicResolution = scale > 0;
+					component10.allowDeepLearningSuperSampling = true;
+					component10.allowFidelityFX2SuperResolution = true;
+					component10.antialiasing = ((num == 0) ? HDAdditionalCameraData.AntialiasingMode.FastApproximateAntialiasing : HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing);
+				}
+			}
+			Light sun = RenderSettings.sun;
+			HDAdditionalLightData hDAdditionalLightData = ((sun != null) ? sun.GetComponent<HDAdditionalLightData>() : null);
+			if (hDAdditionalLightData != null)
+			{
+				hDAdditionalLightData.SetShadowResolution((new int[4] { 1024, 2048, 2048, 4096 })[num]);
+			}
+			QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
+			QualitySettings.streamingMipmapsActive = true;
+			QualitySettings.streamingMipmapsMemoryBudget = Mathf.Clamp((float)SystemInfo.graphicsMemorySize * 0.45f, 512f, 6000f) * (new float[4] { 0.5f, 0.7f, 0.85f, 1f })[num];
+			QualitySettings.streamingMipmapsMaxLevelReduction = 3;
+			QualitySettings.globalTextureMipmapLimit = Mathf.Max((num == 0) ? 1 : 0, Application.isEditor ? PlayerPrefs.GetInt("gfx.mip_test", 0) : 0);
+			QualitySettings.vSyncCount = (vsync ? 1 : 0);
+			int targetFrameRate;
+			if (vsync)
+			{
+				targetFrameRate = -1;
+			}
+			else
+			{
+				targetFrameRate = ((FpsCaps[fps] == 0) ? (-1) : FpsCaps[fps]);
+			}
+			Application.targetFrameRate = targetFrameRate;
+			PlayerController playerController = ((GameManager.I != null) ? GameManager.I.LocalPlayer : null);
+			if (playerController != null)
+			{
+				playerController.mouseSensitivity = sensitivity;
+			}
+			Refresh();
+		}
+
+		private void BuildMenu()
+		{
+			GameObject gameObject = new GameObject("Menu pause", typeof(RectTransform));
+			gameObject.transform.SetParent(transform, worldPositionStays: false);
+			canvas = gameObject.AddComponent<Canvas>();
+			canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+			canvas.sortingOrder = 60;
+			CanvasScaler canvasScaler = gameObject.AddComponent<CanvasScaler>();
+			canvasScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+			canvasScaler.referenceResolution = new Vector2(1920f, 1080f);
+			canvasScaler.matchWidthOrHeight = 0.5f;
+			gameObject.AddComponent<GraphicRaycaster>();
+			root = UI.Panel(gameObject.transform, "Fond", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.02f, 0.03f, 0.035f, 0.78f)).gameObject;
+			RectTransform card = UI.Panel(root.transform, "Pause", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1760f, 820f), UI.PanelColor);
+			UI.Panel(card, "Bandeau", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -4f), new Vector2(0f, 8f), Palette.Tape);
+			titleLabel = UI.Label(card, "Titre", "PAUSE", 48f, UI.Ink, new Vector2(40f, -30f), new Vector2(820f, 60f));
+			UI.Label(card, "Note", "En coop, la partie continue pendant la pause.", 18f, UI.Mute, new Vector2(40f, -88f), new Vector2(820f, 30f));
+			float y = -140f;
+			float x0 = 0f;
+			qLabel = Row("Qualité graphique", () =>
+			{
+				quality = Mathf.Max(0, quality - 1);
+			}, () =>
+			{
+				quality = Mathf.Min(3, quality + 1);
+			});
+			sLabel = Row("Mise à l'échelle (fluidité)", () =>
+			{
+				scale = Mathf.Max(0, scale - 1);
+			}, () =>
+			{
+				scale = Mathf.Min(3, scale + 1);
+			});
+			dLabel = Row("Distance d'affichage", () =>
+			{
+				distance = Mathf.Max(0, distance - 1);
+			}, () =>
+			{
+				distance = Mathf.Min(3, distance + 1);
+			});
+			fLabel = Row("Images par seconde (max)", () =>
+			{
+				fps = Mathf.Max(0, fps - 1);
+			}, () =>
+			{
+				fps = Mathf.Min(FpsCaps.Length - 1, fps + 1);
+			});
+			vLabel = Row("Synchro verticale", () =>
+			{
+				vsync = !vsync;
+			}, () =>
+			{
+				vsync = !vsync;
+			});
+			fovLabel = Row("Champ de vision", () =>
+			{
+				fov = Mathf.Max(55f, fov - 5f);
+			}, () =>
+			{
+				fov = Mathf.Min(100f, fov + 5f);
+			});
+			mLabel = Row("Sensibilité de la souris", () =>
+			{
+				sensitivity = Mathf.Max(0.03f, sensitivity - 0.02f);
+			}, () =>
+			{
+				sensitivity = Mathf.Min(0.4f, sensitivity + 0.02f);
+			});
+			pLabel = Row("Sensibilité de la manette", () =>
+			{
+				GameInput.PadSensitivity = Mathf.Max(0.3f, GameInput.PadSensitivity - 0.1f);
+			}, () =>
+			{
+				GameInput.PadSensitivity = Mathf.Min(2.5f, GameInput.PadSensitivity + 0.1f);
+			});
+			y = -140f;
+			x0 = 860f;
+			volLabel = Row("Volume général", () =>
+			{
+				volume = Mathf.Max(0f, volume - 0.1f);
+			}, () =>
+			{
+				volume = Mathf.Min(1f, volume + 0.1f);
+			});
+			briLabel = Row("Luminosité", () =>
+			{
+				brightness = Mathf.Max(-1f, brightness - 0.1f);
+			}, () =>
+			{
+				brightness = Mathf.Min(1f, brightness + 0.1f);
+			});
+			mbLabel = Row("Flou de mouvement", () =>
+			{
+				motionBlur = !motionBlur;
+			}, () =>
+			{
+				motionBlur = !motionBlur;
+			});
+			hbLabel = Row("Balancement de la tête", () =>
+			{
+				headBob = !headBob;
+			}, () =>
+			{
+				headBob = !headBob;
+			});
+			fsLabel = Row("Affichage", () =>
+			{
+				Screen.fullScreenMode = ((!Screen.fullScreen) ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);
+			}, () =>
+			{
+				Screen.fullScreenMode = ((!Screen.fullScreen) ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);
+			});
+			invLabel = Row("Manette : axe vertical", () =>
+			{
+				GameInput.InvertY = !GameInput.InvertY;
+			}, () =>
+			{
+				GameInput.InvertY = !GameInput.InvertY;
+			});
+			rumLabel = Row("Manette : vibrations", () =>
+			{
+				GameInput.RumbleOn = !GameInput.RumbleOn;
+			}, () =>
+			{
+				GameInput.RumbleOn = !GameInput.RumbleOn;
+			});
+			if (Kenney.On)
+			{
+				arcLabel = Row("Rendu arcade (contours, aplats)", () =>
+				{
+					Arcade.Outlines = !Arcade.Outlines;
+					PlayerPrefs.SetInt("gfx.arcade", Arcade.Outlines ? 1 : 0);
+				}, () =>
+				{
+					Arcade.Outlines = !Arcade.Outlines;
+					PlayerPrefs.SetInt("gfx.arcade", Arcade.Outlines ? 1 : 0);
+				});
+			}
+			modeLabel = Row("Mode de jeu (touches C / S)", () =>
+			{
+				PlayerStats.SetCreative(on: false);
+			}, () =>
+			{
+				PlayerStats.SetCreative(on: true);
+			});
+			UI.Button(card, "Reprendre", "REPRENDRE", new Vector2(40f, -720f), new Vector2(400f, 64f), primary: true, Close);
+			UI.Button(card, "Quitter", "MENU PRINCIPAL", new Vector2(460f, -720f), new Vector2(400f, 64f), primary: false, () =>
+			{
+				bool num = GameManager.I != null && GameManager.I.LocalPlayer != null;
+				Close();
+				if (num && NetBoot.I != null)
+				{
+					NetBoot.I.LeaveToMenu();
+				}
+			});
+			WipeButton("WIPE CARTE (CTRL+F9)", new Vector2(880f, -720f), full: false);
+			WipeButton("WIPE COMPLET (CTRL+F10)", new Vector2(1300f, -720f), full: true);
+			root.SetActive(value: false);
+			TMP_Text Row(string label, Action prev, Action next)
+			{
+				UI.Label(card, "L " + label, label, 22f, UI.Mute, new Vector2(x0 + 40f, y - 12f), new Vector2(330f, 40f));
+				UI.Button(card, "‹ " + label, "‹", new Vector2(x0 + 380f, y), new Vector2(56f, 52f), primary: false, () =>
+				{
+					prev();
+					Apply();
+					Save();
+				});
+				TMP_Text result = UI.Label(card, "V " + label, "", 22f, UI.Ink, new Vector2(x0 + 446f, y - 12f), new Vector2(340f, 40f), TextAlignmentOptions.Top);
+				UI.Button(card, "› " + label, "›", new Vector2(x0 + 794f, y), new Vector2(56f, 52f), primary: false, () =>
+				{
+					next();
+					Apply();
+					Save();
+				});
+				y -= 66f;
+				return result;
+			}
+			void WipeButton(string label, Vector2 pos, bool full)
+			{
+				TMP_Text txt = null;
+				float arm = -10f;
+				Button button = UI.Button(card, "Wipe" + (full ? "Complet" : "Carte"), label, pos, new Vector2(400f, 64f), primary: false, () =>
+				{
+					if (!(NetworkManager.Singleton != null) || !NetworkManager.Singleton.IsServer || !(GameManager.I != null) || !GameManager.I.Ready)
+					{
+						if (txt != null)
+						{
+							txt.text = "RÉSERVÉ À L'HÔTE EN PARTIE";
+						}
+					}
+					else if (Time.unscaledTime - arm > 4f)
+					{
+						arm = Time.unscaledTime;
+						if (txt != null)
+						{
+							txt.text = "CONFIRMER ?";
+						}
+					}
+					else
+					{
+						if (txt != null)
+						{
+							txt.text = label;
+						}
+						Close();
+						WorldPersistenceManager.Wipe(full);
+					}
+				});
+				txt = button.GetComponentInChildren<TMP_Text>();
+			}
+		}
+
+		private void Refresh()
+		{
+			if (qLabel == null)
+			{
+				return;
+			}
+			qLabel.text = "<b>" + QualityNames[quality] + "</b>";
+			sLabel.text = "<b>" + ScaleNames[scale] + "</b>";
+			dLabel.text = "<b>" + (new string[4] { "COURTE", "MOYENNE", "LONGUE", "TRÈS LONGUE" })[distance] + "</b>";
+			TMP_Text tMP_Text = fLabel;
+			string text;
+			if (vsync)
+			{
+				text = "SUIT L'ÉCRAN";
+			}
+			else
+			{
+				text = ((FpsCaps[fps] == 0) ? "ILLIMITÉ" : FpsCaps[fps].ToString());
+			}
+			tMP_Text.text = "<b>" + text + "</b>";
+			vLabel.text = "<b>" + (vsync ? "ACTIVÉE" : "DÉSACTIVÉE") + "</b>";
+			fovLabel.text = "<b>" + Mathf.RoundToInt(fov) + "°</b>";
+			mLabel.text = "<b>" + Mathf.RoundToInt(sensitivity * 100f) + "</b>";
+			if (volLabel != null)
+			{
+				volLabel.text = "<b>" + Mathf.RoundToInt(volume * 100f) + " %</b>";
+				briLabel.text = "<b>" + ((brightness >= 0f) ? "+" : "") + Mathf.RoundToInt(brightness * 10f) + "</b>";
+				mbLabel.text = (motionBlur ? "<b>ACTIVÉ</b>" : "<b>DÉSACTIVÉ</b>");
+				hbLabel.text = (headBob ? "<b>ACTIVÉ</b>" : "<b>DÉSACTIVÉ</b>");
+				fsLabel.text = (Screen.fullScreen ? "<b>PLEIN ÉCRAN</b>" : "<b>FENÊTRE</b>");
+				invLabel.text = (GameInput.InvertY ? "<b>INVERSÉ</b>" : "<b>NORMAL</b>");
+				if (arcLabel != null)
+				{
+					arcLabel.text = (Arcade.Outlines ? "<b>ACTIVÉ</b>" : "<b>DÉSACTIVÉ</b>");
+				}
+				rumLabel.text = (GameInput.RumbleOn ? "<b>ACTIVÉES</b>" : "<b>DÉSACTIVÉES</b>");
+				modeLabel.text = (PlayerStats.Creative ? "<b><color=#F2C53D>CRÉATIF</color></b>" : "<b>SURVIE</b>");
+			}
+			if (pLabel != null)
+			{
+				pLabel.text = "<b>" + Mathf.RoundToInt(GameInput.PadSensitivity * 100f) + " %</b>" + ((Gamepad.current != null) ? ("  <size=70%><color=#8FC07A>" + Gamepad.current.displayName + "</color></size>") : "  <size=70%><color=#9AA6A2>aucune manette</color></size>");
+			}
+		}
+
+		public void Open()
+		{
+			IsOpen = true;
+			root.SetActive(value: true);
+			Refresh();
+			bool flag = GameManager.I != null && GameManager.I.LocalPlayer != null;
+			if (titleLabel != null)
+			{
+				titleLabel.text = (flag ? "PAUSE" : "PARAMÈTRES");
+			}
+			Cursor.lockState = CursorLockMode.None;
+			Cursor.visible = true;
+		}
+
+		public void Close()
+		{
+			IsOpen = false;
+			root.SetActive(value: false);
+			PlayerController playerController = ((GameManager.I != null) ? GameManager.I.LocalPlayer : null);
+			if (playerController != null && !playerController.Stats.IsDead)
+			{
+				Cursor.lockState = CursorLockMode.Locked;
+				Cursor.visible = false;
+			}
+		}
+
+		private void Update()
+		{
+			if (IsOpen && GameManager.I != null && GameManager.I.LocalPlayer != null && Keyboard.current != null)
+			{
+				if (Keyboard.current[Key.C].wasPressedThisFrame && !PlayerStats.Creative)
+				{
+					PlayerStats.SetCreative(on: true);
+					Refresh();
+				}
+				else if (Keyboard.current[Key.S].wasPressedThisFrame && PlayerStats.Creative)
+				{
+					PlayerStats.SetCreative(on: false);
+					Refresh();
+				}
+			}
+			bool flag = GameInput.UsingPad && GameInput.Pad != null && GameInput.Pad.buttonEast.wasPressedThisFrame && (IsOpen || (GameHud.I != null && GameHud.I.MapOpen));
+			if (!GameInput.Down(Act.Pause) && !flag)
+			{
+				return;
+			}
+			GameManager i = GameManager.I;
+			if (!(i == null) && !(i.LocalPlayer == null) && (!(InventoryUI.I != null) || (!InventoryUI.I.IsOpen && InventoryUI.I.ClosedFrame != Time.frameCount)))
+			{
+				if (GameHud.I != null && GameHud.I.MapOpen)
+				{
+					GameHud.I.ToggleMap();
+				}
+				else if (IsOpen)
+				{
+					Close();
+				}
+				else
+				{
+					Open();
+				}
+			}
+		}
+	}
+}
