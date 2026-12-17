@@ -22,3 +22,4 @@ Intérieurs — Poly Haven (CC0) : I_wallpaper « decrepit_wallpaper », I_plast
 Murs W_brique, W_enduit, W_beton — Poly Haven (CC0) : red_brick_03, painted_plaster_wall, dirty_concrete (salissures ajoutées).
 Toitures et façades supplémentaires — Poly Haven (CC0) : R_tuiles « ceramic_roof_01 », R_ardoise « roof_slates_02 », R_bitume « bitumen »,
 W_enduit_use « worn_plaster_wall », W_enduit_ocre « red_plaster_weathered », W_brique_peinte « painted_worn_brick », W_beton_tache « concrete_wall_008 » — https://polyhaven.com/textures
+Salissures D_pied, D_coulures : textures générées par code pour le projet.
