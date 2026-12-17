@@ -70,3 +70,4 @@ les autres objets bh_* sont modélisés dans Blender pour le jeu, avec des textu
 - bh_collecteur_eau : « Blue Rain Barrel » par Walor — https://sketchfab.com/3d-models/blue-rain-barrel-cb1d88b0b3b548f6a1726351c3c43c19
 - bh_cadenas : « Padlock & Key » par tediuminteractive — https://sketchfab.com/3d-models/padlock-key-745c1c723d26498e9681cc0d7d065b3c
 Meubles d'intérieur — Poly Haven (CC0) : ArmChair_01, Rockingchair_01, SchoolChair_01, drawer_cabinet, metal_office_desk, round_wooden_table_01, vintage_wooden_drawer_01, wicker_basket_01, wooden_bookshelf_worn, worn_metal_rack — https://polyhaven.com/a/<nom> (LOD réduits, masques HDRP).
+- grass_medium_01 (herbe de prairie, variantes mid_a, large_a, tall_a) — Poly Haven (CC0) — https://polyhaven.com/a/grass_medium_01
