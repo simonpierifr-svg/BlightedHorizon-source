@@ -72,10 +72,16 @@ namespace BlightedHorizon
 			{ "explosifs", "metal_jerrycan" },
 			{ "champignon", "sf_cepe" },
 			{ "champignon_cuit", "sf_cepe" },
-			{ "amanite", "sf_amanite" }
+			{ "amanite", "sf_amanite" },
+			{ "serrure_code", "bh_lecteur" },
+			{ "table_recherche", "bh_pupitre" },
+			{ "excavatrice", "bh_pupitre" },
+			{ "table_cartes", "round_wooden_table_01" }
 		};
 
 		private static bool prewarmed;
+
+		private static readonly List<string> retry = new List<string>();
 
 		// toutes les icônes sont rendues d'un coup à la première demande (pendant le chargement) :
 		// pas de saccade ni de second rendu HDRP en pleine partie quand on ramasse ou fabrique un objet
@@ -95,6 +101,13 @@ namespace BlightedHorizon
 					n++;
 				}
 			}
+			// seconde passe : les icônes ratées pendant le préchauffage de la caméra (médaillons alors qu'un modèle existe)
+			foreach (string rid in new List<string>(retry))
+			{
+				cache.Remove(rid);
+				Build(rid);
+			}
+			retry.Clear();
 			Debug.Log("Icônes préparées : " + n);
 		}
 
@@ -119,9 +132,14 @@ namespace BlightedHorizon
 		private static Texture2D Build(string id)
 		{
 			Texture2D value = null;
+			// les tout premiers rendus de la caméra d'icônes HDRP peuvent sortir vides (préchauffage) :
+			// on réessaie avant de se rabattre sur le médaillon
 			if (PropLibrary.Has("bh_" + id))
 			{
-				value = Render("bh_" + id, id);
+				for (int t = 0; t < 4 && value == null; t++)
+				{
+					value = Render("bh_" + id, id);
+				}
 			}
 			if (value == null && Kenney.On && Kenney.Held.TryGetValue(id, out var held) && Kenney.Has(held.path))
 			{
@@ -130,10 +148,17 @@ namespace BlightedHorizon
 			}
 			if (value == null && Models.TryGetValue(id, out var value2))
 			{
-				value = Render(value2, id);
+				for (int t = 0; t < 4 && value == null; t++)
+				{
+					value = Render(value2, id);
+				}
 			}
 			if (value == null)
 			{
+				if (!retry.Contains(id) && (PropLibrary.Has("bh_" + id) || Models.ContainsKey(id)))
+				{
+					retry.Add(id);
+				}
 				value = Medallion(Items.Get(id));
 			}
 			value.name = "Icône " + id;

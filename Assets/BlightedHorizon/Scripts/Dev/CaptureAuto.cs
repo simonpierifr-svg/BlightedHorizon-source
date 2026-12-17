@@ -54,6 +54,7 @@ namespace BlightedHorizon
                 else if (a[i] == "-pos" && more) { var q = a[i + 1].Split(','); tp = new Vector2(F(q[0]), F(q[1])); hasTp = true; }
                 else if (a[i] == "-interieur" && more) { var q = a[i + 1].Split(':'); interieur = (int)F(q[0]); if (q.Length > 1) intCoin = (int)F(q[1]); }
                 else if (a[i] == "-sans-hud") sansHud = true;
+                else if (a[i] == "-planche-icones") planche = true;
                 else if (a[i] == "-lieu" && more) { var q = a[i + 1].Split(':'); lieu = q[0]; if (q.Length > 1) lieuDist = F(q[1]); if (q.Length > 2) camHaut = F(q[2]); }
             }
             if (string.IsNullOrEmpty(d)) return;
@@ -68,7 +69,34 @@ namespace BlightedHorizon
         static float lieuDist = -1f, camHaut = -1f;
         static bool camLibre;
         static int interieur = -1, intCoin;
-        static bool sansHud;
+        static bool sansHud, planche;
+
+        // planche de contrôle : toutes les icônes d'objets dans une seule image (+ index des ids)
+        void Planche()
+        {
+            var ids = new System.Collections.Generic.List<string>();
+            foreach (var d0 in Items.All) if (d0 != null && !string.IsNullOrEmpty(d0.id)) ids.Add(d0.id);
+            ids.Sort();
+            const int S = 192, C = 14;
+            int R = (ids.Count + C - 1) / C;
+            var sheet = new Texture2D(C * S, R * S, TextureFormat.RGBA32, false);
+            var fond = new Color32[C * S * R * S];
+            for (int k = 0; k < fond.Length; k++) fond[k] = new Color32(20, 20, 20, 255);
+            sheet.SetPixels32(fond);
+            var idx = new System.Text.StringBuilder();
+            for (int k = 0; k < ids.Count; k++)
+            {
+                var t = IconFactory.Get(ids[k]);
+                int cx = k % C, cy = R - 1 - k / C;
+                idx.AppendLine(k + " " + ids[k] + (t == null ? " (aucune)" : ""));
+                if (t == null || t.width != S || t.height != S) continue;
+                sheet.SetPixels(cx * S, cy * S, S, S, t.GetPixels());
+            }
+            sheet.Apply();
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "planche.png"), sheet.EncodeToPNG());
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "planche.txt"), idx.ToString());
+            Log("planche d'icônes : " + ids.Count + " objets");
+        }
         readonly System.Collections.Generic.List<(float, Transform, Bounds)> bats = new System.Collections.Generic.List<(float, Transform, Bounds)>();
 
         void PlaceInterieur(int k)
@@ -350,6 +378,7 @@ namespace BlightedHorizon
                 float tA = Time.realtimeSinceStartup;
                 while (Time.realtimeSinceStartup - tA < 12f) yield return null;
             }
+            if (planche) { try { Planche(); } catch (System.Exception e) { Log("planche : " + e.Message); } }
             for (int i = 0; i < count; i++)
             {
                 if (noArcade) Arcade.Outlines = false;
