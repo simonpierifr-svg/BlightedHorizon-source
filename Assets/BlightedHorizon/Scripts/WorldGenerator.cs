@@ -6095,6 +6095,16 @@ namespace BlightedHorizon
 					AddTree(id3, 0.25f, 6f, list4);
 				}
 				AddTree("sapin_jeune", 0.1f, 2f, list5);
+				// style réaliste : pas de palmier procédural, des pins sylvestres scannés sur la côte et les zones sèches
+				if (!Kenney.On && Vegetation.Has("pin_sylvestre"))
+				{
+					GameObject pinCotier = Vegetation.Prefab("pin_sylvestre", holder, 0.32f, 7f);
+					if (pinCotier != null)
+					{
+						pinCotier.name = "pin_sylvestre_cotier";
+						list6[4] = pinCotier;
+					}
+				}
 				array = list6.ToArray();
 			}
 			bool flag2 = list2.Count > 0 && list3.Count > 0 && list4.Count > 0 && list5.Count > 0;
@@ -6346,6 +6356,10 @@ namespace BlightedHorizon
 					}
 				}
 			}
+			if (!Kenney.On)
+			{
+				ForestFloor(trees);
+			}
 			int num8 = detailRes;
 			td.SetDetailResolution(num8, 32);
 			td.SetDetailScatterMode(DetailScatterMode.InstanceCountMode);
@@ -6374,6 +6388,40 @@ namespace BlightedHorizon
 				bool flag9 = text9.Contains("flower") || text9.Contains("fleur") || text9.Contains("dandelion") || text9.Contains("fern") || text9.Contains("plant");
 				Vent.Prototype(item?.prototype, flag9 ? 0.06f : 0.1f, flag9 ? 0.012f : 0.01f);
 			}
+			int litterFirst = list7.Count;
+			List<(string id, float weight, float minS, float maxS)> litter = new List<(string, float, float, float)>();
+			if (!Kenney.On && flag5 && Array.IndexOf(Environment.GetCommandLineArgs(), "-sans-debris") < 0)
+			{
+				// sol forestier : écorces, branches mortes, radicelles, petites plantes, cailloux (instanciés par le terrain)
+				(string, float, float, float, float, float)[] array0 = new(string, float, float, float, float, float)[15]
+				{
+					("bark_debris_01__a", 0.1f, 0.8f, 1.6f, 0.02f, 1f),
+					("bark_debris_01__b", 0.1f, 0.8f, 1.6f, 0.02f, 1f),
+					("bark_debris_01__c", 0.1f, 0.8f, 1.6f, 0.02f, 1f),
+					("bark_debris_01__d", 0.1f, 0.8f, 1.6f, 0.02f, 1f),
+					("dry_branches_medium_01__a", 0.08f, 0.8f, 1.5f, 0.02f, 1f),
+					("dry_branches_medium_01__b", 0.1f, 0.8f, 1.5f, 0.02f, 1f),
+					("dry_branches_medium_01__c", 0.1f, 0.8f, 1.5f, 0.02f, 1f),
+					("root_cluster_02__c", 0.05f, 0.8f, 1.4f, 0.05f, 1f),
+					("root_cluster_02__e", 0.05f, 0.8f, 1.4f, 0.05f, 1f),
+					("weed_plant_02__a", 0.1f, 1.8f, 3.2f, 0f, 0.35f),
+					("weed_plant_02__c", 0.1f, 1.8f, 3.2f, 0f, 0.35f),
+					("shrub_03__a", 0.07f, 2f, 3.5f, 0f, 0.35f),
+					("shrub_03__b", 0.07f, 2f, 3.5f, 0f, 0.35f),
+					("rock_07", 0.1f, 1f, 3f, 0.3f, 1f),
+					("stone_01", 0.1f, 1.5f, 4f, 0.3f, 1f)
+				};
+				for (int num0 = 0; num0 < array0.Length; num0++)
+				{
+					(string, float, float, float, float, float) tuple0 = array0[num0];
+					DetailPrototype detailPrototype0 = LitterProto(tuple0.Item1, tuple0.Item5, tuple0.Item6, tuple0.Item3, tuple0.Item4, holder);
+					if (detailPrototype0 != null)
+					{
+						list7.Add(detailPrototype0);
+						litter.Add((tuple0.Item1, tuple0.Item2, tuple0.Item3, tuple0.Item4));
+					}
+				}
+			}
 			td.detailPrototypes = list7.ToArray();
 			td.wavingGrassTint = Palette.Hex("C8D2B4");
 			td.wavingGrassAmount = 0.25f;
@@ -6401,6 +6449,7 @@ namespace BlightedHorizon
 					}
 				}
 			}
+			float[,] canopy = ((!Kenney.On && flag5) ? Canopy(trees, num8) : null);
 			float[,] array11 = new float[num8, num8];
 			for (int num15 = 0; num15 < num8; num15++)
 			{
@@ -6491,11 +6540,16 @@ namespace BlightedHorizon
 						switch (BiomeAt(num25, num26))
 						{
 						case Biome.Forest:
-							array4[num23, num24] = D(num30 * (5f + num32 * 5f));
-							array7[num23, num24] = D(num30 * (2f + 3.5f * num32));
-							array8[num23, num24] = ((num32 > 0.5f) ? D(num30 * 2f + 0.5f) : 0);
+						{
+							// réaliste : sous-bois dégagé sous les arbres (mousse, fougères, débris), herbe dans les clairières
+							float num0 = ((canopy != null) ? Mathf.Clamp01(canopy[num23, num24] / 2f) : 0f);
+							float num1 = 1f - 0.75f * num0;
+							array4[num23, num24] = D(num30 * num1 * (5f + num32 * 5f));
+							array7[num23, num24] = D(num30 * num1 * (2f + 3.5f * num32));
+							array8[num23, num24] = ((num32 > 0.5f - 0.3f * num0) ? D(num30 * (2f + 1.5f * num0) + 0.5f) : 0);
 							array9[num23, num24] = ((num32 > 0.93f && Rnd() < num30) ? 1 : 0);
 							break;
+						}
 						case Biome.Prairie:
 							array4[num23, num24] = D(num30 * (4.5f + num32 * 4f));
 							array5[num23, num24] = D(num30 * (4f + num32 * 5f));
@@ -6520,6 +6574,10 @@ namespace BlightedHorizon
 				td.SetDetailLayer(0, 0, 3, array7);
 				td.SetDetailLayer(0, 0, 4, array8);
 				td.SetDetailLayer(0, 0, 5, array9);
+			}
+			if (litter.Count > 0)
+			{
+				LitterLayers(td, canopy ?? Canopy(trees, num8), litter, litterFirst, num8, array10);
 			}
 			Terrain.Flush();
 			Mesh[] array12 = new Mesh[3]
@@ -7208,6 +7266,278 @@ namespace BlightedHorizon
 					}
 				}
 			}
+		}
+
+		/// Sol forestier photoréaliste (style réaliste uniquement) : racines au pied des arbres, écorces, branches mortes,
+		/// souches, rochers moussus, affleurements rocheux, buissons et cailloux, posés en suivant la pente du terrain.
+		/// Générateur aléatoire séparé : le reste du monde (butin, lieux) reste identique quel que soit le style graphique.
+		private void ForestFloor(List<TreeInstance> trees)
+		{
+			if (!PropLibrary.Has("pine_roots__a"))
+			{
+				return;
+			}
+			System.Random r = new System.Random(seed * 7919 + 31);
+			Transform g = Group("Sol forestier");
+			string[] roots = new string[6] { "pine_roots__a", "pine_roots__b", "root_cluster_02__a", "root_cluster_02__f", "root_cluster_02__d", "single_root" };
+			string[] bushes = new string[4] { "shrub_02__a", "shrub_02__b", "shrub_02__c", "shrub_02__d" };
+			string[] mossy = new string[7] { "rock_moss_set_02__rock07", "rock_moss_set_02__rock08", "rock_moss_set_02__rock09", "rock_moss_set_02__rock10", "rock_moss_set_02__rock11", "rock_moss_set_02__rock12", "rock_moss_set_02__rock13" };
+			List<Vector2> forest = new List<Vector2>();
+			foreach (TreeInstance tree in trees)
+			{
+				float x = tree.position.x * size - half;
+				float z = tree.position.z * size - half;
+				Biome biome = BiomeAt(x, z);
+				if (biome == Biome.Forest || biome == Biome.Marsh)
+				{
+					forest.Add(new Vector2(x, z));
+					if (R() < 0.16f && Ok(x, z, 0.8f))
+					{
+						Put(roots[r.Next(roots.Length)], x, z, tree.widthScale * (0.75f + R() * 0.4f), 0.04f, col: false, tilt: 0.6f);
+					}
+				}
+			}
+			if (forest.Count == 0)
+			{
+				return;
+			}
+			// écorces, branches, petites plantes et cailloux : détails du terrain instanciés (voir LitterLayers)
+			int n;
+			n = Mathf.RoundToInt(700f * Area);
+			for (int k = 0; k < n; k++)
+			{
+				Vector2 c3 = Near(2f, 10f);
+				if (Ok(c3.x, c3.y, 0.6f))
+				{
+					Put(bushes[r.Next(bushes.Length)], c3.x, c3.y, 0.7f + R() * 0.6f, 0.05f, col: false, tilt: 0.25f);
+				}
+			}
+			n = Mathf.RoundToInt(450f * Area);
+			for (int m = 0; m < n; m++)
+			{
+				Vector2 c5 = Near(2f, 16f);
+				if (Ok(c5.x, c5.y, 0.8f))
+				{
+					float s = 0.5f + R() * R() * 1.8f;
+					Put(mossy[r.Next(mossy.Length)], c5.x, c5.y, s, 0.22f, s > 0.8f, tilt: 0.7f);
+				}
+			}
+			n = Mathf.RoundToInt(170f * Area);
+			for (int num = 0; num < n; num++)
+			{
+				Vector2 c6 = Near(2f, 8f);
+				if (Ok(c6.x, c6.y, 0.5f))
+				{
+					Put("tree_stump_02", c6.x, c6.y, 0.8f + R() * 0.5f, 0.06f, col: true, tilt: 0.5f);
+				}
+			}
+			n = Mathf.RoundToInt(70f * Area);
+			for (int num2 = 0; num2 < n; num2++)
+			{
+				Vector2 c7 = Near(3f, 12f);
+				if (Ok(c7.x, c7.y, 0.45f))
+				{
+					Put("root_cluster_01", c7.x, c7.y, 0.8f + R() * 0.4f, 0.12f, col: true, tilt: 0.5f);
+				}
+			}
+			// affleurements rocheux sur les pentes boisées et rocheuses
+			int placed = 0;
+			for (int num3 = 0; num3 < 6000; num3++)
+			{
+				if (placed >= Mathf.RoundToInt(160f * Area))
+				{
+					break;
+				}
+				float x2 = (R() - 0.5f) * (size - 40f);
+				float z2 = (R() - 0.5f) * (size - 40f);
+				Biome biome2 = BiomeAt(x2, z2);
+				float slope = SlopeAt(x2, z2);
+				if ((biome2 == Biome.Forest || biome2 == Biome.Rock || biome2 == Biome.Prairie || biome2 == Biome.Snow) && slope > 0.3f && slope < 1.2f && HeightAt(x2, z2) > 2f && RoadDistAt(x2, z2) > 10f && PoiNear(x2, z2, 8f) == null)
+				{
+					Put((R() < 0.5f) ? "rock_face_01" : "rock_face_02", x2, z2, 0.9f + R() * 1.6f, 0.3f, col: true, tilt: 0.85f);
+					placed++;
+				}
+			}
+			bool Ok(float x, float z, float maxSlope)
+			{
+				if (HeightAt(x, z) > 0.7f && SlopeAt(x, z) < maxSlope && RoadDistAt(x, z) > 4.5f)
+				{
+					return PoiNear(x, z, 2f) == null;
+				}
+				return false;
+			}
+			Vector2 Near(float rMin, float rMax)
+			{
+				Vector2 vector = forest[r.Next(forest.Count)];
+				float f = R() * MathF.PI * 2f;
+				float num4 = rMin + (rMax - rMin) * Mathf.Sqrt(R());
+				return vector + new Vector2(Mathf.Cos(f), Mathf.Sin(f)) * num4;
+			}
+			void Put(string id, float x, float z, float k, float sink, bool col, float tilt)
+			{
+				Vector3 vector2 = PropLibrary.NativeDims(id);
+				float num5 = Mathf.Max(vector2.x, vector2.z) * k;
+				float y = HeightAt(x, z);
+				float yaw = R() * 360f;
+				GameObject gameObject = PropLibrary.Spawn(id, new Vector3(x, y, z), yaw, num5, g, col, byHeight: false, Hide);
+				if (!(gameObject == null))
+				{
+					float num6 = 0.6f;
+					Vector3 vector3 = new Vector3(HeightAt(x - num6, z) - HeightAt(x + num6, z), 2f * num6, HeightAt(x, z - num6) - HeightAt(x, z + num6));
+					Vector3 toDirection = Vector3.Slerp(Vector3.up, vector3.normalized, tilt);
+					gameObject.transform.rotation = Quaternion.FromToRotation(Vector3.up, toDirection) * Quaternion.Euler(0f, yaw, 0f);
+					gameObject.transform.position = new Vector3(x, y - sink * vector2.y * k, z);
+				}
+			}
+			float R()
+			{
+				return (float)r.NextDouble();
+			}
+		}
+
+		/// Détail du terrain à partir d'un décor photogrammétrique (niveau de détail 1, maillage recopié et posé au sol).
+		private static DetailPrototype LitterProto(string id, float sink, float align, float minS, float maxS, Transform holder)
+		{
+			int num = id.IndexOf("__", StringComparison.Ordinal);
+			string text = ((num > 0) ? id.Substring(0, num) : id);
+			GameObject gameObject = Resources.Load<GameObject>("Props/" + text + "/" + id);
+			if (gameObject == null)
+			{
+				return null;
+			}
+			Transform transform = (id.StartsWith("rock_") || id.StartsWith("stone_") || id.StartsWith("weed_") || id.StartsWith("shrub_") || id.StartsWith("root_")) ? gameObject.transform.Find(id + "_LOD2") : null;
+			transform = transform ?? gameObject.transform.Find(id + "_LOD1") ?? gameObject.transform.Find(id + "_LOD0");
+			MeshFilter meshFilter = ((transform != null) ? transform.GetComponent<MeshFilter>() : gameObject.GetComponentInChildren<MeshFilter>());
+			if (meshFilter == null || meshFilter.sharedMesh == null || !meshFilter.sharedMesh.isReadable)
+			{
+				return null;
+			}
+			Matrix4x4 matrix4x = gameObject.transform.worldToLocalMatrix * meshFilter.transform.localToWorldMatrix;
+			Mesh mesh = UnityEngine.Object.Instantiate(meshFilter.sharedMesh);
+			mesh.name = id + " (détail)";
+			Vector3[] vertices = mesh.vertices;
+			Vector3[] normals = mesh.normals;
+			float num2 = float.MaxValue;
+			float num3 = float.MinValue;
+			for (int i = 0; i < vertices.Length; i++)
+			{
+				vertices[i] = matrix4x.MultiplyPoint3x4(vertices[i]);
+				num2 = Mathf.Min(num2, vertices[i].y);
+				num3 = Mathf.Max(num3, vertices[i].y);
+			}
+			float num4 = num2 + sink * (num3 - num2);
+			for (int j = 0; j < vertices.Length; j++)
+			{
+				vertices[j].y -= num4;
+			}
+			for (int k = 0; k < normals.Length; k++)
+			{
+				normals[k] = matrix4x.MultiplyVector(normals[k]).normalized;
+			}
+			mesh.vertices = vertices;
+			mesh.normals = normals;
+			mesh.RecalculateBounds();
+			mesh.RecalculateTangents();
+			GameObject gameObject2 = new GameObject(id + " (détail)")
+			{
+				hideFlags = Hide
+			};
+			gameObject2.transform.SetParent(holder, worldPositionStays: false);
+			gameObject2.AddComponent<MeshFilter>().sharedMesh = mesh;
+			MeshRenderer meshRenderer = gameObject2.AddComponent<MeshRenderer>();
+			meshRenderer.sharedMaterial = PropLibrary.Mat(id);
+			meshRenderer.shadowCastingMode = ShadowCastingMode.Off; // l'occlusion ambiante et les ombres de contact suffisent pour des objets au ras du sol
+			return new DetailPrototype
+			{
+				prototype = gameObject2,
+				usePrototypeMesh = true,
+				renderMode = DetailRenderMode.VertexLit,
+				useInstancing = true,
+				healthyColor = Color.white,
+				dryColor = Color.white,
+				minWidth = minS,
+				maxWidth = maxS,
+				minHeight = minS,
+				maxHeight = maxS,
+				noiseSpread = 0.3f,
+				alignToGround = align
+			};
+		}
+
+		/// Densité du sol forestier : plus d'écorces et de branches sous les arbres, rien sur les routes, l'eau et les bâtiments.
+		/// Générateur séparé : ne change pas le reste du monde.
+		/// Densité d'arbres autour de chaque case de détail (0 en terrain découvert, ~2 et plus en forêt dense).
+		private static float[,] Canopy(List<TreeInstance> trees, int res)
+		{
+			float[,] array = new float[res, res];
+			foreach (TreeInstance tree in trees)
+			{
+				int num = Mathf.Clamp((int)(tree.position.x * (float)res), 0, res - 1);
+				int num2 = Mathf.Clamp((int)(tree.position.z * (float)res), 0, res - 1);
+				for (int i = -2; i <= 2; i++)
+				{
+					for (int j = -2; j <= 2; j++)
+					{
+						int num3 = num2 + i;
+						int num4 = num + j;
+						if (num3 >= 0 && num4 >= 0 && num3 < res && num4 < res)
+						{
+							array[num3, num4] += ((Mathf.Abs(i) + Mathf.Abs(j) <= 2) ? 0.5f : 0.2f);
+						}
+					}
+				}
+			}
+			return array;
+		}
+
+		private void LitterLayers(TerrainData td, float[,] array, List<(string id, float weight, float minS, float maxS)> litter, int first, int res, bool[,] blocked)
+		{
+			System.Random random = new System.Random(seed * 131 + 7);
+			int[][,] array2 = new int[litter.Count][,];
+			for (int k = 0; k < litter.Count; k++)
+			{
+				array2[k] = new int[res, res];
+			}
+			float num5 = size / (float)res;
+			for (int l = 0; l < res; l++)
+			{
+				for (int m = 0; m < res; m++)
+				{
+					if (blocked[l, m])
+					{
+						continue;
+					}
+					float x = 0f - half + ((float)m + 0.5f) * num5;
+					float z = 0f - half + ((float)l + 0.5f) * num5;
+					Biome biome = BiomeAt(x, z);
+					if ((biome != Biome.Forest && biome != Biome.Marsh && biome != Biome.Prairie) || HeightAt(x, z) < 0.8f || RoadDistAt(x, z) < 4f || SlopeAt(x, z) > 0.8f || PoiNear(x, z, 1f) != null)
+					{
+						continue;
+					}
+					float num6 = Mathf.Clamp01(array[l, m] / 2f);
+					float num7 = ((biome == Biome.Forest) ? (0.25f + 1.6f * num6) : (0.6f * num6));
+					for (int n = 0; n < litter.Count; n++)
+					{
+						float num8 = num7 * litter[n].weight * 1.5f;
+						int num9 = (int)num8;
+						if (random.NextDouble() < (double)(num8 - (float)num9))
+						{
+							num9++;
+						}
+						array2[n][l, m] = num9;
+					}
+				}
+			}
+			long num11 = 0L;
+			for (int num10 = 0; num10 < litter.Count; num10++)
+			{
+				td.SetDetailLayer(0, 0, first + num10, array2[num10]);
+				foreach (int item in array2[num10])
+				{
+					num11 += item;
+				}
+			}
+			Debug.Log("Sol forestier : " + litter.Count + " types de débris, " + num11 + " au total sur la carte");
 		}
 
 		private void BuildForage(TerrainData td)

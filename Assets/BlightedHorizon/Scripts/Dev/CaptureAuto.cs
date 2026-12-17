@@ -47,6 +47,10 @@ namespace BlightedHorizon
                 else if (a[i] == "-ciel-pbs") hide.Add("#pbs");
                 else if (a[i] == "-diag-cube") diagCube = true;
                 else if (a[i] == "-off" && more) hide.Add("#off:" + a[i + 1]);
+                else if (a[i] == "-foret") { foret = true; if (more && !a[i + 1].StartsWith("-")) foretCible = a[i + 1]; }
+                else if (a[i] == "-arme" && more) arme = a[i + 1];
+                else if (a[i] == "-sans-masque-arme") HeldModels.SansMasque = true;
+                else if (a[i] == "-trace-icones") IconFactory.Trace = true;
                 else if (a[i] == "-pos" && more) { var q = a[i + 1].Split(','); tp = new Vector2(F(q[0]), F(q[1])); hasTp = true; }
             }
             if (string.IsNullOrEmpty(d)) return;
@@ -56,7 +60,8 @@ namespace BlightedHorizon
             c.dir = d; c.count = n; c.dt = step; c.wait = w; c.time = t; c.fixedEv = ev; c.noArcade = na; c.noClouds = nc; c.lookSun = ls; c.inventory = inv;
         }
 
-        static bool noShadows, diagShadows, hasTp, diagCube;
+        static bool noShadows, diagShadows, hasTp, diagCube, foret;
+        static string arme, foretCible = "pine_roots";
         static Vector2 tp;
 
         static readonly System.Collections.Generic.List<string> hide = new System.Collections.Generic.List<string>();
@@ -195,6 +200,23 @@ namespace BlightedHorizon
             }
             float t0 = Time.realtimeSinceStartup;
             while (Time.realtimeSinceStartup - t0 < wait) yield return null;
+            Vector3 cible = Vector3.zero;
+            if (foret)
+            {
+                // un pied d'arbre du sol forestier, vu de quelques mètres
+                foreach (Transform g in Resources.FindObjectsOfTypeAll<Transform>())
+                {
+                    if (g.name != "Sol forestier" || !g.gameObject.scene.IsValid() || g.childCount == 0) continue;
+                    Transform c = g.GetChild(g.childCount / 3);
+                    for (int k = g.childCount / 3; k < g.childCount; k++)
+                        if (g.GetChild(k).name.StartsWith(foretCible)) { c = g.GetChild(k); break; }
+                    cible = c.position;
+                    tp = new Vector2(cible.x + 3.2f, cible.z + 2.4f);
+                    hasTp = true;
+                    Log("forêt : " + c.name + " en " + cible.ToString("F1") + " (" + g.childCount + " éléments)");
+                    break;
+                }
+            }
             if (hasTp && GameManager.I != null && GameManager.I.LocalPlayer != null)
             {
                 float y = 50f;
@@ -202,6 +224,25 @@ namespace BlightedHorizon
                 GameManager.I.LocalPlayer.Teleport(new Vector3(tp.x, y, tp.y));
                 Log("téléporté en " + new Vector3(tp.x, y, tp.y).ToString("F1"));
                 for (int f = 0; f < 5; f++) yield return null;
+                if (foret)
+                {
+                    Vector3 d0 = cible - new Vector3(tp.x, cible.y, tp.y);
+                    GameManager.I.LocalPlayer.SetLook(Mathf.Atan2(d0.x, d0.z) * Mathf.Rad2Deg, 14f);
+                }
+            }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-sans-details") >= 0)
+                foreach (Terrain t in Terrain.activeTerrains) { t.detailObjectDistance = 0f; Log("détails coupés"); }
+            if (!string.IsNullOrEmpty(arme) && GameManager.I != null && GameManager.I.LocalPlayer != null)
+            {
+                var pinv = GameManager.I.LocalPlayer.Inventory;
+                // plusieurs armes séparées par des virgules : une par capture
+                foreach (string a0 in arme.Split(',')) { Log("don de l'arme : " + a0); pinv.Give(a0, 1, 1f); }
+                Log("arme donnée");
+                for (int f = 0; f < 30; f++) yield return null;
+                string a1 = arme.Split(',')[0];
+                for (int k = 0; k < 6; k++)
+                    if (pinv.inv.slots[24 + k].id == a1) { pinv.selected = k; Log("arme en main : " + a1); }
+                for (int f = 0; f < 30; f++) yield return null;
             }
             if (diagCube && Camera.main != null)
             {
@@ -233,6 +274,14 @@ namespace BlightedHorizon
             for (int i = 0; i < count; i++)
             {
                 if (noArcade) Arcade.Outlines = false;
+                string[] armes = string.IsNullOrEmpty(arme) ? new string[0] : arme.Split(',');
+                if (i > 0 && i < armes.Length && GameManager.I != null && GameManager.I.LocalPlayer != null)
+                {
+                    var pinv2 = GameManager.I.LocalPlayer.Inventory;
+                    for (int k = 0; k < 6; k++)
+                        if (pinv2.inv.slots[24 + k].id == armes[i]) { pinv2.selected = k; Log("arme en main : " + armes[i]); }
+                    for (int f = 0; f < 30; f++) yield return null;
+                }
                 var me = GameManager.I != null ? GameManager.I.LocalPlayer : null;
                 if (lookSun && me != null && RenderSettings.sun != null)
                 {

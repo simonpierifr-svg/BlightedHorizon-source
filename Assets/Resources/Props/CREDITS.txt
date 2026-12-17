@@ -9,6 +9,10 @@ GothicCommode_01, painted_wooden_nightstand, SchoolDesk_01, steel_frame_shelves_
 old_tyre, cement_bag, oil_tin, machete, baseball_bat, sledgehammer_01, wooden_axe, vintage_day_bed, Ottoman_01, painted_wooden_table
 — https://polyhaven.com/a/<nom>
 
+Sol forestier (Poly Haven, CC0 1.0, allégés dans Blender avec 3 niveaux de détail) :
+pine_roots, tree_stump_02, dry_branches_medium_01, bark_debris_01, root_cluster_01, root_cluster_02, single_root, rock_moss_set_02,
+rock_07, stone_01, rock_face_01, rock_face_02, shrub_02, shrub_03, shrub_04, weed_plant_02 — https://polyhaven.com/a/<nom>
+
 Véhicules et tentes (dossiers sf_*) — Sketchfab, licence CC Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/), convertis en FBX, textures 1K :
 - sf_epave_suv : « Crashed Abandoned Car - Game Ready » par rashad-brahimli — https://sketchfab.com/3d-models/66ef51a84c9843dda53bf0b4b9020011
 - sf_epave_berline : « Abandoned Generic Sedan 1 - Game Ready » par rashad-brahimli — https://sketchfab.com/3d-models/6a2169dafc254f399387a679305bb1bf

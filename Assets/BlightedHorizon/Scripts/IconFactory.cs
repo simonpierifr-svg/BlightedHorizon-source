@@ -19,7 +19,7 @@ namespace BlightedHorizon
 			{ "pioche", "picke_dirty_01" },
 			{ "marteau", "cross_pein_hammer" },
 			{ "pied_de_biche", "crowbar_01" },
-			{ "pistolet", "W:Pistol" },
+			{ "pistolet", "X:pistolet" },
 			{ "machette", "machete" },
 			{ "batte", "baseball_bat" },
 			{ "masse", "sledgehammer_01" },
@@ -75,6 +75,29 @@ namespace BlightedHorizon
 			{ "amanite", "sf_amanite" }
 		};
 
+		private static bool prewarmed;
+
+		// toutes les icônes sont rendues d'un coup à la première demande (pendant le chargement) :
+		// pas de saccade ni de second rendu HDRP en pleine partie quand on ramasse ou fabrique un objet
+		private static void Prewarm()
+		{
+			if (prewarmed)
+			{
+				return;
+			}
+			prewarmed = true;
+			int n = 0;
+			foreach (ItemDef item in new List<ItemDef>(Items.All))
+			{
+				if (item != null && !string.IsNullOrEmpty(item.id) && !cache.ContainsKey(item.id))
+				{
+					Build(item.id);
+					n++;
+				}
+			}
+			Debug.Log("Icônes préparées : " + n);
+		}
+
 		public static Texture2D Get(string id)
 		{
 			if (string.IsNullOrEmpty(id))
@@ -85,7 +108,17 @@ namespace BlightedHorizon
 			{
 				return value;
 			}
-			value = null;
+			Prewarm();
+			if (cache.TryGetValue(id, out value) && value != null)
+			{
+				return value;
+			}
+			return Build(id);
+		}
+
+		private static Texture2D Build(string id)
+		{
+			Texture2D value = null;
 			if (PropLibrary.Has("bh_" + id))
 			{
 				value = Render("bh_" + id, id);
@@ -107,6 +140,45 @@ namespace BlightedHorizon
 			cache[id] = value;
 			return value;
 		}
+
+		private static Camera iconCam;
+
+		// une seule caméra d'icônes, gardée désactivée et réutilisée (pas de caméra HDRP créée puis détruite à chaque icône)
+		private static Camera IconCamera()
+		{
+			if (iconCam != null)
+			{
+				return iconCam;
+			}
+			GameObject gameObject3 = new GameObject("Appareil photo icônes");
+			UnityEngine.Object.DontDestroyOnLoad(gameObject3);
+			gameObject3.hideFlags = HideFlags.HideAndDontSave;
+			Camera cam = gameObject3.AddComponent<Camera>();
+			cam.enabled = false;
+			cam.cullingMask = int.MinValue;
+			cam.clearFlags = CameraClearFlags.Color;
+			cam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+			cam.orthographic = true;
+			cam.nearClipPlane = 0.01f;
+			cam.farClipPlane = 100f;
+			HDAdditionalCameraData hDAdditionalCameraData = gameObject3.AddComponent<HDAdditionalCameraData>();
+			hDAdditionalCameraData.antialiasing = HDAdditionalCameraData.AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+			hDAdditionalCameraData.stopNaNs = true;
+			hDAdditionalCameraData.customRenderingSettings = true;
+			string[] array3 = new string[19] { "MotionBlur", "DepthOfField", "Decals", "AtmosphericScattering", "Volumetrics", "FilmGrain", "ChromaticAberration", "LensDistortion", "Vignette", "Dithering", "SSGI", "SSR", "SSAO", "ContactShadows", "ScreenSpaceShadows", "VolumetricClouds", "ReprojectionForVolumetrics", "LensFlareDataDriven", "LensFlareScreenSpace" };
+			for (int i = 0; i < array3.Length; i++)
+			{
+				if (Enum.TryParse<FrameSettingsField>(array3[i], out var result))
+				{
+					hDAdditionalCameraData.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)result] = true;
+					hDAdditionalCameraData.renderingPathCustomFrameSettings.SetEnabled(result, value: false);
+				}
+			}
+			iconCam = cam;
+			return cam;
+		}
+
+		public static bool Trace;
 
 		private static Texture2D Render(string model, string id)
 		{
@@ -221,27 +293,8 @@ namespace BlightedHorizon
 			{
 				bounds.Encapsulate(renderer2.bounds);
 			}
-			GameObject gameObject3 = new GameObject("Appareil photo");
-			Camera cam = gameObject3.AddComponent<Camera>();
-			cam.cullingMask = int.MinValue;
-			cam.clearFlags = CameraClearFlags.Color;
-			cam.backgroundColor = new Color(0f, 0f, 0f, 0f);
-			cam.orthographic = true;
-			cam.nearClipPlane = 0.01f;
-			cam.farClipPlane = 100f;
-			HDAdditionalCameraData hDAdditionalCameraData = gameObject3.AddComponent<HDAdditionalCameraData>();
-			hDAdditionalCameraData.antialiasing = HDAdditionalCameraData.AntialiasingMode.SubpixelMorphologicalAntiAliasing;
-			hDAdditionalCameraData.stopNaNs = true;
-			hDAdditionalCameraData.customRenderingSettings = true;
-			string[] array3 = new string[10] { "MotionBlur", "DepthOfField", "Decals", "AtmosphericScattering", "Volumetrics", "FilmGrain", "ChromaticAberration", "LensDistortion", "Vignette", "Dithering" };
-			for (i = 0; i < array3.Length; i++)
-			{
-				if (Enum.TryParse<FrameSettingsField>(array3[i], out var result))
-				{
-					hDAdditionalCameraData.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)result] = true;
-					hDAdditionalCameraData.renderingPathCustomFrameSettings.SetEnabled(result, value: false);
-				}
-			}
+			Camera cam = IconCamera();
+			cam.enabled = false;
 			Vector3 normalized = (flag ? new Vector3(-0.12f, 0.45f, -1f) : new Vector3(-0.5f, 0.6f, -0.7f)).normalized;
 			cam.transform.position = bounds.center - normalized * (bounds.extents.magnitude * 4f + 1f);
 			cam.transform.LookAt(bounds.center);
@@ -293,7 +346,9 @@ namespace BlightedHorizon
 			Texture2D texture2D = null;
 			try
 			{
+				if (Trace) Debug.Log("Icône : rendu " + id);
 				cam.Render();
+				if (Trace) Debug.Log("Icône : rendu fini " + id);
 				Color32[] array4 = Grab();
 				array = componentsInChildren2;
 				for (i = 0; i < array.Length; i++)
@@ -342,7 +397,6 @@ namespace BlightedHorizon
 			}
 			cam.targetTexture = null;
 			RenderTexture.ReleaseTemporary(rt);
-			UnityEngine.Object.DestroyImmediate(gameObject3);
 			UnityEngine.Object.DestroyImmediate(gameObject4);
 			UnityEngine.Object.DestroyImmediate(gameObject5);
 			UnityEngine.Object.DestroyImmediate(gameObject);
