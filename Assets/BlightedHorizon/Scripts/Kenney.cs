@@ -223,13 +223,34 @@ namespace BlightedHorizon
 
 		public static readonly string[] Infected = new string[2] { "Perso_l", "Perso_o" };
 
+		/// <summary>Style graphique choisi au lancement : « reel » (photos, modèles scannés, type Rust) ou « arcade » (modèles stylisés).
+		/// Réglage « gfx.style », remplaçable par l'option de lancement -style reel|arcade. Prend effet au prochain lancement.</summary>
+		public static string Style
+		{
+			get
+			{
+				string[] commandLineArgs = System.Environment.GetCommandLineArgs();
+				for (int i = 0; i + 1 < commandLineArgs.Length; i++)
+				{
+					if (commandLineArgs[i] == "-style")
+					{
+						return (commandLineArgs[i + 1] == "arcade") ? "arcade" : "reel";
+					}
+				}
+				return (PlayerPrefs.GetString("gfx.style", DefaultStyle) == "arcade") ? "arcade" : "reel";
+			}
+		}
+
+		public const string DefaultStyle = "reel";
+
 		public static bool On
 		{
 			get
 			{
 				if (on < 0)
 				{
-					on = ((Resources.Load<GameObject>("Characters/Perso_l") != null) ? 1 : 0);
+					bool flag = Resources.Load<GameObject>("Characters/Perso_l") != null;
+					on = ((flag && Style == "arcade") ? 1 : 0);
 				}
 				return on == 1;
 			}

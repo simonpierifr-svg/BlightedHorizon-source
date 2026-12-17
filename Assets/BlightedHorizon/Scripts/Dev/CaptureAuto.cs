@@ -37,12 +37,136 @@ namespace BlightedHorizon
                 else if (a[i] == "-sans-nuages") nc = true;
                 else if (a[i] == "-regard-soleil") ls = true;
                 else if (a[i] == "-inventaire") inv = true;
+                else if (a[i] == "-sans-ombres") noShadows = true;
+                else if (a[i] == "-diag-ombres") diagShadows = true;
+                else if (a[i] == "-masquer" && more) hide.Add(a[i + 1]);
+                else if (a[i] == "-sans-eau") hide.Add("#eau");
+                else if (a[i] == "-terrain-classique") hide.Add("#classique");
+                else if (a[i] == "-sans-brouillard") hide.Add("#brouillard");
+                else if (a[i] == "-ciel-degrade") hide.Add("#ciel");
+                else if (a[i] == "-ciel-pbs") hide.Add("#pbs");
+                else if (a[i] == "-diag-cube") diagCube = true;
+                else if (a[i] == "-off" && more) hide.Add("#off:" + a[i + 1]);
+                else if (a[i] == "-pos" && more) { var q = a[i + 1].Split(','); tp = new Vector2(F(q[0]), F(q[1])); hasTp = true; }
             }
             if (string.IsNullOrEmpty(d)) return;
             var go = new GameObject("CaptureAuto");
             DontDestroyOnLoad(go);
             var c = go.AddComponent<CaptureAuto>();
             c.dir = d; c.count = n; c.dt = step; c.wait = w; c.time = t; c.fixedEv = ev; c.noArcade = na; c.noClouds = nc; c.lookSun = ls; c.inventory = inv;
+        }
+
+        static bool noShadows, diagShadows, hasTp, diagCube;
+        static Vector2 tp;
+
+        static readonly System.Collections.Generic.List<string> hide = new System.Collections.Generic.List<string>();
+
+        void Masquer()
+        {
+            if (hide.Count == 0) return;
+            int n = 0;
+            foreach (var r in FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                foreach (string h in hide)
+                    if (r.enabled && (r.name.Contains(h) || (r.sharedMaterial != null && r.sharedMaterial.name.Contains(h)))) { r.enabled = false; n++; break; }
+            foreach (var t in Terrain.activeTerrains)
+            {
+                if (hide.Contains("Terrain")) t.drawHeightmap = false;
+                if (hide.Contains("Details")) t.detailObjectDistance = 0f;
+                Log("terrain avant : instancié=" + t.drawInstanced + " normales=" + (t.normalmapTexture != null ? t.normalmapTexture.width + "x" + t.normalmapTexture.height + " " + t.normalmapTexture.format + " " + t.normalmapTexture.GetType().Name : "aucune") + " gabarit=" + (t.materialTemplate != null ? string.Join(" ", t.materialTemplate.shaderKeywords) : "?"));
+                if (hide.Contains("#classique")) t.drawInstanced = false;
+                Log("terrain : instancié=" + t.drawInstanced + " carte des normales=" + (t.normalmapTexture != null ? t.normalmapTexture.width + "x" + t.normalmapTexture.height + " " + t.normalmapTexture.format : "aucune"));
+                var protos = t.terrainData.detailPrototypes;
+                for (int k = 0; k < protos.Length; k++)
+                {
+                    Log("détail " + k + " : " + (protos[k].prototype != null ? protos[k].prototype.name : (protos[k].prototypeTexture != null ? protos[k].prototypeTexture.name : "?")) + " mode=" + protos[k].renderMode);
+                    if (hide.Contains("Detail" + k))
+                    {
+                        int res = t.terrainData.detailResolution;
+                        t.terrainData.SetDetailLayer(0, 0, k, new int[res, res]);
+                    }
+                }
+            }
+            if (hide.Contains("#eau"))
+                foreach (var w in FindObjectsByType<UnityEngine.Rendering.HighDefinition.WaterSurface>(FindObjectsSortMode.None)) { w.enabled = false; n++; }
+            bool anyOff = false;
+            foreach (string h in hide) if (h.StartsWith("#off:")) anyOff = true;
+            if (hide.Contains("#brouillard") || hide.Contains("#ciel") || hide.Contains("#pbs") || anyOff)
+            {
+                var v = gameObject.GetComponent<Volume>() ?? gameObject.AddComponent<Volume>();
+                v.isGlobal = true; v.priority = 1001f;
+                if (v.profile == null) v.profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                if (hide.Contains("#brouillard") && !v.profile.Has<UnityEngine.Rendering.HighDefinition.Fog>())
+                    v.profile.Add<UnityEngine.Rendering.HighDefinition.Fog>(true).enabled.Override(false);
+                if (hide.Contains("#ciel") && !v.profile.Has<UnityEngine.Rendering.HighDefinition.VisualEnvironment>())
+                {
+                    v.profile.Add<UnityEngine.Rendering.HighDefinition.VisualEnvironment>(true).skyType.Override(3);
+                    var g = v.profile.Add<UnityEngine.Rendering.HighDefinition.GradientSky>(true);
+                    g.top.Override(new Color(0.16f, 0.45f, 0.95f)); g.middle.Override(new Color(0.5f, 0.78f, 1f)); g.bottom.Override(new Color(0.95f, 0.92f, 0.8f));
+                    g.skyIntensityMode.Override(UnityEngine.Rendering.HighDefinition.SkyIntensityMode.Lux); g.desiredLuxValue.Override(26000f);
+                }
+                if (hide.Contains("#pbs") && !v.profile.Has<UnityEngine.Rendering.HighDefinition.VisualEnvironment>())
+                    v.profile.Add<UnityEngine.Rendering.HighDefinition.VisualEnvironment>(true).skyType.Override(4);
+                if (hide.Contains("#off:contact") && !v.profile.Has<ContactShadows>()) v.profile.Add<ContactShadows>(true).enable.Override(false);
+                if (hide.Contains("#off:micro") && !v.profile.Has<MicroShadowing>()) v.profile.Add<MicroShadowing>(true).enable.Override(false);
+                if (hide.Contains("#off:ao") && !v.profile.Has<ScreenSpaceAmbientOcclusion>()) v.profile.Add<ScreenSpaceAmbientOcclusion>(true).intensity.Override(0f);
+                if (hide.Contains("#off:ssr") && !v.profile.Has<ScreenSpaceReflection>()) v.profile.Add<ScreenSpaceReflection>(true).enabled.Override(false);
+                if (hide.Contains("#off:indirect") && !v.profile.Has<IndirectLightingController>()) v.profile.Add<IndirectLightingController>(true).indirectDiffuseLightingMultiplier.Override(0f);
+                n++;
+            }
+            Log("masqués : " + n);
+        }
+
+        void LateUpdate()
+        {
+            if (noShadows && RenderSettings.sun != null) RenderSettings.sun.shadows = LightShadows.None;
+        }
+
+        void DiagOmbres(Camera cam)
+        {
+            Light sun = RenderSettings.sun;
+            if (sun == null || cam == null) { Log("diag : pas de soleil"); return; }
+            Log("diag soleil : actif=" + sun.enabled + " intensité=" + sun.intensity.ToString("0") + " ombres=" + sun.shadows + " dir=" + (-sun.transform.forward).ToString("F2"));
+            var ray = new Ray(cam.transform.position + Vector3.up * 0.2f, -sun.transform.forward);
+            var hits = new System.Collections.Generic.List<(float, string)>();
+            foreach (var r in FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                if (r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.Off || !r.enabled) continue;
+                if (r.bounds.IntersectRay(ray, out float dist) && dist < 3000f)
+                    hits.Add((r.bounds.size.magnitude, r.name + " (" + r.GetType().Name + ", taille " + r.bounds.size.ToString("F0") + ", à " + dist.ToString("0") + " m, ombre " + r.shadowCastingMode + ")"));
+            }
+            hits.Sort((x, y) => y.Item1.CompareTo(x.Item1));
+            for (int k = 0; k < Mathf.Min(12, hits.Count); k++) Log("diag occultant : " + hits[k].Item2);
+            if (Physics.Raycast(cam.transform.position, Vector3.down, out RaycastHit hit, 50f, ~0, QueryTriggerInteraction.Ignore))
+                Log("diag sol : " + hit.collider.name + " (" + hit.collider.GetType().Name + ") à " + hit.distance.ToString("0.0") + " m");
+            Vector3 under = cam.transform.position + Vector3.down * 1.6f;
+            foreach (var r in FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                if (!r.enabled || r is ParticleSystemRenderer) continue;
+                Bounds b = r.bounds; b.Expand(0.6f);
+                if (b.Contains(under) && b.size.magnitude > 4f)
+                    Log("diag sous le joueur : " + r.name + " (" + r.GetType().Name + ", taille " + r.bounds.size.ToString("F0") + ", mat " + (r.sharedMaterial != null ? r.sharedMaterial.name + "/" + r.sharedMaterial.shader.name : "aucun") + ")");
+            }
+            foreach (var t in Terrain.activeTerrains)
+            {
+                Material m = t.materialTemplate;
+                Log("diag matériau terrain : " + (m != null ? m.shader.name + " supporté=" + m.shader.isSupported + " mots-clés=" + string.Join(" ", m.shaderKeywords) : "aucun") + " couches=" + t.terrainData.terrainLayers.Length + " dessin=" + t.drawHeightmap + " instancié=" + t.drawInstanced);
+                foreach (var l in t.terrainData.terrainLayers)
+                    if (l != null) Log("diag couche : " + (l.diffuseTexture != null ? l.diffuseTexture.name + " " + l.diffuseTexture.width : "sans couleur") + " / " + (l.normalMapTexture != null ? l.normalMapTexture.name : "sans relief") + " / " + (l.maskMapTexture != null ? l.maskMapTexture.name : "sans masque") + " tuile=" + l.tileSize.x.ToString("0.0") + " remap=" + l.diffuseRemapMax.ToString("F2"));
+            }
+            foreach (var l in FindObjectsByType<Light>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                var hd = l.GetComponent<HDAdditionalLightData>();
+                Log("diag lumière : " + l.name + " type=" + l.type + " actif=" + l.enabled + " intensité=" + l.intensity.ToString("0") + " ombres=" + l.shadows + " couches=" + l.renderingLayerMask + " culling=" + l.cullingMask + (hd != null ? " hdCouches=" + hd.lightlayersMask + " affecteDiffus=" + hd.affectDiffuse + " cookie=" + (l.cookie != null) + " surfaceTex=" + (hd.surfaceTexture != null) : ""));
+            }
+            int so = 0;
+            foreach (var r in FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                if (r.enabled && r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly && so++ < 15)
+                    Log("diag ombre seule : " + r.name + " taille " + r.bounds.size.ToString("F0") + " centre " + r.bounds.center.ToString("F0"));
+            Log("diag ombre seule total : " + so);
+            foreach (var t in Terrain.activeTerrains)
+                Log("diag terrain couches rendu=" + t.renderingLayerMask + " layer=" + t.gameObject.layer + " sondes=" + t.reflectionProbeUsage + " basemap=" + t.basemapDistance);
+            foreach (var t in Terrain.activeTerrains)
+                Log("diag terrain : " + t.name + " ombre=" + t.shadowCastingMode + " pos=" + t.transform.position.ToString("F0") + " taille=" + t.terrainData.size.ToString("F0") + " hauteur sous caméra=" + t.SampleHeight(cam.transform.position).ToString("F1"));
         }
 
         void Log(string s) => File.AppendAllText(Path.Combine(dir, "journal.txt"), s + "\n");
@@ -71,6 +195,41 @@ namespace BlightedHorizon
             }
             float t0 = Time.realtimeSinceStartup;
             while (Time.realtimeSinceStartup - t0 < wait) yield return null;
+            if (hasTp && GameManager.I != null && GameManager.I.LocalPlayer != null)
+            {
+                float y = 50f;
+                if (Physics.Raycast(new Vector3(tp.x, 500f, tp.y), Vector3.down, out RaycastHit hit, 1000f)) y = hit.point.y + 0.2f;
+                GameManager.I.LocalPlayer.Teleport(new Vector3(tp.x, y, tp.y));
+                Log("téléporté en " + new Vector3(tp.x, y, tp.y).ToString("F1"));
+                for (int f = 0; f < 5; f++) yield return null;
+            }
+            if (diagCube && Camera.main != null)
+            {
+                // témoins : un pavé gris à plat et un pavé blanc, devant la caméra, posés au sol
+                Transform ct = Camera.main.transform;
+                Vector3 fw = Vector3.ProjectOnPlane(ct.forward, Vector3.up).normalized;
+                for (int k = 0; k < 2; k++)
+                {
+                    Vector3 c0 = ct.position + fw * 5f + Vector3.Cross(Vector3.up, fw) * (k == 0 ? -1.6f : 1.6f);
+                    if (Terrain.activeTerrain != null) c0.y = Terrain.activeTerrain.SampleHeight(c0) + Terrain.activeTerrain.transform.position.y;
+                    var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    cube.name = "Témoin " + k;
+                    Destroy(cube.GetComponent<Collider>());
+                    cube.transform.position = c0 + Vector3.up * 0.15f;
+                    cube.transform.localScale = new Vector3(2.5f, 0.3f, 2.5f);
+                    var m = new Material(Shader.Find("HDRP/Lit"));
+                    m.SetColor("_BaseColor", k == 0 ? new Color(0.5f, 0.5f, 0.5f) : Color.white);
+                    m.SetFloat("_Smoothness", 0.1f);
+                    cube.GetComponent<Renderer>().sharedMaterial = m;
+                }
+                Log("témoins posés devant " + ct.position.ToString("F1"));
+            }
+            if (hide.Count > 0 || hasTp || diagCube)
+            {
+                Masquer();
+                float tA = Time.realtimeSinceStartup;
+                while (Time.realtimeSinceStartup - tA < 12f) yield return null;
+            }
             for (int i = 0; i < count; i++)
             {
                 if (noArcade) Arcade.Outlines = false;
@@ -110,6 +269,8 @@ namespace BlightedHorizon
                     }
                 }
                 else ScreenCapture.CaptureScreenshot(p);
+                Masquer();
+                if (diagShadows) DiagOmbres(cam);
                 string where = cam != null ? cam.transform.position.ToString("F1") + " rot " + cam.transform.eulerAngles.ToString("F0") : "pas de caméra";
                 Log(p + " t=" + Time.realtimeSinceStartup.ToString("0.0") + " fps=" + (1f / Mathf.Max(0.0001f, Time.smoothDeltaTime)).ToString("0.0")
                     + " cam=" + where + " heure=" + (DayNightCycle.Instance != null ? DayNightCycle.Instance.Hours.ToString("0.0") : "?")

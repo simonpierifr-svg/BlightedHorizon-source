@@ -123,7 +123,8 @@ namespace BlightedHorizon
 			profile.TryGet<Fog>(out fog);
 			profile.TryGet<VolumetricClouds>(out clouds);
 			profile.TryGet<PhysicallyBasedSky>(out sky);
-			if (Kenney.On)
+			// ciel dégradé dans les deux styles : rendu identique sur toutes les cartes graphiques
+			// (le ciel physique sortait très sombre et éclairait mal la scène)
 			{
 				if (!profile.TryGet<GradientSky>(out grad))
 				{
@@ -135,7 +136,7 @@ namespace BlightedHorizon
 				}
 				component.skyType.Override(3);
 				grad.skyIntensityMode.Override(SkyIntensityMode.Lux);
-				grad.gradientDiffusion.Override(1.4f);
+				grad.gradientDiffusion.Override(Kenney.On ? 1.4f : 1.15f);
 			}
 		}
 
@@ -210,7 +211,7 @@ namespace BlightedHorizon
 			FindVolume();
 			if (fog != null)
 			{
-				float value = Mathf.Lerp(dayFog, nightFog, num3) * Mathf.Lerp(1f, 0.18f, weatherFog);
+				float value = Mathf.Lerp(Kenney.On ? dayFog : (dayFog * 3.2f), nightFog, num3) * Mathf.Lerp(1f, 0.18f, weatherFog);
 				fog.meanFreePath.value = value;
 				fog.albedo.value = Color.Lerp(Palette.FogDay, Palette.FogNight * 4f, num3);
 			}
@@ -219,22 +220,24 @@ namespace BlightedHorizon
 			{
 				float b = Mathf.Clamp01(1f - Mathf.Abs(num3 - 0.5f) * 2f) * ((time < dayLength || time > dayLength + nightLength * 0.5f) ? 1f : 0f);
 				float num9 = 1f - Smooth(0.02f, 0.35f, num5);
-				Color c = Color.Lerp(Color.Lerp(new Color(0.16f, 0.45f, 0.95f), new Color(0.22f, 0.27f, 0.62f), num9 * 0.6f), new Color(0.02f, 0.03f, 0.1f), num3);
-				Color c2 = Color.Lerp(Color.Lerp(new Color(0.5f, 0.78f, 1f), new Color(1f, 0.55f, 0.35f), Mathf.Max(num9 * 0.7f, b)), new Color(0.07f, 0.09f, 0.22f), num3 * num3);
-				Color c3 = Color.Lerp(Color.Lerp(new Color(0.95f, 0.92f, 0.8f), new Color(1f, 0.72f, 0.45f), Mathf.Max(num9 * 0.6f, b)), new Color(0.1f, 0.11f, 0.24f), num3 * num3);
+				bool k = Kenney.On;
+				// réaliste : bleu plus doux, horizon laiteux de brume (inspiré des jeux de survie récents)
+				Color c = Color.Lerp(Color.Lerp(k ? new Color(0.16f, 0.45f, 0.95f) : new Color(0.2f, 0.44f, 0.86f), k ? new Color(0.22f, 0.27f, 0.62f) : new Color(0.24f, 0.28f, 0.52f), num9 * 0.6f), new Color(0.02f, 0.03f, 0.1f), num3);
+				Color c2 = Color.Lerp(Color.Lerp(k ? new Color(0.5f, 0.78f, 1f) : new Color(0.6f, 0.76f, 0.94f), k ? new Color(1f, 0.55f, 0.35f) : new Color(0.98f, 0.6f, 0.4f), Mathf.Max(num9 * 0.7f, b)), new Color(0.07f, 0.09f, 0.22f), num3 * num3);
+				Color c3 = Color.Lerp(Color.Lerp(k ? new Color(0.95f, 0.92f, 0.8f) : new Color(0.88f, 0.83f, 0.74f), k ? new Color(1f, 0.72f, 0.45f) : new Color(0.96f, 0.72f, 0.5f), Mathf.Max(num9 * 0.6f, b)), new Color(0.1f, 0.11f, 0.24f), num3 * num3);
 				grey = Mathf.Max(weatherCloud * 0.7f, weatherFog * 0.6f);
 				grad.top.Override(Gr(c));
 				grad.middle.Override(Gr(c2));
 				grad.bottom.Override(Gr(c3));
-				grad.desiredLuxValue.Override(Mathf.Lerp(26000f, 18f, Smooth(0f, 1f, num3)) * (1f - weatherDark * 0.6f));
+				grad.desiredLuxValue.Override(Mathf.Lerp(k ? 26000f : 20000f, 18f, Smooth(0f, 1f, num3)) * (1f - weatherDark * 0.6f));
 				if (fog != null)
 				{
-					fog.albedo.value = Color.Lerp(Gr(c2), Palette.FogNight * 4f, num3);
+					fog.albedo.value = Color.Lerp(k ? Gr(c2) : Gr(Color.Lerp(c2, c3, 0.55f)), Palette.FogNight * 4f, num3);
 				}
 			}
 			if (sky != null)
 			{
-				sky.aerosolDensity.Override(Mathf.Lerp(0.11f, 0.3f, Mathf.Max(weatherFog, weatherCloud * 0.6f)));
+				sky.aerosolDensity.Override(Mathf.Lerp(0.04f, 0.3f, Mathf.Max(weatherFog, weatherCloud * 0.6f)));
 			}
 			if (clouds != null)
 			{

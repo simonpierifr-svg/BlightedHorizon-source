@@ -45,6 +45,8 @@ namespace BlightedHorizon
 
 		private TMP_Text arcLabel;
 
+		private TMP_Text styleLabel;
+
 		private TMP_Text volLabel;
 
 		private TMP_Text briLabel;
@@ -192,6 +194,16 @@ namespace BlightedHorizon
 				vignette.intensity.Override(0.24f);
 				vignette.smoothness.Override(0.5f);
 			}
+			else
+			{
+				// réaliste : image plus franche, soleil dominant, léger vignettage
+				colorAdjustments.saturation.Override(7f);
+				colorAdjustments.contrast.Override(9f);
+				whiteBalance.temperature.Override(12f);
+				Vignette vignette2 = profile.Add<Vignette>();
+				vignette2.intensity.Override(0.12f);
+				vignette2.smoothness.Override(0.45f);
+			}
 			profile.Add<ShadowsMidtonesHighlights>().shadows.Override(new Vector4(0.96f, 0.99f, 1.06f, 0.04f));
 			// arrière-plan flou et un peu assombri quand un menu (inventaire, pause) est ouvert
 			GameObject gameObject2 = new GameObject("Flou des menus (volume)");
@@ -258,7 +270,7 @@ namespace BlightedHorizon
 			{
 				if (profile.TryGet<ColorAdjustments>(out var component8))
 				{
-					component8.postExposure.Override((Kenney.On ? 0.35f : 0.25f) + brightness);
+					component8.postExposure.Override((Kenney.On ? 0.35f : 0.55f) + brightness);
 				}
 				if (profile.TryGet<MotionBlur>(out var component9))
 				{
@@ -400,6 +412,13 @@ namespace BlightedHorizon
 			}, () =>
 			{
 				GameInput.PadSensitivity = Mathf.Min(2.5f, GameInput.PadSensitivity + 0.1f);
+			});
+			styleLabel = Row("Style graphique (au relancement)", () =>
+			{
+				PlayerPrefs.SetString("gfx.style", (PlayerPrefs.GetString("gfx.style", Kenney.DefaultStyle) == "arcade") ? "reel" : "arcade");
+			}, () =>
+			{
+				PlayerPrefs.SetString("gfx.style", (PlayerPrefs.GetString("gfx.style", Kenney.DefaultStyle) == "arcade") ? "reel" : "arcade");
 			});
 			y = -140f;
 			x0 = 860f;
@@ -569,6 +588,11 @@ namespace BlightedHorizon
 				hbLabel.text = (headBob ? "<b>ACTIVÉ</b>" : "<b>DÉSACTIVÉ</b>");
 				fsLabel.text = (Screen.fullScreen ? "<b>PLEIN ÉCRAN</b>" : "<b>FENÊTRE</b>");
 				invLabel.text = (GameInput.InvertY ? "<b>INVERSÉ</b>" : "<b>NORMAL</b>");
+				if (styleLabel != null)
+				{
+					bool flag9 = PlayerPrefs.GetString("gfx.style", Kenney.DefaultStyle) == "arcade";
+					styleLabel.text = (flag9 ? "<b>ARCADE</b>" : "<b>RÉALISTE</b>") + ((flag9 != Kenney.On) ? "  <size=70%><color=#F2C53D>relancer</color></size>" : "");
+				}
 				if (arcLabel != null)
 				{
 					arcLabel.text = (Arcade.Outlines ? "<b>ACTIVÉ</b>" : "<b>DÉSACTIVÉ</b>");

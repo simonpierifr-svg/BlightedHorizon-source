@@ -5222,7 +5222,9 @@ namespace BlightedHorizon
 			Terrain.treeMaximumFullLODCount = 12000;
 			Terrain.detailObjectDistance = 120f;
 			Terrain.detailObjectDensity = 1f;
-			Terrain.drawInstanced = true;
+			// sans instanciation : en mode instancié la carte des normales du terrain n'était pas générée
+			// (normalmapTexture vide), le sol avait des normales tournées vers le bas et ne recevait jamais le soleil
+			Terrain.drawInstanced = false;
 			Terrain.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
 			return terrainData;
 			static TerrainLayer Layer(string photo, Color a, Color color, float contrast, float grain, float s, float tile, float bump, float smooth = 0.03f)
