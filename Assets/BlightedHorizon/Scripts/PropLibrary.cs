@@ -144,9 +144,10 @@ namespace BlightedHorizon
 			gameObject2.transform.position = new Vector3(0f, -3000f, 0f);
 			if (Alias(id) == null)
 			{
-				gameObject2.transform.rotation = Quaternion.identity;
+				gameObject2.transform.rotation = gameObject.transform.localRotation;
 			}
-			gameObject2.transform.localScale = Vector3.one;
+			// échelle d'origine gardée (certains modèles sont importés en centimètres avec une échelle 100)
+			gameObject2.transform.localScale = (Alias(id) == null) ? gameObject.transform.localScale : Vector3.one;
 			Renderer[] componentsInChildren = gameObject2.GetComponentsInChildren<Renderer>();
 			value = Vector3.one;
 			if (componentsInChildren.Length != 0)
@@ -175,9 +176,20 @@ namespace BlightedHorizon
 			GameObject gameObject = Spawn(id, pos, 0f, Mathf.Max(vector.x, vector.z), parent, collider, byHeight: false, flags);
 			if (gameObject != null)
 			{
-				gameObject.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+				gameObject.transform.rotation = Quaternion.Euler(0f, yaw, 0f) * BaseRot(id);
 			}
 			return gameObject;
+		}
+
+		// rotation d'origine du modèle (axe Z vers le haut converti à l'import) : sans elle, canapés, chaises, tables et étagères se retrouvaient couchés
+		public static Quaternion BaseRot(string id)
+		{
+			if (Alias(id) != null)
+			{
+				return Quaternion.identity;
+			}
+			GameObject gameObject = Model(id);
+			return (gameObject != null) ? gameObject.transform.localRotation : Quaternion.identity;
 		}
 
 		private static string AliasRaw(string id)
@@ -447,7 +459,7 @@ namespace BlightedHorizon
 				gameObject2 = gameObject3;
 			}
 			gameObject2.transform.position = pos;
-			gameObject2.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+			gameObject2.transform.rotation = Quaternion.Euler(0f, yaw, 0f) * ((Alias(id) == null) ? gameObject.transform.localRotation : Quaternion.identity);
 			gameObject2.transform.localScale = Vector3.one;
 			MeshRenderer[] componentsInChildren = gameObject2.GetComponentsInChildren<MeshRenderer>();
 			MeshRenderer[] array = componentsInChildren;
