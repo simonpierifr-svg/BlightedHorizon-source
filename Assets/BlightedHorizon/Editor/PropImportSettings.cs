@@ -18,7 +18,7 @@ namespace BlightedHorizon.EditorTools
 
 		// façades et toitures photo ajoutées pour les bâtiments réalistes (les anciennes W_brique/W_enduit/W_beton gardent leurs réglages)
 		static readonly string[] Facades = { "R_tuiles", "R_ardoise", "R_bitume", "W_enduit_use", "W_enduit_ocre", "W_brique_peinte", "W_beton_tache",
-			"I_parquet", "I_chevrons", "I_carrelage", "I_lino", "I_garage", "I_moquette", "I_peinture", "I_parpaing", "I_platre_blanc", "I_enduit_bleu" };
+			"I_parquet", "I_chevrons", "I_carrelage", "I_lino", "I_garage", "I_moquette", "I_peinture", "I_parpaing", "I_platre_blanc", "I_enduit_bleu", "I_plafond_platre", "I_dalles_plafond", "I_peint_vert" };
 
 		static bool NewFacade(string p)
 		{
