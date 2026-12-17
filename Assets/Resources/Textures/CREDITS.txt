@@ -23,3 +23,6 @@ Murs W_brique, W_enduit, W_beton — Poly Haven (CC0) : red_brick_03, painted_pl
 Toitures et façades supplémentaires — Poly Haven (CC0) : R_tuiles « ceramic_roof_01 », R_ardoise « roof_slates_02 », R_bitume « bitumen »,
 W_enduit_use « worn_plaster_wall », W_enduit_ocre « red_plaster_weathered », W_brique_peinte « painted_worn_brick », W_beton_tache « concrete_wall_008 » — https://polyhaven.com/textures
 Salissures D_pied, D_coulures : textures générées par code pour le projet.
+Intérieurs — Poly Haven (CC0) : I_parquet « old_wood_floor », I_chevrons « herringbone_parquet », I_carrelage « worn_tile_floor », I_lino « old_linoleum_flooring_01 », I_garage « garage_floor »,
+I_moquette « dirty_carpet », I_peinture « peeling_painted_wall », I_parpaing « concrete_block_wall », I_platre_blanc « white_rough_plaster », I_enduit_bleu « blue_plaster_weathered » — https://polyhaven.com/textures
+Décalque D_humidite : « Leaking 001 » par ambientCG (https://ambientcg.com/view?id=Leaking001), licence CC0 1.0. D_poussiere, D_tache : générés par code pour le projet.

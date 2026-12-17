@@ -52,6 +52,8 @@ namespace BlightedHorizon
                 else if (a[i] == "-sans-masque-arme") HeldModels.SansMasque = true;
                 else if (a[i] == "-trace-icones") IconFactory.Trace = true;
                 else if (a[i] == "-pos" && more) { var q = a[i + 1].Split(','); tp = new Vector2(F(q[0]), F(q[1])); hasTp = true; }
+                else if (a[i] == "-interieur" && more) { var q = a[i + 1].Split(':'); interieur = (int)F(q[0]); if (q.Length > 1) intCoin = (int)F(q[1]); }
+                else if (a[i] == "-sans-hud") sansHud = true;
                 else if (a[i] == "-lieu" && more) { var q = a[i + 1].Split(':'); lieu = q[0]; if (q.Length > 1) lieuDist = F(q[1]); if (q.Length > 2) camHaut = F(q[2]); }
             }
             if (string.IsNullOrEmpty(d)) return;
@@ -65,6 +67,31 @@ namespace BlightedHorizon
         static bool lieuVise;
         static float lieuDist = -1f, camHaut = -1f;
         static bool camLibre;
+        static int interieur = -1, intCoin;
+        static bool sansHud;
+        readonly System.Collections.Generic.List<(float, Transform, Bounds)> bats = new System.Collections.Generic.List<(float, Transform, Bounds)>();
+
+        void PlaceInterieur(int k)
+        {
+            if (bats.Count == 0) return;
+            var (_, bt, bb) = bats[k % bats.Count];
+            float y0 = bt.position.y;
+            int coin = intCoin + k / bats.Count;
+            float sx = (coin & 1) == 0 ? 1f : -1f, sz = (coin & 2) == 0 ? 1f : -1f;
+            Vector3 c0 = new Vector3(sx > 0 ? bb.min.x + 0.6f : bb.max.x - 0.6f, y0 + 1.6f, sz > 0 ? bb.min.z + 0.6f : bb.max.z - 0.6f);
+            Vector3 c1 = new Vector3(bb.center.x - sx * bb.extents.x * 0.2f, y0 + 1.0f, sz > 0 ? bb.max.z : bb.min.z);
+            // le rendu suit le joueur : on le place dans le coin de la pièce, tourné vers le coin opposé
+            var me = GameManager.I != null ? GameManager.I.LocalPlayer : null;
+            if (me != null)
+            {
+                me.Teleport(new Vector3(c0.x, y0 + 0.05f, c0.z));
+                Vector3 dl = c1 - c0;
+                me.SetLook(Mathf.Atan2(dl.x, dl.z) * Mathf.Rad2Deg, 8f);
+            }
+            var noms = new System.Collections.Generic.SortedSet<string>();
+            foreach (Transform t in bt) noms.Add(t.name);
+            Log("intérieur " + k + " : " + bt.name + " taille " + bb.size.ToString("F1") + " caméra " + c0.ToString("F1") + " éléments : " + string.Join(", ", noms));
+        }
         static Vector3 camPos;
         static Quaternion camRot;
         static string arme, lieu, foretCible = "pine_roots";
@@ -262,7 +289,21 @@ namespace BlightedHorizon
                     camPos = eye; camRot = Quaternion.LookRotation(look.normalized, Vector3.up); camLibre = true;
                     Log("caméra libre en " + eye.ToString("F1"));
                 }
-                if (foret || lieuVise)
+                if (lieuVise && interieur >= 0)
+                {
+                    // intérieurs de bâtiments intacts proches du lieu (une capture par bâtiment)
+                    foreach (Transform g in Resources.FindObjectsOfTypeAll<Transform>())
+                    {
+                        if (g.name != "Plafond" || !g.gameObject.scene.IsValid() || g.parent == null) continue;
+                        var col = g.GetComponent<Collider>();
+                        if (col == null || col.bounds.size.x * col.bounds.size.z < 28f) continue;
+                        bats.Add((Vector2.Distance(new Vector2(g.position.x, g.position.z), new Vector2(cible.x, cible.z)), g.parent, col.bounds));
+                    }
+                    bats.Sort((u, v) => u.Item1.CompareTo(v.Item1));
+                    Log("intérieurs intacts : " + bats.Count);
+                    PlaceInterieur(interieur);
+                }
+                if ((foret || lieuVise) && interieur < 0)
                 {
                     Vector3 d0 = cible - new Vector3(tp.x, cible.y, tp.y);
                     GameManager.I.LocalPlayer.SetLook(Mathf.Atan2(d0.x, d0.z) * Mathf.Rad2Deg, lieuVise ? 3f : 14f);
@@ -333,6 +374,7 @@ namespace BlightedHorizon
                     while (Time.realtimeSinceStartup - tInv < 6f) yield return null;
                 }
                 if (time >= 0f && DayNightCycle.Instance != null) DayNightCycle.Instance.time = time;
+                if (sansHud) foreach (var cv in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) cv.enabled = false;
                 yield return new WaitForEndOfFrame();
                 string p = Path.Combine(dir, "capture_" + i.ToString("00") + ".png");
                 Camera cam = Camera.main;
@@ -362,6 +404,7 @@ namespace BlightedHorizon
                 Log(p + " t=" + Time.realtimeSinceStartup.ToString("0.0") + " fps=" + (1f / Mathf.Max(0.0001f, Time.smoothDeltaTime)).ToString("0.0")
                     + " cam=" + where + " heure=" + (DayNightCycle.Instance != null ? DayNightCycle.Instance.Hours.ToString("0.0") : "?")
                     + " arcade=" + Arcade.Outlines);
+                if (interieur >= 0 && i + 1 < count) PlaceInterieur(interieur + i + 1);
                 float t1 = Time.realtimeSinceStartup;
                 while (Time.realtimeSinceStartup - t1 < dt) yield return null;
             }
