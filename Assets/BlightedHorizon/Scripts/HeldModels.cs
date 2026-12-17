@@ -230,8 +230,18 @@ namespace BlightedHorizon
 					num = 0.7f;
 					break;
 				case "torche":
-					gameObject = Torch();
-					num = 0f;
+					gameObject = PropLibrary.Has("bh_torche") ? RealTorch() : null;
+					if (gameObject != null)
+					{
+						Vector3 vt = PropLibrary.NativeDims("bh_torche");
+						num = Mathf.Max(vt.x, Mathf.Max(vt.y, vt.z));
+						flag = true;
+					}
+					else
+					{
+						gameObject = Torch();
+						num = 0f;
+					}
 					break;
 				case "molotov":
 					gameObject = new GameObject("Molotov");
@@ -518,6 +528,76 @@ namespace BlightedHorizon
 				bounds.Encapsulate(renderer.bounds);
 			}
 			return bounds;
+		}
+
+		// torche modélisée (bois + chiffon) : la flamme part du chiffon, quel que soit le sens du modèle
+		private static GameObject RealTorch()
+		{
+			GameObject model = Prop("bh_torche");
+			if (model == null)
+			{
+				return null;
+			}
+			// conteneur : le modèle y est tourné pour que le chiffon pointe vers +Z, comme l'ancienne torche
+			GameObject gameObject = new GameObject("Torche");
+			model.transform.SetParent(gameObject.transform, worldPositionStays: false);
+			model.transform.localPosition = Vector3.zero;
+			Vector3 tip = Vector3.zero;
+			Vector3 dir = Vector3.right;
+			bool found = false;
+			foreach (MeshFilter mf in model.GetComponentsInChildren<MeshFilter>())
+			{
+				MeshRenderer mr = mf.GetComponent<MeshRenderer>();
+				Mesh mesh = mf.sharedMesh;
+				if (mr == null || mesh == null)
+				{
+					continue;
+				}
+				Material[] ms = mr.sharedMaterials;
+				for (int k = 0; k < ms.Length && k < mesh.subMeshCount && !found; k++)
+				{
+					if (ms[k] == null || !ms[k].name.ToLowerInvariant().Contains("chiffon"))
+					{
+						continue;
+					}
+					Bounds b = mesh.GetSubMesh(k).bounds;
+					Vector3 ext = mesh.bounds.extents;
+					Vector3 axis = (ext.x >= ext.y && ext.x >= ext.z) ? Vector3.right : ((ext.y >= ext.z) ? Vector3.up : Vector3.forward);
+					float sgn = Mathf.Sign(Vector3.Dot(b.center - mesh.bounds.center, axis));
+					if (sgn == 0f)
+					{
+						sgn = 1f;
+					}
+					float half = Mathf.Abs(Vector3.Dot(b.extents, axis));
+					Vector3 top = b.center + axis * sgn * half * 0.6f;
+					tip = model.transform.InverseTransformPoint(mf.transform.TransformPoint(top));
+					dir = model.transform.InverseTransformDirection(mf.transform.TransformDirection(axis * sgn)).normalized;
+					found = true;
+				}
+				if (found)
+				{
+					break;
+				}
+			}
+			if (!found)
+			{
+				Vector3 v = PropLibrary.NativeDims("bh_torche");
+				tip = new Vector3(v.x * 0.48f, 0f, 0f);
+			}
+			model.transform.localRotation = Quaternion.FromToRotation(dir, Vector3.forward) * model.transform.localRotation;
+			tip = model.transform.localRotation * tip;
+			ParticleSystem particleSystem = Gore.Fire(gameObject.transform, tip);
+			if (particleSystem != null)
+			{
+				particleSystem.transform.localScale = Vector3.one * 0.3f;
+				particleSystem.Play();
+			}
+			GameObject light = new GameObject("Lumière de la torche");
+			light.transform.SetParent(gameObject.transform, worldPositionStays: false);
+			light.transform.localPosition = tip + new Vector3(0f, 0.08f, 0.04f);
+			Lights.Point(light, new Color(1f, 0.62f, 0.3f), 1100f, 14f, shadows: false);
+			light.AddComponent<Flicker>();
+			return gameObject;
 		}
 
 		private static GameObject Torch()
