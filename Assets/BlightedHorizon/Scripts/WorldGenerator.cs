@@ -97,6 +97,8 @@ namespace BlightedHorizon
 		// plinthes posées par Wall() tant que ce champ est renseigné (bâtiments réalistes uniquement)
 		private Material plinthe;
 
+		private Material iPlafondPlatre, iPlafondDalles, plafond;
+
 		private InteriorAmbience ambiance;
 
 		private Material mRubble;
@@ -446,8 +448,14 @@ namespace BlightedHorizon
 					iSolSoin = new Material[2] { lino, carrelage };
 					iSolAtelier = new Material[2] { garage, garage };
 					iMurMaison = new Material[5] { mWallpaper, peinture, blanc, bleu, mWallpaper };
-					iMurBureau = new Material[3] { peinture, mInner, blanc };
-					iMurSoin = new Material[2] { blanc, peinture };
+					Material vert = Photo("I_peint_vert", null, 0.12f);
+					iMurBureau = new Material[3] { peinture, vert, blanc };
+					iMurSoin = new Material[2] { blanc, vert };
+					// plafonds : plâtre peint (maisons, ateliers), faux plafond en dalles (bureaux, soins)
+					iPlafondPlatre = Photo("I_plafond_platre", null, 0.08f);
+					Mats.Tiling(iPlafondPlatre, new Vector2(2.5f, 2.5f));
+					iPlafondDalles = Photo("I_dalles_plafond", null, 0.1f);
+					Mats.Tiling(iPlafondDalles, new Vector2(2.2f, 2.2f));
 					iMurAtelier = new Material[3] { parpaing, peinture, parpaing };
 					mPlinthe = Mats.Lit();
 					mPlinthe.name = "Plinthe";
@@ -537,6 +545,7 @@ namespace BlightedHorizon
 			{
 				(material, sol) = InteriorSet(use, lr, material, sol);
 			}
+			plafond = ((reel && iPlafondPlatre != null) ? ((use == Usage.Bureau || use == Usage.Hopital) ? iPlafondDalles : iPlafondPlatre) : mCeiling);
 			Solid("Dalle", new Vector3(x, num2 - 1f, z), new Vector3(w + 0.1f, 2f, d + 0.1f), side, sol, tu, tv, collider: true, transform);
 			Solid("Plancher", new Vector3(x, num2 - 0.02f, z), new Vector3(w - 0.1f, 0.04f, d - 0.1f), sol, sol, 4f, 4f, collider: false, transform);
 			float num4 = (Rnd() - 0.5f) * (w - 3f);
@@ -559,7 +568,7 @@ namespace BlightedHorizon
 			}
 			else
 			{
-				Solid("Plafond", new Vector3(x, num2 + num3 + 0.12f, z), new Vector3(w, 0.24f, d), mTrimOr(side), mCeiling, 8f, 8f, collider: true, transform);
+				Solid("Plafond", new Vector3(x, num2 + num3 + 0.12f, z), new Vector3(w, 0.24f, d), mTrimOr(side), plafond ?? mCeiling, 8f, 8f, collider: true, transform);
 				if (h > num3 + 0.6f)
 				{
 					GameObject gameObject = Solid("Étages", new Vector3(x, num2 + num3 + 0.24f + (h - num3) / 2f, z), new Vector3(w, h - num3, d), side, roof, tu, tv, collider: true, transform);
@@ -638,7 +647,7 @@ namespace BlightedHorizon
 				}
 				else
 				{
-					Solid("Plafond", new Vector3(x2, y0 + H + 0.12f, z2), new Vector3(num2, 0.24f, num3), mTrimOr(side), mCeiling, 8f, 8f, collider: true, root);
+					Solid("Plafond", new Vector3(x2, y0 + H + 0.12f, z2), new Vector3(num2, 0.24f, num3), mTrimOr(side), plafond ?? mCeiling, 8f, 8f, collider: true, root);
 				}
 			}
 			float top = Mathf.Max(0.8f, h - H);

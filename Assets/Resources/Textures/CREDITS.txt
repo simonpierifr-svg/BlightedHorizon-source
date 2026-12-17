@@ -26,3 +26,8 @@ Salissures D_pied, D_coulures : textures générées par code pour le projet.
 Intérieurs — Poly Haven (CC0) : I_parquet « old_wood_floor », I_chevrons « herringbone_parquet », I_carrelage « worn_tile_floor », I_lino « old_linoleum_flooring_01 », I_garage « garage_floor »,
 I_moquette « dirty_carpet », I_peinture « peeling_painted_wall », I_parpaing « concrete_block_wall », I_platre_blanc « white_rough_plaster », I_enduit_bleu « blue_plaster_weathered » — https://polyhaven.com/textures
 Décalque D_humidite : « Leaking 001 » par ambientCG (https://ambientcg.com/view?id=Leaking001), licence CC0 1.0. D_poussiere, D_tache : générés par code pour le projet.
+
+ambientCG (CC0 1.0, https://ambientcg.com) — plafonds et murs intérieurs :
+- I_plafond_platre : PaintedPlaster017
+- I_dalles_plafond : OfficeCeiling001
+- I_peint_vert : PaintedPlaster012
