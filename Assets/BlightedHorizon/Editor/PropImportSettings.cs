@@ -16,6 +16,17 @@ namespace BlightedHorizon.EditorTools
 
 		static bool InWeapons(string p) => p.Replace('\\', '/').Contains("/Resources/Weapons/") && System.IO.Directory.GetFiles(System.IO.Path.GetDirectoryName(p), "*.fbx").Length > 0;
 
+		// façades et toitures photo ajoutées pour les bâtiments réalistes (les anciennes W_brique/W_enduit/W_beton gardent leurs réglages)
+		static readonly string[] Facades = { "R_tuiles", "R_ardoise", "R_bitume", "W_enduit_use", "W_enduit_ocre", "W_brique_peinte", "W_beton_tache" };
+
+		static bool NewFacade(string p)
+		{
+			if (!p.Replace('\\', '/').Contains("/Resources/Textures/")) return false;
+			string n = System.IO.Path.GetFileNameWithoutExtension(p);
+			foreach (string f in Facades) if (n == f || n.StartsWith(f + "_")) return true;
+			return false;
+		}
+
 		void OnPreprocessModel()
 		{
 			if (InWeapons(assetPath) && assetPath.EndsWith(".fbx"))
@@ -49,7 +60,7 @@ namespace BlightedHorizon.EditorTools
 
 		void OnPreprocessTexture()
 		{
-			if (!(InProps(assetPath) && FbxFolder(assetPath)) && !InWeapons(assetPath)) return;
+			if (!(InProps(assetPath) && FbxFolder(assetPath)) && !InWeapons(assetPath) && !NewFacade(assetPath)) return;
 			var ti = (TextureImporter)assetImporter;
 			string n = System.IO.Path.GetFileNameWithoutExtension(assetPath);
 			ti.mipmapEnabled = true;
