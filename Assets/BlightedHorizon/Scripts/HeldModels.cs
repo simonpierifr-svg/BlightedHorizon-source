@@ -8,6 +8,8 @@ namespace BlightedHorizon
 	{
 		public static bool NoOrient;
 
+		public static bool SansMasque;
+
 		public static readonly Dictionary<string, Vector3> KenneyRot = new Dictionary<string, Vector3>
 		{
 			{
@@ -147,13 +149,14 @@ namespace BlightedHorizon
 						"fusil_assaut" => 0.88f, 
 						"fusil_a_pompe" => 1f, 
 						"fusil_pompe" => 1.05f, 
-						"fusil_chasse" => 1.12f, 
+						"fusil_chasse" => 1.18f, 
 						_ => 0.8f, 
 					};
 					break;
 				case "pistolet":
 				{
-					GameObject gameObject3 = Resources.Load<GameObject>("Weapons/Pistol");
+					gameObject = Weapon("pistolet");
+					GameObject gameObject3 = ((gameObject == null) ? Resources.Load<GameObject>("Weapons/Pistol") : null);
 					if (gameObject3 != null)
 					{
 						gameObject = Object.Instantiate(gameObject3);
@@ -416,6 +419,7 @@ namespace BlightedHorizon
 					string text = ((sharedMaterials[j] != null) ? sharedMaterials[j].name.ToLowerInvariant().Trim(' ', '_').Split(' ')[0] : "");
 					Texture2D texture2D = null;
 					Texture2D tex = null;
+					Texture2D mask = null;
 					Texture2D[] array2 = array;
 					foreach (Texture2D texture2D2 in array2)
 					{
@@ -425,6 +429,10 @@ namespace BlightedHorizon
 							if (text2.EndsWith("_nor"))
 							{
 								tex = texture2D2;
+							}
+							else if (text2.EndsWith("_mask") && text2.Contains("_" + text + "_"))
+							{
+								mask = texture2D2;
 							}
 							else if (text2.EndsWith("_diff") && (texture2D == null || text2.Contains("_" + text + "_")))
 							{
@@ -440,6 +448,13 @@ namespace BlightedHorizon
 					Material material = Mats.Lit(value, text.Contains("metal") ? 0.45f : 0.25f, text.Contains("metal") ? 0.6f : 0f);
 					Mats.Albedo(material, texture2D);
 					Mats.Normal(material, tex);
+					if (mask != null && !SansMasque)
+					{
+						// métal et rugosité peints (armes photoréalistes)
+						material.SetFloat("_Metallic", 1f);
+						material.SetFloat("_Smoothness", 1f);
+						Mats.Mask(material, mask, 0.7f, 1f);
+					}
 					sharedMaterials[j] = material;
 				}
 				renderer.sharedMaterials = sharedMaterials;
@@ -451,8 +466,8 @@ namespace BlightedHorizon
 		{
 			return id switch
 			{
-				"fusil_chasse" => Quaternion.Euler(0f, 0f, -90f) * Quaternion.Euler(0f, 180f, 0f), 
-				"fusil_assaut" => Quaternion.Euler(0f, 0f, 180f), 
+				"fusil_chasse" => Quaternion.identity, 
+				"fusil_assaut" => Quaternion.identity, 
 				"arbalete" => Quaternion.Euler(0f, 0f, 180f) * Quaternion.Euler(0f, 180f, 0f), 
 				"arc" => Quaternion.Euler(-90f, 0f, 0f), 
 				_ => Quaternion.identity, 

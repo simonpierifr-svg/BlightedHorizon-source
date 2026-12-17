@@ -121,6 +121,15 @@ namespace BlightedHorizon
 			}
 			VolumeProfile profile = this.volume.profile;
 			profile.TryGet<Fog>(out fog);
+			if (fog != null && !Kenney.On)
+			{
+				// réaliste : brume diffusant vers l'avant (rayons de soleil entre les arbres), plus présente près du sol
+				fog.anisotropy.Override(0.62f);
+				fog.depthExtent.Override(110f);
+				fog.sliceDistributionUniformity.Override(0.6f);
+				fog.maximumHeight.Override(70f);
+				fog.globalLightProbeDimmer.Override(0.85f);
+			}
 			profile.TryGet<VolumetricClouds>(out clouds);
 			profile.TryGet<PhysicallyBasedSky>(out sky);
 			// ciel dégradé dans les deux styles : rendu identique sur toutes les cartes graphiques
@@ -211,7 +220,7 @@ namespace BlightedHorizon
 			FindVolume();
 			if (fog != null)
 			{
-				float value = Mathf.Lerp(Kenney.On ? dayFog : (dayFog * 3.2f), nightFog, num3) * Mathf.Lerp(1f, 0.18f, weatherFog);
+				float value = Mathf.Lerp(Kenney.On ? dayFog : (dayFog * 2.2f), nightFog, num3) * Mathf.Lerp(1f, 0.18f, weatherFog);
 				fog.meanFreePath.value = value;
 				fog.albedo.value = Color.Lerp(Palette.FogDay, Palette.FogNight * 4f, num3);
 			}

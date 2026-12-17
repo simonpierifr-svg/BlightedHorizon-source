@@ -241,10 +241,32 @@ namespace BlightedHorizon
 			}
 			if (!models.TryGetValue(id, out var value2))
 			{
-				value2 = Resources.Load<GameObject>("Props/" + id + "/" + id);
+				value2 = Resources.Load<GameObject>("Props/" + Folder(id) + "/" + id);
 				models[id] = value2;
 			}
 			return value2;
+		}
+
+		/// Variantes « base__v » : rangées dans le dossier Props/base, textures propres (base__v_*) ou partagées (base_*).
+		private static string Folder(string id)
+		{
+			int num = id.IndexOf("__", StringComparison.Ordinal);
+			if (num <= 0)
+			{
+				return id;
+			}
+			return id.Substring(0, num);
+		}
+
+		private static Texture2D PropTex(string id, string suffix)
+		{
+			string text = Folder(id);
+			Texture2D texture2D = Resources.Load<Texture2D>("Props/" + text + "/" + id + suffix);
+			if (texture2D == null && text != id)
+			{
+				texture2D = Resources.Load<Texture2D>("Props/" + text + "/" + text + suffix);
+			}
+			return texture2D;
 		}
 
 		public static Material Mat(string id)
@@ -256,8 +278,8 @@ namespace BlightedHorizon
 			value = Mats.Lit();
 			value.name = id;
 			value.SetColor("_BaseColor", Color.white);
-			Texture2D tex = Resources.Load<Texture2D>("Props/" + id + "/" + id + "_diff_hd") ?? Resources.Load<Texture2D>("Props/" + id + "/" + id + "_diff_1k");
-			Texture2D tex2 = Resources.Load<Texture2D>("Props/" + id + "/" + id + "_nor_gl_hd") ?? Resources.Load<Texture2D>("Props/" + id + "/" + id + "_nor_gl_1k");
+			Texture2D tex = PropTex(id, "_diff_hd") ?? PropTex(id, "_diff_1k");
+			Texture2D tex2 = PropTex(id, "_nor_gl_hd") ?? PropTex(id, "_nor_gl_1k");
 			Mats.Albedo(value, tex);
 			Mats.Normal(value, tex2);
 			bool flag = id.Contains("barrel") || id.Contains("jerrycan") || id.Contains("crowbar") || id.Contains("ammo");
@@ -274,7 +296,7 @@ namespace BlightedHorizon
 			material.SetFloat("_Smoothness", value2);
 			value.SetFloat("_Metallic", flag ? 0.35f : 0f);
 			Material m = value;
-			Texture2D tex3 = Resources.Load<Texture2D>("Props/" + id + "/" + id + "_mask_hd");
+			Texture2D tex3 = PropTex(id, "_mask_hd");
 			float smoothMax;
 			if (flag)
 			{
@@ -285,6 +307,10 @@ namespace BlightedHorizon
 				smoothMax = ((id.Contains("boulder") || id.Contains("rock") || id.Contains("cliff")) ? 0.3f : 0.42f);
 			}
 			Mats.Mask(m, tex3, smoothMax, flag ? 0.6f : 0f);
+			if (id.StartsWith("shrub_") || id.StartsWith("weed_"))
+			{
+				Mats.DoubleSided(value);
+			}
 			value.enableInstancing = true;
 			mats[id] = value;
 			return value;

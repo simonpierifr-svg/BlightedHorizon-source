@@ -263,7 +263,7 @@ namespace BlightedHorizon
 				profile.TryGet<GlobalIllumination>(out var component7);
 				component7.active = true;
 				component7.enable.Override(num >= 3);
-				component7.quality.Override(1);
+				component7.quality.Override((num >= 3 && !Kenney.On) ? 2 : 1);
 				component7.fullResolutionSS.Override(x: false);
 			}
 			if (profile != null)
