@@ -6952,6 +6952,27 @@ namespace BlightedHorizon
 				Grass(Palette.Hex("A39A5C"), 0.4f, 0.8f, "sèche"),
 				Grass(Palette.Hex("5A6C3E"), 0.6f, 1.1f, "haute")
 			};
+			if (!Kenney.On)
+			{
+				// style réaliste : touffes d'herbe scannées (Poly Haven) à la place des herbes procédurales
+				(string id, float minS, float maxS, Color sain, Color sec)[] herbes = new(string, float, float, Color, Color)[3]
+				{
+					("grass_medium_01__mid_a", 3.4f, 4.8f, new Color(0.95f, 0.97f, 0.9f), new Color(0.92f, 0.86f, 0.66f)),
+					("grass_medium_01__large_a", 3.2f, 4.4f, new Color(1f, 0.9f, 0.68f), new Color(0.88f, 0.76f, 0.52f)),
+					("grass_medium_01__tall_a", 3.2f, 4.4f, new Color(0.9f, 0.95f, 0.85f), new Color(0.95f, 0.88f, 0.66f))
+				};
+				for (int numH = 0; numH < herbes.Length; numH++)
+				{
+					DetailPrototype detailH = LitterProto(herbes[numH].id, 0.02f, 0.25f, herbes[numH].minS, herbes[numH].maxS, holder);
+					if (detailH != null)
+					{
+						detailH.healthyColor = herbes[numH].sain;
+						detailH.dryColor = herbes[numH].sec;
+						detailH.noiseSpread = 0.35f;
+						list7[numH] = detailH;
+					}
+				}
+			}
 			bool flag4 = Kenney.Has("Q_Stylise/Grass_Large_Extruded");
 			DetailPrototype detailPrototype = (Kenney.On ? KDetail(flag4 ? "Q_Stylise/Grass_Large_Extruded" : "Nature/grass_large", 0.9f, 1.5f) : Real("grass_medium_02", 3, 0.8f, 1.3f));
 			DetailPrototype detailPrototype2 = (Kenney.On ? KDetail(flag4 ? "Q_Stylise/Plant_1" : "Nature/plant_bushSmall", 0.7f, 1.1f) : Real("fern_02", 3, 0.7f, 1.2f));
@@ -8012,9 +8033,15 @@ namespace BlightedHorizon
 			{
 				vertices[j].y -= num4;
 			}
+			bool herbe = id.StartsWith("grass_");
 			for (int k = 0; k < normals.Length; k++)
 			{
 				normals[k] = matrix4x.MultiplyVector(normals[k]).normalized;
+				if (herbe)
+				{
+					// brins d'herbe : normales vers le ciel, comme une prairie éclairée par le haut (sinon brins noirs à contre-jour)
+					normals[k] = Vector3.Slerp(Vector3.up, normals[k], 0.25f).normalized;
+				}
 			}
 			mesh.vertices = vertices;
 			mesh.normals = normals;
@@ -8027,7 +8054,20 @@ namespace BlightedHorizon
 			gameObject2.transform.SetParent(holder, worldPositionStays: false);
 			gameObject2.AddComponent<MeshFilter>().sharedMesh = mesh;
 			MeshRenderer meshRenderer = gameObject2.AddComponent<MeshRenderer>();
-			meshRenderer.sharedMaterial = PropLibrary.Mat(id);
+			Material matL = PropLibrary.Mat(id);
+			if (herbe && matL != null)
+			{
+				matL = new Material(matL) { name = id + " (herbe)" };
+				Mats.DoubleSided(matL);
+				Mats.SameNormalBothSides(matL);
+				// herbe mate : sans reflet bleuté du ciel sur les brins
+				matL.SetTexture("_MaskMap", null);
+				matL.DisableKeyword("_MASKMAP");
+				matL.SetFloat("_Smoothness", 0.1f);
+				matL.SetFloat("_Metallic", 0f);
+				matL.SetColor("_BaseColor", new Color(1.18f, 1.14f, 0.95f));
+			}
+			meshRenderer.sharedMaterial = matL;
 			meshRenderer.shadowCastingMode = ShadowCastingMode.Off; // l'occlusion ambiante et les ombres de contact suffisent pour des objets au ras du sol
 			return new DetailPrototype
 			{
