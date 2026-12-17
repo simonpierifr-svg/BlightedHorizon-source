@@ -117,6 +117,10 @@ namespace BlightedHorizon
 			{
 				k *= (1f - cycle.Night01) * (1f - Mathf.Clamp01(cycle.weatherCloud * 1.1f)) * (1f - cycle.weatherFog * 0.8f);
 			}
+			if (!Kenney.On)
+			{
+				k *= 0.75f; // rendu réaliste : halo plus discret
+			}
 			flare.intensity = (Enabled && sun.enabled) ? k : 0f;
 		}
 	}
