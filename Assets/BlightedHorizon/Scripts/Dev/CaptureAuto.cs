@@ -52,6 +52,7 @@ namespace BlightedHorizon
                 else if (a[i] == "-sans-masque-arme") HeldModels.SansMasque = true;
                 else if (a[i] == "-trace-icones") IconFactory.Trace = true;
                 else if (a[i] == "-pos" && more) { var q = a[i + 1].Split(','); tp = new Vector2(F(q[0]), F(q[1])); hasTp = true; }
+                else if (a[i] == "-lieu" && more) { var q = a[i + 1].Split(':'); lieu = q[0]; if (q.Length > 1) lieuDist = F(q[1]); if (q.Length > 2) camHaut = F(q[2]); }
             }
             if (string.IsNullOrEmpty(d)) return;
             var go = new GameObject("CaptureAuto");
@@ -61,7 +62,12 @@ namespace BlightedHorizon
         }
 
         static bool noShadows, diagShadows, hasTp, diagCube, foret;
-        static string arme, foretCible = "pine_roots";
+        static bool lieuVise;
+        static float lieuDist = -1f, camHaut = -1f;
+        static bool camLibre;
+        static Vector3 camPos;
+        static Quaternion camRot;
+        static string arme, lieu, foretCible = "pine_roots";
         static Vector2 tp;
 
         static readonly System.Collections.Generic.List<string> hide = new System.Collections.Generic.List<string>();
@@ -124,6 +130,16 @@ namespace BlightedHorizon
         void LateUpdate()
         {
             if (noShadows && RenderSettings.sun != null) RenderSettings.sun.shadows = LightShadows.None;
+            if (camLibre && Camera.main != null) Camera.main.transform.SetPositionAndRotation(camPos, camRot);
+        }
+
+        void OnEnable() { RenderPipelineManager.beginCameraRendering += AvantRendu; }
+        void OnDisable() { RenderPipelineManager.beginCameraRendering -= AvantRendu; }
+
+        // caméra libre (vue d'ensemble d'un lieu) : imposée juste avant chaque rendu
+        static void AvantRendu(ScriptableRenderContext ctx, Camera cam)
+        {
+            if (camLibre && cam == Camera.main) cam.transform.SetPositionAndRotation(camPos, camRot);
         }
 
         void DiagOmbres(Camera cam)
@@ -217,6 +233,21 @@ namespace BlightedHorizon
                     break;
                 }
             }
+            if (!string.IsNullOrEmpty(lieu))
+            {
+                // un lieu nommé (ville, village…) : on se place en bordure, tourné vers le centre
+                var wg = FindFirstObjectByType<WorldGenerator>();
+                if (wg != null)
+                    foreach (Poi p0 in wg.Pois)
+                        if (p0.id == lieu)
+                        {
+                            cible = p0.position;
+                            float rr = lieuDist >= 0f ? p0.radius * lieuDist : Mathf.Max(24f, p0.radius * 1.05f + 6f);
+                            tp = new Vector2(p0.position.x + rr * 0.8f, p0.position.z - rr * 0.6f);
+                            hasTp = true; foret = false; lieuVise = true;
+                            Log("lieu : " + p0.displayName + " en " + p0.position.ToString("F1") + " rayon " + p0.radius);
+                        }
+            }
             if (hasTp && GameManager.I != null && GameManager.I.LocalPlayer != null)
             {
                 float y = 50f;
@@ -224,10 +255,17 @@ namespace BlightedHorizon
                 GameManager.I.LocalPlayer.Teleport(new Vector3(tp.x, y, tp.y));
                 Log("téléporté en " + new Vector3(tp.x, y, tp.y).ToString("F1"));
                 for (int f = 0; f < 5; f++) yield return null;
-                if (foret)
+                if (lieuVise && camHaut > 0f)
+                {
+                    Vector3 eye = new Vector3(tp.x, y + camHaut, tp.y);
+                    Vector3 look = new Vector3(cible.x, cible.y + 3f, cible.z) - eye;
+                    camPos = eye; camRot = Quaternion.LookRotation(look.normalized, Vector3.up); camLibre = true;
+                    Log("caméra libre en " + eye.ToString("F1"));
+                }
+                if (foret || lieuVise)
                 {
                     Vector3 d0 = cible - new Vector3(tp.x, cible.y, tp.y);
-                    GameManager.I.LocalPlayer.SetLook(Mathf.Atan2(d0.x, d0.z) * Mathf.Rad2Deg, 14f);
+                    GameManager.I.LocalPlayer.SetLook(Mathf.Atan2(d0.x, d0.z) * Mathf.Rad2Deg, lieuVise ? 3f : 14f);
                 }
             }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-sans-details") >= 0)

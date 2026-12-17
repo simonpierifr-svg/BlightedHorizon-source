@@ -20,3 +20,5 @@ façades : polyhaven.com/a/brick_wall_02, damaged_plaster, dirty_concrete + old_
 Intérieurs — Poly Haven (CC0) : I_wallpaper « decrepit_wallpaper », I_plaster « damaged_plaster », I_ceiling « ceiling_interior » — https://polyhaven.com/textures
 - M_paille (couleur, relief) : « Thatched Roof 001 A » par ambientCG (https://ambientcg.com/view?id=ThatchedRoof001A), licence CC0 1.0
 Murs W_brique, W_enduit, W_beton — Poly Haven (CC0) : red_brick_03, painted_plaster_wall, dirty_concrete (salissures ajoutées).
+Toitures et façades supplémentaires — Poly Haven (CC0) : R_tuiles « ceramic_roof_01 », R_ardoise « roof_slates_02 », R_bitume « bitumen »,
+W_enduit_use « worn_plaster_wall », W_enduit_ocre « red_plaster_weathered », W_brique_peinte « painted_worn_brick », W_beton_tache « concrete_wall_008 » — https://polyhaven.com/textures

@@ -289,6 +289,21 @@ namespace BlightedHorizon
 
 		private Material mRoof;
 
+		// style réaliste : toitures et façades photo supplémentaires (null si absentes)
+		private Material mTuiles;
+
+		private Material mArdoise;
+
+		private Material mBitume;
+
+		private Material mEnduitUse;
+
+		private Material mEnduitOcre;
+
+		private Material mBriquePeinte;
+
+		private Material mBetonTache;
+
 		private Material mCrate;
 
 		private Material mBarrier;
@@ -416,6 +431,15 @@ namespace BlightedHorizon
 		private GameObject Hollow(string name, float x, float z, float w, float d, float h, Material side, Material roof, Usage use, Transform parent)
 		{
 			InteriorMaterials();
+			bool reel = kbat == null && !Kenney.On && mTuiles != null;
+			if (reel)
+			{
+				side = Variante(side, x, z);
+				if (roof == mRoof)
+				{
+					roof = mBitume;
+				}
+			}
 			footprints.Add(new Rect(x - w / 2f, z - d / 2f, w, d));
 			float num = float.MinValue;
 			for (int i = -1; i <= 1; i++)
@@ -488,6 +512,11 @@ namespace BlightedHorizon
 			}
 			KitEnd(transform, KitMats(side), Mathf.Max(w, Mathf.Max(d, h)));
 			KEnd(transform);
+			if (reel)
+			{
+				bool pente = !flag && RealRoof(transform, x, z, w, d, num2, num3, h, side, use);
+				Grime(transform, x, z, w, d, num2, num2 + Mathf.Max(num3, h) + 0.24f + (pente ? 0f : 0.55f), !flag);
+			}
 			List<Rect> list = new List<Rect>();
 			if (w >= 9f && Rnd() < 0.85f)
 			{
@@ -708,6 +737,210 @@ namespace BlightedHorizon
 				mPipe = Mats.Lit(new Color(0.33f, 0.31f, 0.28f), 0.42f, 0.65f);
 				mPipe.name = "Tuyau";
 			}
+		}
+
+		// façades : plusieurs enduits, briques et bétons photo, choisis d'après la position (sans toucher au tirage du monde)
+		private Material Variante(Material side, float x, float z)
+		{
+			int k = Mathf.Abs((Mathf.RoundToInt(x * 3f) * 73856093) ^ (Mathf.RoundToInt(z * 3f) * 19349663) ^ seed);
+			if (side == mPlaster)
+			{
+				Material[] array = new Material[3] { mPlaster, mEnduitUse, mEnduitOcre };
+				return array[k % 3];
+			}
+			if (side == mBrick)
+			{
+				return (k % 2 == 0) ? mBrick : mBriquePeinte;
+			}
+			if (side == mConcrete)
+			{
+				return (k % 2 == 0) ? mConcrete : mBetonTache;
+			}
+			return side;
+		}
+
+		// toiture réaliste : maisons à deux pans (tuiles ou ardoise, débords, pignons), sinon toit-terrasse
+		// en bitume avec acrotère, blocs de climatisation et édicule
+		private bool RealRoof(Transform root, float x, float z, float w, float d, float y0, float H, float h, Material side, Usage use)
+		{
+			System.Random r = new System.Random(seed * 486187739 + Mathf.RoundToInt(x * 10f) * 7919 + Mathf.RoundToInt(z * 10f) * 104729);
+			float top = y0 + Mathf.Max(H, h) + 0.24f;
+			bool pitched = use == Usage.Maison && Mathf.Max(w, d) <= 18f && h <= 10.5f && r.NextDouble() < 0.9;
+			if (pitched)
+			{
+				bool alongZ = d >= w;
+				float span = (alongZ ? w : d);
+				float len = (alongZ ? d : w);
+				float pitch = Mathf.Lerp(30f, 42f, (float)r.NextDouble());
+				float rise = span / 2f * Mathf.Tan(pitch * Mathf.Deg2Rad);
+				bool slate = r.NextDouble() < 0.38;
+				Material tiles = (slate ? mArdoise : mTuiles);
+				GameObject gameObject = new GameObject("Toit");
+				gameObject.hideFlags = Hide;
+				gameObject.transform.SetParent(root, worldPositionStays: false);
+				gameObject.transform.SetPositionAndRotation(new Vector3(x, top, z), alongZ ? Quaternion.identity : Quaternion.Euler(0f, 90f, 0f));
+				Mesh mesh = GableMesh(span, len, rise, 0.45f, 0.3f, slate ? 2.4f : 3.2f);
+				gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+				gameObject.AddComponent<MeshRenderer>().sharedMaterials = new Material[3] { tiles, mPlanks, side };
+				gameObject.AddComponent<MeshCollider>().sharedMesh = mesh;
+				if (r.NextDouble() < 0.75)
+				{
+					// cheminée en briques qui traverse un pan
+					float lx = span * (r.NextDouble() < 0.5 ? -0.22f : 0.22f);
+					float lz = len * (float)(r.NextDouble() - 0.5) * 0.6f;
+					float hc = rise + 0.9f;
+					Vector3 p = gameObject.transform.TransformPoint(new Vector3(lx, hc / 2f, lz));
+					RoofBox("Cheminée", p, new Vector3(0.7f, hc, 0.7f), mBrick, mBunker, root, collider: true);
+				}
+				return true;
+			}
+			if (h <= H + 0.6f)
+			{
+				// toit-terrasse d'un plain-pied : couche de bitume sur la dalle
+				RoofBox("Étanchéité", new Vector3(x, top + 0.02f, z), new Vector3(w - 0.3f, 0.04f, d - 0.3f), mBitume, mBitume, root, collider: false);
+			}
+			float ph = 0.55f;
+			float pt = 0.25f;
+			RoofBox("Acrotère", new Vector3(x, top + ph / 2f, z - d / 2f + pt / 2f), new Vector3(w, ph, pt), side, mConcrete, root, collider: true);
+			RoofBox("Acrotère", new Vector3(x, top + ph / 2f, z + d / 2f - pt / 2f), new Vector3(w, ph, pt), side, mConcrete, root, collider: true);
+			RoofBox("Acrotère", new Vector3(x - w / 2f + pt / 2f, top + ph / 2f, z), new Vector3(pt, ph, d - 2f * pt), side, mConcrete, root, collider: true);
+			RoofBox("Acrotère", new Vector3(x + w / 2f - pt / 2f, top + ph / 2f, z), new Vector3(pt, ph, d - 2f * pt), side, mConcrete, root, collider: true);
+			float area = w * d;
+			if (area > 150f && w > 7f && d > 7f && r.NextDouble() < 0.65)
+			{
+				// édicule d'accès au toit
+				float ex = x + (float)(r.NextDouble() - 0.5) * (w - 5f);
+				float ez = z + (float)(r.NextDouble() - 0.5) * (d - 5f);
+				RoofBox("Édicule", new Vector3(ex, top + 1.3f, ez), new Vector3(2.6f, 2.6f, 2.4f), side, mBitume, root, collider: true);
+			}
+			int n = Mathf.Clamp(1 + Mathf.RoundToInt(area / 110f), 1, 5);
+			for (int i = 0; i < n; i++)
+			{
+				if (w < 4f || d < 4f)
+				{
+					break;
+				}
+				float cx = x + (float)(r.NextDouble() - 0.5) * (w - 3f);
+				float cz = z + (float)(r.NextDouble() - 0.5) * (d - 3f);
+				bool rot = r.NextDouble() < 0.5;
+				RoofBox("Climatiseur", new Vector3(cx, top + 0.45f, cz), rot ? new Vector3(0.8f, 0.9f, 1.2f) : new Vector3(1.2f, 0.9f, 0.8f), mMetal, mMetal, root, collider: true);
+			}
+			return false;
+		}
+
+		private static Material dPied;
+
+		private static Material dCoulures;
+
+		private static bool dCharge;
+
+		// salissures de façade (décalques HDRP) : terre au pied des murs, coulures de pluie sous l'égout ou l'acrotère
+		private void Grime(Transform root, float x, float z, float w, float d, float y0, float streakTop, bool streaks)
+		{
+			if (!dCharge)
+			{
+				dCharge = true;
+				dPied = Resources.Load<Material>("Materiaux/D_pied");
+				dCoulures = Resources.Load<Material>("Materiaux/D_coulures");
+			}
+			if (dPied == null)
+			{
+				return;
+			}
+			(Vector3, Vector3, float)[] array = new (Vector3, Vector3, float)[4]
+			{
+				(Vector3.back, new Vector3(x, 0f, z - d / 2f), w),
+				(Vector3.forward, new Vector3(x, 0f, z + d / 2f), w),
+				(Vector3.left, new Vector3(x - w / 2f, 0f, z), d),
+				(Vector3.right, new Vector3(x + w / 2f, 0f, z), d)
+			};
+			foreach ((Vector3, Vector3, float) face in array)
+			{
+				Vector3 c = face.Item2 + face.Item1 * 0.08f;
+				Decal(dPied, root, c + Vector3.up * (y0 + 0.45f), face.Item1, new Vector3(face.Item3 + 0.3f, 1.6f, 0.36f), face.Item3 / 4f);
+				if (streaks && dCoulures != null && streakTop - y0 > 2.2f)
+				{
+					float hs = Mathf.Min(3f, streakTop - y0 - 0.6f);
+					Decal(dCoulures, root, c + Vector3.up * (streakTop - hs / 2f), face.Item1, new Vector3(face.Item3 + 0.2f, hs, 0.36f), face.Item3 / 4f);
+				}
+			}
+		}
+
+		private static void Decal(Material m, Transform parent, Vector3 pos, Vector3 outward, Vector3 size, float tileU)
+		{
+			GameObject gameObject = new GameObject("Salissure");
+			gameObject.hideFlags = Hide;
+			gameObject.transform.SetParent(parent, worldPositionStays: false);
+			gameObject.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(-outward, Vector3.up));
+			DecalProjector decalProjector = gameObject.AddComponent<DecalProjector>();
+			decalProjector.material = m;
+			decalProjector.size = size;
+			decalProjector.pivot = Vector3.zero;
+			decalProjector.uvScale = new Vector2(Mathf.Max(1f, Mathf.Round(tileU)), 1f);
+			decalProjector.drawDistance = 140f;
+			decalProjector.fadeScale = 0.85f;
+			decalProjector.fadeFactor = 1f;
+		}
+
+		private void RoofBox(string name, Vector3 center, Vector3 size, Material sideMat, Material topMat, Transform parent, bool collider)
+		{
+			GameObject gameObject = new GameObject(name);
+			gameObject.hideFlags = Hide;
+			gameObject.transform.SetParent(parent, worldPositionStays: false);
+			gameObject.transform.position = center;
+			gameObject.AddComponent<MeshFilter>().sharedMesh = MeshFactory.Box(size, 16f, 14f);
+			gameObject.AddComponent<MeshRenderer>().sharedMaterials = new Material[2] { sideMat, topMat };
+			if (collider)
+			{
+				gameObject.AddComponent<BoxCollider>().size = size;
+			}
+		}
+
+		// toit à deux pans, faîtage selon Z local : 0 = tuiles, 1 = bois (sous-face, rives), 2 = pignons (façade)
+		private static Mesh GableMesh(float span, float len, float rise, float eave, float gableOver, float tile)
+		{
+			MeshBuilder mb = new MeshBuilder(3);
+			float hs = span / 2f;
+			float slope = rise / hs;
+			float se = hs + eave;
+			float ye = -eave * slope;
+			float t = 0.14f;
+			float tv = t * Mathf.Sqrt(1f + slope * slope);
+			float L = len / 2f + gableOver;
+			float sl = Mathf.Sqrt(se * se + (rise - ye) * (rise - ye));
+			for (int k = -1; k <= 1; k += 2)
+			{
+				Vector3 n = new Vector3(k * slope, 1f, 0f).normalized;
+				Vector3 eu = new Vector3(k * se, ye, 0f);
+				Vector3 ru = new Vector3(0f, rise, 0f);
+				Vector3 et = eu + Vector3.up * tv;
+				Vector3 rt = ru + Vector3.up * tv;
+				Vector3 zb = new Vector3(0f, 0f, -L);
+				Vector3 zf = new Vector3(0f, 0f, L);
+				// dessus
+				mb.Quad(0, et + zb, et + zf, rt + zf, rt + zb, n, new Vector2(-L / tile, 0f), new Vector2(L / tile, 0f), new Vector2(L / tile, sl / tile), new Vector2(-L / tile, sl / tile));
+				// sous-face
+				mb.Quad(1, eu + zb, eu + zf, ru + zf, ru + zb, -n, new Vector2(-L / 2f, 0f), new Vector2(L / 2f, 0f), new Vector2(L / 2f, sl / 2f), new Vector2(-L / 2f, sl / 2f));
+				// planche d'égout
+				Vector3 no = new Vector3(k, 0f, 0f);
+				mb.Quad(1, eu + zb, eu + zf, et + zf, et + zb, no, new Vector2(0f, 0f), new Vector2(L, 0f), new Vector2(L, 0.1f), new Vector2(0f, 0.1f));
+				// rives côté pignons
+				for (int j = -1; j <= 1; j += 2)
+				{
+					Vector3 z0 = new Vector3(0f, 0f, j * L);
+					mb.Quad(1, eu + z0, ru + z0, rt + z0, et + z0, new Vector3(0f, 0f, j), new Vector2(0f, 0f), new Vector2(sl / 2f, 0f), new Vector2(sl / 2f, 0.1f), new Vector2(0f, 0.1f));
+				}
+			}
+			// pignons (triangles) dans le plan des murs
+			for (int j = -1; j <= 1; j += 2)
+			{
+				float zz = j * len / 2f;
+				Vector3 a = new Vector3(-hs, 0f, zz);
+				Vector3 b = new Vector3(hs, 0f, zz);
+				Vector3 c = new Vector3(0f, rise, zz);
+				mb.Quad(2, a, b, c, c, new Vector3(0f, 0f, j), new Vector2(0f, 0f), new Vector2(span / 16f, 0f), new Vector2(hs / 16f, rise / 14f), new Vector2(hs / 16f, rise / 14f));
+			}
+			return mb.Build("Toit à deux pans");
 		}
 
 		private void FacadeDetails(Transform root, float x, float z, float w, float d, float y0, float H, float top, bool ruined)
@@ -5016,6 +5249,20 @@ namespace BlightedHorizon
 				Mats.Tiling(mPlaster, new Vector2(2.6666667f, 2.6666667f));
 				mConcrete = Photo("W_beton", null, 0.1f);
 				Mats.Tiling(mConcrete, new Vector2(2.6666667f, 2.6666667f));
+				if (Res("R_tuiles") != null && Res("W_enduit_use") != null)
+				{
+					mTuiles = Photo("R_tuiles", null, 0.15f);
+					mArdoise = Photo("R_ardoise", null, 0.18f);
+					mBitume = Photo("R_bitume", null, 0.16f);
+					mEnduitUse = Photo("W_enduit_use", null, 0.1f);
+					Mats.Tiling(mEnduitUse, new Vector2(2.6666667f, 2.6666667f));
+					mEnduitOcre = Photo("W_enduit_ocre", null, 0.1f);
+					Mats.Tiling(mEnduitOcre, new Vector2(2.6666667f, 2.6666667f));
+					mBriquePeinte = Photo("W_brique_peinte", null, 0.08f);
+					Mats.Tiling(mBriquePeinte, new Vector2(3.3333333f, 3.3333333f));
+					mBetonTache = Photo("W_beton_tache", null, 0.1f);
+					Mats.Tiling(mBetonTache, new Vector2(2.6666667f, 2.6666667f));
+				}
 			}
 			mBunker = Photo("M_bunker", ProcTex.Concrete(Palette.Concrete * 0.8f, seed + 4), 0.1f);
 			mMetal = Photo("M_corrugated", ProcTex.Corrugated(new Color(0.62f, 0.64f, 0.63f), seed + 5), 0.3f, 0.3f);

@@ -16,6 +16,7 @@ namespace BlightedHorizon.EditorTools
 
         static void Build(BuildTarget target, string defaultPath)
         {
+            DecalMaterials.Ensure();
             if (target == BuildTarget.StandaloneLinux64)
             {
                 // HDRP n'accepte que Vulkan sous Linux.
