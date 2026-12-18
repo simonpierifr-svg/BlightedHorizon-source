@@ -480,6 +480,7 @@ namespace BlightedHorizon
 				"fusil_assaut" => Quaternion.identity, 
 				"arbalete" => Quaternion.Euler(0f, 0f, 180f) * Quaternion.Euler(0f, 180f, 0f), 
 				"arc" => Quaternion.Euler(-90f, 0f, 0f), 
+				"revolver" => Quaternion.Euler(0f, 0f, 90f), // modèle exporté Z en haut : sa rotation de prefab est écrasée
 				_ => Quaternion.identity, 
 			};
 		}

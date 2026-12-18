@@ -309,6 +309,11 @@ namespace BlightedHorizon
 			return true;
 		}
 
+		private static bool Handgun(string id)
+		{
+			return id == "pistolet" || id == "revolver";
+		}
+
 		private Quaternion EdgeRoll(string id)
 		{
 			if (!HeldModels.HasEdge(id))
@@ -656,6 +661,12 @@ namespace BlightedHorizon
 			if (realArms)
 			{
 				vector2 = (oneHand ? new Vector3(-0.03f, 0.035f, -0.03f) : new Vector3(0f, 0.03f, -0.03f));
+				if (gunPose)
+				{
+					// arme de poing : bras relevés et avancés pour voir le pistolet au-dessus de la barre d'objets
+					// (avant, les mains restaient collées au bas de l'écran) ; arme longue : un peu moins
+					vector2 = (Handgun(itemId) ? new Vector3(-0.015f, 0.075f, 0.01f) : new Vector3(0f, 0.045f, -0.02f)) * (1f - aimT);
+				}
 			}
 			else
 			{
@@ -752,11 +763,18 @@ namespace BlightedHorizon
 			}
 			if (realArms && gunPose && item != null)
 			{
-				item.rotation = base.transform.rotation * Quaternion.Euler((0f - kickT) * 40f, 0f, 0f);
+				// léger pincement vers le centre et inclinaison : on voit le flanc de l'arme au lieu d'un canon pointé
+				// droit vers l'horizon ; disparaît en visée pour rester aligné avec le guidon
+				float k = 1f - aimT * aimT * (3f - 2f * aimT);
+				Quaternion toe = Handgun(itemId) ? Quaternion.Euler(-2f * k, -7f * k, -5f * k) : Quaternion.Euler(0f, -3f * k, -2f * k);
+				item.rotation = base.transform.rotation * toe * Quaternion.Euler((0f - kickT) * 40f, 0f, 0f);
+				// arme de poing : la crosse descend dans le poing au lieu de flotter au-dessus des jointures
+				Vector3 rest = item.parent.TransformPoint(new Vector3(0f, 0.01f, 0f)) + base.transform.rotation * (Handgun(itemId) ? new Vector3(0f, -0.028f, -0.01f) : Vector3.zero);
+				item.position = rest;
 				if (aimT > 0f)
 				{
 					Vector3 b = base.transform.TransformPoint(new Vector3(0f, 0f - gunTop - 0.012f, gunBack + 0.02f) + vector5 * 0.5f);
-					item.position = Vector3.Lerp(item.parent.TransformPoint(new Vector3(0f, 0.01f, 0f)), b, aimT * aimT * (3f - 2f * aimT));
+					item.position = Vector3.Lerp(rest, b, aimT * aimT * (3f - 2f * aimT));
 				}
 			}
 		}
