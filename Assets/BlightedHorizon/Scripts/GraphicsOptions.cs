@@ -11,11 +11,18 @@ namespace BlightedHorizon
 {
 	public class GraphicsOptions : MonoBehaviour
 	{
-		public static readonly string[] QualityNames = new string[4] { "BASSE", "MOYENNE", "ÉLEVÉE", "ULTRA" };
+		public static readonly string[] QualityNames = new string[5] { "BASSE", "MOYENNE", "ÉLEVÉE", "ULTRA", "ÉPIQUE 4K" };
 
-		public static readonly string[] ScaleNames = new string[4] { "NATIVE (100 %)", "QUALITÉ (77 %)", "ÉQUILIBRÉE (67 %)", "PERFORMANCE (50 %)" };
+		public static readonly string[] ScaleNames = new string[4] { "NATIVE (100 %)", "QUALITÉ (67 %)", "ÉQUILIBRÉE (58 %)", "PERFORMANCE (50 %)" };
 
-		private static readonly float[] ScalePct = new float[4] { 100f, 77f, 67f, 50f };
+		// même découpage que les modes DLSS / FSR 2 (Qualité 1/1,5, Équilibré 1/1,7, Performance 1/2)
+		private static readonly float[] ScalePct = new float[4] { 100f, 67f, 58f, 50f };
+
+		// UnityEngine.NVIDIA.DLSSQuality : DLAA 4, MaximumQuality 2, Balanced 1, MaximumPerformance 0
+		private static readonly uint[] DlssModes = new uint[4] { 4u, 2u, 1u, 0u };
+
+		/// <summary>Nom de la technique de mise à l'échelle réellement disponible sur cette machine.</summary>
+		public static string UpscalerName => HDDynamicResolutionPlatformCapabilities.DLSSDetected ? "DLSS" : (HDDynamicResolutionPlatformCapabilities.FSR2Detected ? "FSR 2" : "STP");
 
 		public static readonly int[] FpsCaps = new int[6] { 30, 60, 90, 120, 144, 0 };
 
@@ -123,8 +130,8 @@ namespace BlightedHorizon
 			{
 				num = ((graphicsMemorySize >= 6000) ? 2 : ((graphicsMemorySize >= 3500) ? 1 : 0));
 			}
-			quality = PlayerPrefs.GetInt("gfx.qualite", num);
-			scale = PlayerPrefs.GetInt("gfx.echelle", 1);
+			quality = Mathf.Clamp(PlayerPrefs.GetInt("gfx.qualite", num), 0, QualityNames.Length - 1);
+			scale = Mathf.Clamp(PlayerPrefs.GetInt("gfx.echelle2", 1), 0, 3);
 			fps = PlayerPrefs.GetInt("gfx.fps", 1);
 			distance = PlayerPrefs.GetInt("gfx.distance", (num >= 3) ? 3 : 2);
 			vsync = PlayerPrefs.GetInt("gfx.vsync", 1) == 1;
@@ -139,7 +146,7 @@ namespace BlightedHorizon
 		private void Save()
 		{
 			PlayerPrefs.SetInt("gfx.qualite", quality);
-			PlayerPrefs.SetInt("gfx.echelle", scale);
+			PlayerPrefs.SetInt("gfx.echelle2", scale);
 			PlayerPrefs.SetInt("gfx.fps", fps);
 			PlayerPrefs.SetInt("gfx.distance", distance);
 			PlayerPrefs.SetInt("gfx.vsync", vsync ? 1 : 0);
@@ -242,7 +249,7 @@ namespace BlightedHorizon
 			if (profile != null)
 			{
 				profile.TryGet<HDShadowSettings>(out var component);
-				component.maxShadowDistance.Override((new float[4] { 80f, 130f, 170f, 210f })[num]);
+				component.maxShadowDistance.Override((new float[5] { 80f, 130f, 170f, 210f, 280f })[num]);
 				profile.TryGet<ScreenSpaceAmbientOcclusion>(out var component2);
 				component2.active = num >= 1;
 				component2.quality.Override((num >= 3) ? 2 : ((num >= 2) ? 1 : 0));
@@ -284,12 +291,12 @@ namespace BlightedHorizon
 			float num2 = Distances[distance];
 			if (terrain != null)
 			{
-				terrain.detailObjectDistance = (new float[4] { 45f, 65f, 85f, 100f })[num] * Mathf.Min(1.1f, num2);
-				terrain.detailObjectDensity = (new float[4] { 0.45f, 0.65f, 0.8f, 0.9f })[num];
+				terrain.detailObjectDistance = (new float[5] { 45f, 65f, 85f, 100f, 130f })[num] * Mathf.Min(1.1f, num2);
+				terrain.detailObjectDensity = (new float[5] { 0.45f, 0.65f, 0.8f, 0.9f, 1f })[num];
 				terrain.treeDistance = Mathf.Min(1400f, 1000f * num2);
-				terrain.heightmapPixelError = (new float[4] { 10f, 7f, 5f, 3f })[num];
+				terrain.heightmapPixelError = (new float[5] { 10f, 7f, 5f, 3f, 2f })[num];
 			}
-			QualitySettings.lodBias = (new float[4] { 0.8f, 1f, 1.25f, 1.5f })[num] * Mathf.Min(num2, 1.2f);
+			QualitySettings.lodBias = (new float[5] { 0.8f, 1f, 1.25f, 1.5f, 2f })[num] * Mathf.Min(num2, 1.2f);
 			Camera main = Camera.main;
 			if (main != null)
 			{
@@ -300,9 +307,18 @@ namespace BlightedHorizon
 				{
 					// une valeur invalide (NaN) d'un pixel ne doit pas noircir l'image via l'exposition automatique et le flou lumineux
 					component10.stopNaNs = true;
-					component10.allowDynamicResolution = scale > 0;
+					// toujours actif : DLSS (NVIDIA RTX), sinon FSR 2, sinon STP ; en NATIVE le DLSS passe en DLAA (anticrénelage à 100 %)
+					component10.allowDynamicResolution = true;
 					component10.allowDeepLearningSuperSampling = true;
+					component10.deepLearningSuperSamplingUseCustomQualitySettings = true;
+					component10.deepLearningSuperSamplingQuality = DlssModes[scale];
+					component10.deepLearningSuperSamplingUseCustomAttributes = true;
+					component10.deepLearningSuperSamplingUseOptimalSettings = true;
 					component10.allowFidelityFX2SuperResolution = true;
+					component10.fidelityFX2SuperResolutionUseCustomAttributes = true;
+					component10.fidelityFX2SuperResolutionUseOptimalSettings = false;
+					component10.fidelityFX2SuperResolutionEnableSharpening = true;
+					component10.fidelityFX2SuperResolutionSharpening = 0.35f;
 					component10.antialiasing = ((num == 0) ? HDAdditionalCameraData.AntialiasingMode.FastApproximateAntialiasing : HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing);
 				}
 			}
@@ -312,11 +328,11 @@ namespace BlightedHorizon
 			HDAdditionalLightData hDAdditionalLightData = ((sun != null) ? sun.GetComponent<HDAdditionalLightData>() : null);
 			if (hDAdditionalLightData != null)
 			{
-				hDAdditionalLightData.SetShadowResolution((new int[4] { 1024, 2048, 2048, 4096 })[num]);
+				hDAdditionalLightData.SetShadowResolution((new int[5] { 1024, 2048, 2048, 4096, 4096 })[num]);
 			}
 			QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
 			QualitySettings.streamingMipmapsActive = true;
-			QualitySettings.streamingMipmapsMemoryBudget = Mathf.Clamp((float)SystemInfo.graphicsMemorySize * 0.45f, 512f, 6000f) * (new float[4] { 0.5f, 0.7f, 0.85f, 1f })[num];
+			QualitySettings.streamingMipmapsMemoryBudget = Mathf.Clamp((float)SystemInfo.graphicsMemorySize * 0.45f, 512f, 6000f) * (new float[5] { 0.5f, 0.7f, 0.85f, 1f, 1f })[num];
 			QualitySettings.streamingMipmapsMaxLevelReduction = 3;
 			QualitySettings.globalTextureMipmapLimit = Mathf.Max((num == 0) ? 1 : 0, Application.isEditor ? PlayerPrefs.GetInt("gfx.mip_test", 0) : 0);
 			QualitySettings.vSyncCount = (vsync ? 1 : 0);
@@ -362,7 +378,7 @@ namespace BlightedHorizon
 				quality = Mathf.Max(0, quality - 1);
 			}, () =>
 			{
-				quality = Mathf.Min(3, quality + 1);
+				quality = Mathf.Min(QualityNames.Length - 1, quality + 1);
 			});
 			sLabel = Row("Mise à l'échelle (fluidité)", () =>
 			{
@@ -564,7 +580,7 @@ namespace BlightedHorizon
 				return;
 			}
 			qLabel.text = "<b>" + QualityNames[quality] + "</b>";
-			sLabel.text = "<b>" + ScaleNames[scale] + "</b>";
+			sLabel.text = "<b>" + ScaleNames[scale] + "</b>  <size=70%><color=#8FC07A>" + ((scale == 0 && UpscalerName == "DLSS") ? "DLAA" : UpscalerName) + "</color></size>";
 			dLabel.text = "<b>" + (new string[4] { "COURTE", "MOYENNE", "LONGUE", "TRÈS LONGUE" })[distance] + "</b>";
 			TMP_Text tMP_Text = fLabel;
 			string text;

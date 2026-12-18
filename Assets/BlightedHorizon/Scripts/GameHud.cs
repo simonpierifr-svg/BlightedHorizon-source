@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Text;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
@@ -730,6 +731,9 @@ namespace BlightedHorizon
 				{
 					text = "\n<color=#9AA6A2>PROCESSEUR</color> " + timings[0].cpuFrameTime.ToString("F1") + " ms   <color=#9AA6A2>CARTE GRAPHIQUE</color> " + ((timings[0].gpuFrameTime > 0.0) ? (timings[0].gpuFrameTime.ToString("F1") + " ms") : "?");
 				}
+				DynamicResolutionHandler drs = DynamicResolutionHandler.instance;
+				float rs = (drs != null) ? drs.GetCurrentScale() : 1f;
+				text = text + "\n<color=#9AA6A2>RENDU</color> " + Mathf.RoundToInt(Screen.width * rs) + "×" + Mathf.RoundToInt(Screen.height * rs) + " → " + Screen.width + "×" + Screen.height + "   <color=#9AA6A2>" + GraphicsOptions.UpscalerName + "</color>";
 				int num2 = Mathf.RoundToInt(1f / Mathf.Max(0.0001f, num));
 				perfText.text = "<color=" + ((num2 >= 58) ? "#8FC07A" : ((num2 >= 40) ? "#E8B923" : "#D9442E")) + "><b>" + num2 + " IMAGES/S</b></color>   " + (num * 1000f).ToString("F1") + " ms   <color=#9AA6A2>PIRE</color> " + (perfWorst * 1000f).ToString("F1") + " ms" + text;
 			}
