@@ -420,7 +420,7 @@ namespace BlightedHorizon
 			statsText = Text("Bilan", parent2, vector2, vector2, vector2, new Vector2(-40f, -34f), new Vector2(460f, 90f), 18f, Mute, TextAlignmentOptions.TopRight, display: true);
 			statsText.characterSpacing = 3f;
 			statsText.lineSpacing = 10f;
-			perfText = Text("Performances", parent2, vector2, vector2, vector2, new Vector2(-40f, -150f), new Vector2(520f, 80f), 18f, Ink, TextAlignmentOptions.TopRight, display: true);
+			perfText = Text("Performances", parent2, vector2, vector2, vector2, new Vector2(-40f, -150f), new Vector2(640f, 120f), 18f, Ink, TextAlignmentOptions.TopRight, display: true);
 			perfText.gameObject.SetActive(value: false);
 			RectTransform parent6 = Rect("Vitales", parent2, zero, zero, zero, new Vector2(48f, 40f), new Vector2(420f, 260f));
 			Box("Fond", parent6, Vector2.zero, Vector2.one, new Vector2(0f, 0f), new Vector2(-48f, -40f), new Vector2(160f, 70f), Panel, UI.HGradient);
@@ -733,7 +733,7 @@ namespace BlightedHorizon
 				}
 				DynamicResolutionHandler drs = DynamicResolutionHandler.instance;
 				float rs = (drs != null) ? drs.GetCurrentScale() : 1f;
-				text = text + "\n<color=#9AA6A2>RENDU</color> " + Mathf.RoundToInt(Screen.width * rs) + "×" + Mathf.RoundToInt(Screen.height * rs) + " → " + Screen.width + "×" + Screen.height + "   <color=#9AA6A2>" + GraphicsOptions.UpscalerName + "</color>";
+				text = text + "\n<color=#9AA6A2>RENDU</color> " + Mathf.RoundToInt(Screen.width * rs) + "×" + Mathf.RoundToInt(Screen.height * rs) + " → " + Screen.width + "×" + Screen.height + "   <color=#9AA6A2>" + GraphicsOptions.UpscalerName + "</color>" + "\n" + RenderStats.Hud();
 				int num2 = Mathf.RoundToInt(1f / Mathf.Max(0.0001f, num));
 				perfText.text = "<color=" + ((num2 >= 58) ? "#8FC07A" : ((num2 >= 40) ? "#E8B923" : "#D9442E")) + "><b>" + num2 + " IMAGES/S</b></color>   " + (num * 1000f).ToString("F1") + " ms   <color=#9AA6A2>PIRE</color> " + (perfWorst * 1000f).ToString("F1") + " ms" + text;
 			}
