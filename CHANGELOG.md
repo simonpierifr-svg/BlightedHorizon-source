@@ -1,5 +1,12 @@
 # Journal des versions — Blighted Horizon
 
+## Mains réalistes (2026-12-19)
+- Diagnostic hors moteur (rendu logiciel du maillage animé) : l'animation de repos tendait les poings dans l'axe du regard, on ne voyait que le dos du gant en raccourci.
+- `ViewModel.ApplyHandPose` : après l'animation, roulis de 40° des poings autour de l'axe index→auriculaire (le manche reste dans la paume, dos de la main et doigts tournés vers l'œil), pouces allongés sur les armes à feu ; transition en 0,25 s ; garde contre le cumul si l'animation ne réécrit pas l'os.
+- Bras rapprochés et remontés pour les objets à une main et les mains nues.
+- Maillage : doigts affinés de 18 % (mise à l'échelle par os dans la pose de liaison, pondérée par les poids de peau).
+- Textures : mitaines en cuir sombre usé (ambientCG Leather032), peau avec pores et saleté, manches en toile fine (Fabric066 ×8, sans le damier).
+
 ## Herbe allégée et mains physiques (2026-12-19)
 - Mesure A/B au village (ULTRA) : l'herbe faisait ≈ 40 M triangles sur 50 M par image, les arbres ≈ 12 700 appels de dessin, l'ombre du soleil peu.
 - Herbe : version 135 triangles des touffes (au lieu de 359), distance ULTRA 93 m (au lieu de 110). Herbe 39,6 → 20,3 M triangles, image 50,4 → 29,3 M.

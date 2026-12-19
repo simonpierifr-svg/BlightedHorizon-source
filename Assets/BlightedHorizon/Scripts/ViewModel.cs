@@ -85,6 +85,25 @@ namespace BlightedHorizon
 
 		private readonly HandMotion motion = new HandMotion();
 
+		// pose des mains corrigée après l'animation : l'animation d'origine tend les poings droit devant
+		// l'œil, on ne voyait que le dos du gant en raccourci (effet « moufle ») ; on tourne les poignets
+		// pour montrer les jointures et les doigts, et on allonge les pouces sur l'arme de poing
+		private struct BoneFix
+		{
+			public Transform t;
+			public Quaternion lastOut;
+			public Quaternion lastBase;
+		}
+
+		private BoneFix wristR;
+		private BoneFix wristL;
+		private Quaternion wristFixR = Quaternion.identity;
+		private Quaternion wristFixL = Quaternion.identity;
+		private BoneFix[] thumbs = new BoneFix[0];
+		private float poseFixW = 1f;
+		// centre du « tunnel » du poing (entre la paume et les phalanges repliées), dans le repère de la main
+		private Vector3 gripLocal = Vector3.zero;
+
 		private Quaternion lastCam;
 
 		private Vector3 lastPos;
@@ -286,6 +305,7 @@ namespace BlightedHorizon
 				armAnim[clipIdle].clip.SampleAnimation(armAnim.gameObject, 0f);
 				armAnim.Play(clipIdle);
 			}
+			SetupHandPose(componentsInChildren);
 			Transform transform3 = base.transform;
 			Vector3 normalized = (transform3.forward * 0.55f + transform3.up * 0.85f).normalized;
 			Vector3 forward = Vector3.right;
@@ -313,8 +333,116 @@ namespace BlightedHorizon
 			hand.localRotation = Quaternion.LookRotation(forward, Vector3.up);
 			hand.localScale = new Vector3(1f / handBone.lossyScale.x, 1f / handBone.lossyScale.y, 1f / handBone.lossyScale.z);
 			restHand = Quaternion.Inverse(base.transform.rotation) * hand.rotation;
+			// les objets à manche passaient devant les doigts : on les met à mi-chemin entre la paume et les
+			// phalanges repliées, là où le poing se referme réellement
+			Vector3 mid = Vector3.zero;
+			int nMid = 0;
+			foreach (string fn in new string[4] { "Finger_2_2.R", "Finger_3_2.R", "Finger_4_2.R", "Finger_5_2.R" })
+			{
+				Transform ft = FindBone(componentsInChildren, fn);
+				if (ft != null)
+				{
+					mid += ft.position;
+					nMid++;
+				}
+			}
+			gripLocal = (nMid > 0) ? (hand.InverseTransformPoint(mid / nMid) * 0.5f) : Vector3.zero;
 			realArms = true;
 			return true;
+		}
+
+		private static Transform FindBone(Transform[] all, string prefix)
+		{
+			foreach (Transform t in all)
+			{
+				if (t.name.StartsWith(prefix))
+				{
+					return t;
+				}
+			}
+			return null;
+		}
+
+		// rotation locale qui fait rouler le poing autour de l'axe index→auriculaire (le « tunnel » du poing,
+		// où passe le manche) : l'objet reste dans la paume, mais le dos de la main et les doigts se tournent vers l'œil
+		private static Quaternion WristRoll(Transform handB, Transform index, Transform pinky, float degrees)
+		{
+			if (handB == null || index == null || pinky == null)
+			{
+				return Quaternion.identity;
+			}
+			Vector3 axis = (index.position - pinky.position).normalized;
+			return Quaternion.Inverse(handB.rotation) * Quaternion.AngleAxis(degrees, axis) * handB.rotation;
+		}
+
+		private void SetupHandPose(Transform[] all)
+		{
+			Transform handL = FindBone(all, "Hand_1.L");
+			wristR.t = handBone;
+			wristL.t = handL;
+			// 40° : mesuré hors moteur sur le maillage animé (rendu logiciel avec un manche simulé)
+			wristFixR = WristRoll(handBone, FindBone(all, "Finger_2_1.R"), FindBone(all, "Finger_5_1.R"), 40f);
+			wristFixL = WristRoll(handL, FindBone(all, "Finger_2_1.L"), FindBone(all, "Finger_5_1.L"), -40f);
+			System.Collections.Generic.List<BoneFix> list = new System.Collections.Generic.List<BoneFix>();
+			foreach (string n in new string[6] { "Finger_1_2.R", "Finger_1_3.R", "Finger_1_4.R", "Finger_1_2.L", "Finger_1_3.L", "Finger_1_4.L" })
+			{
+				Transform t = FindBone(all, n);
+				if (t != null && !t.name.Contains("_end"))
+				{
+					list.Add(new BoneFix { t = t });
+				}
+			}
+			thumbs = list.ToArray();
+			// la main de repos sert aussi au placement des objets : on la corrige tout de suite
+			poseFixW = 1f;
+			ApplyHandPose(0f, true);
+		}
+
+		// rotation animée de l'os ; si l'animation n'a rien réécrit depuis la dernière correction,
+		// on repart de la valeur d'avant pour ne pas cumuler la correction
+		private static Quaternion BoneBase(ref BoneFix b)
+		{
+			Quaternion q = b.t.localRotation;
+			if (Mathf.Abs(Quaternion.Dot(q, b.lastOut)) > 0.9999995f)
+			{
+				q = b.lastBase;
+			}
+			b.lastBase = q;
+			return q;
+		}
+
+		private static void SetBone(ref BoneFix b, Quaternion q)
+		{
+			b.t.localRotation = q;
+			b.lastOut = q;
+		}
+
+		private void ApplyHandPose(float dt, bool snap = false)
+		{
+			if (!realArms && !snap)
+			{
+				return;
+			}
+			float target = gunPose ? 0f : 1f;
+			poseFixW = snap ? target : Mathf.MoveTowards(poseFixW, target, dt * 4f);
+			float w = poseFixW * poseFixW * (3f - 2f * poseFixW);
+			if (wristR.t != null)
+			{
+				Quaternion q = BoneBase(ref wristR);
+				SetBone(ref wristR, Quaternion.Slerp(q, q * wristFixR, w));
+			}
+			if (wristL.t != null)
+			{
+				Quaternion q2 = BoneBase(ref wristL);
+				SetBone(ref wristL, Quaternion.Slerp(q2, q2 * wristFixL, w));
+			}
+			// arme de poing : pouces allongés le long de la carcasse au lieu d'être repliés dans le poing
+			float g = 1f - w;
+			for (int i = 0; i < thumbs.Length; i++)
+			{
+				Quaternion q3 = BoneBase(ref thumbs[i]);
+				SetBone(ref thumbs[i], Quaternion.Slerp(q3, Quaternion.Slerp(Quaternion.identity, q3, 0.55f), g));
+			}
 		}
 
 		private static bool Handgun(string id)
@@ -631,7 +759,7 @@ namespace BlightedHorizon
 					{
 						item = gameObject.transform;
 						MeasureGun();
-						item.localPosition = new Vector3(0f, 0.01f, 0f);
+						item.localPosition = new Vector3(0f, 0.01f, 0f) + ((realArms && !gunPose) ? gripLocal : Vector3.zero);
 						item.localRotation = (realArms ? EdgeRoll(heldId) : Quaternion.Euler(gunPose ? 0f : (-62f), 0f, 0f));
 						Renderer[] componentsInChildren = gameObject.GetComponentsInChildren<Renderer>();
 						for (int i = 0; i < componentsInChildren.Length; i++)
@@ -675,7 +803,8 @@ namespace BlightedHorizon
 			Vector3 vector2;
 			if (realArms)
 			{
-				vector2 = (oneHand ? new Vector3(-0.03f, 0.035f, -0.03f) : new Vector3(0f, 0.03f, -0.03f));
+				// poignets tournés (voir ApplyHandPose) : les poings descendent un peu, on remonte et rapproche les bras
+				vector2 = (oneHand ? new Vector3(-0.03f, 0.05f, -0.035f) : new Vector3(0f, 0.05f, -0.035f));
 				if (gunPose)
 				{
 					// arme de poing : bras relevés et avancés pour voir le pistolet au-dessus de la barre d'objets
@@ -820,6 +949,7 @@ namespace BlightedHorizon
 					item.position = Vector3.Lerp(rest, b, aimT * aimT * (3f - 2f * aimT));
 				}
 			}
+			ApplyHandPose(deltaTime);
 		}
 	}
 }
