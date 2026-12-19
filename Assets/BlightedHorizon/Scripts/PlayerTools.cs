@@ -11,6 +11,8 @@ namespace BlightedHorizon
 	public class PlayerTools : NetworkBehaviour
 	{
 		public static bool TestAim;
+		// captures : -viser garde l'arme en visée
+		public static bool ForceAim;
 
 		private readonly Dictionary<string, string> loaded = new Dictionary<string, string>();
 
@@ -335,7 +337,7 @@ namespace BlightedHorizon
 			Spread = 0.004f + stats.stress / 100f * 0.035f + (pc.IsMoving ? 0.012f : 0f) + (pc.IsRunning ? 0.03f : 0f) + ((stats.stamina < 15f) ? 0.01f : 0f) - (pc.IsCrouching ? 0.003f : 0f) + (pc.Grounded ? 0f : 0.04f);
 			ItemDef itemDef = Items.Get(pinv.HeldId);
 			_ = Mouse.current;
-			Aiming = itemDef != null && itemDef.kind == ItemKind.Gun && reloadT <= 0f && !pc.IsRunning && ((TestAim && Application.isEditor) || (GameInput.Held(Act.Aim) && Cursor.lockState == CursorLockMode.Locked)) && !stats.IsDead;
+			Aiming = itemDef != null && itemDef.kind == ItemKind.Gun && reloadT <= 0f && !pc.IsRunning && ((TestAim && Application.isEditor) || ForceAim || (GameInput.Held(Act.Aim) && Cursor.lockState == CursorLockMode.Locked)) && !stats.IsDead;
 			if (Aiming)
 			{
 				Spread *= 0.35f;
