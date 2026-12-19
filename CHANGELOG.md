@@ -1,5 +1,13 @@
 # Journal des versions — Blighted Horizon
 
+## Vraies prises en main (2026-12-19)
+- `HandGrip` (Shared, 2 tests) : cinématique inverse à deux os épaule → coude → poignet (plan du coude repris de l'animation, moitié de la torsion dans l'avant-bras), orientation de la main pour que le « tunnel » du poing suive l'axe de l'objet, doigts refermés entre la main ouverte et le poing selon la taille de l'objet.
+- La pose du prefab était déjà le poing de l'animation de repos : la main ouverte est reconstruite depuis les matrices de liaison du maillage (doigts tendus, 72° d'écart par phalange).
+- `ViewModel` : l'objet est placé devant la caméra et la main vient le saisir. Manches (hachette, pioche, couteaux, batte, torche…) : axe réel du manche mesuré sur le maillage (la tête décalait la boîte englobante de 4 cm). Petits cylindres et objets ronds (caillou, nourriture, soins) : tenus dans la paume, doigts autour. Pistolet et revolver : main droite sur la crosse, index le long du pontet, main gauche autour de la droite, lâchée pendant le rechargement ; en visée l'arme reste à bout de bras.
+- Les mouvements de l'animation (sortie, marche, course, rechargement) déplacent l'objet tenu ; garde contre la relecture de la sortie de l'IK quand l'animation ne réécrit pas l'os.
+- Maillages des objets à manche lisibles (Read/Write) pour la mesure.
+- Armes longues et arc : ancien placement conservé pour l'instant.
+
 ## Mains réalistes (2026-12-19)
 - Diagnostic hors moteur (rendu logiciel du maillage animé) : l'animation de repos tendait les poings dans l'axe du regard, on ne voyait que le dos du gant en raccourci.
 - `ViewModel.ApplyHandPose` : après l'animation, roulis de 40° des poings autour de l'axe index→auriculaire (le manche reste dans la paume, dos de la main et doigts tournés vers l'œil), pouces allongés sur les armes à feu ; transition en 0,25 s ; garde contre le cumul si l'animation ne réécrit pas l'os.
