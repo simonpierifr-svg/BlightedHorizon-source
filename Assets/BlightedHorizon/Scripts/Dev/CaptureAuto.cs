@@ -56,11 +56,13 @@ namespace BlightedHorizon
                 else if (a[i] == "-sans-hud") sansHud = true;
                 else if (a[i] == "-planche-icones") planche = true;
                 else if (a[i] == "-diag-rendu") diagRendu = true;
+                else if (a[i] == "-ab-rendu") abRendu = true;
                 else if (a[i] == "-qualite" && more) { var q = a[i + 1].Split(':'); forceQ = (int)F(q[0]); if (q.Length > 1) forceD = (int)F(q[1]); }
                 else if (a[i] == "-lieu" && more) { var q = a[i + 1].Split(':'); lieu = q[0]; if (q.Length > 1) lieuDist = F(q[1]); if (q.Length > 2) camHaut = F(q[2]); }
             }
             if (string.IsNullOrEmpty(d)) return;
             if (diagRendu) TreeImpostor.Dump = d;
+            RenderStats.Start();
             var go = new GameObject("CaptureAuto");
             DontDestroyOnLoad(go);
             var c = go.AddComponent<CaptureAuto>();
@@ -200,7 +202,8 @@ namespace BlightedHorizon
             if (camLibre && cam == Camera.main) cam.transform.SetPositionAndRotation(camPos, camRot);
         }
 
-        static bool diagRendu;
+        static bool diagRendu, abRendu;
+        static float abDetail = -1f, abTree = -1f;
         static int forceQ = -1, forceD = -1;
 
         // simule la sélection de LOD d'Unity : dessins et triangles réellement envoyés (vue + ombres du soleil)
@@ -515,6 +518,17 @@ namespace BlightedHorizon
             for (int i = 0; i < count; i++)
             {
                 if (noArcade) Arcade.Outlines = false;
+                if (abRendu)
+                {
+                    // 0 normal, 1 sans herbe ni débris, 2 sans ombres du soleil, 3 sans arbres, 4 normal (contrôle)
+                    Terrain ter = Terrain.activeTerrain;
+                    Light sun = RenderSettings.sun;
+                    if (ter != null && abDetail < 0f) { abDetail = ter.detailObjectDistance; abTree = ter.treeDistance; }
+                    if (ter != null) { ter.detailObjectDistance = i == 1 ? 0f : abDetail; ter.treeDistance = i == 3 ? 0f : abTree; }
+                    if (sun != null) sun.shadows = i == 2 ? LightShadows.None : LightShadows.Soft;
+                    for (int f = 0; f < 12; f++) yield return null;
+                    Log("A/B " + (new[] { "normal", "sans herbe", "sans ombres soleil", "sans arbres", "normal" })[Mathf.Min(i, 4)] + " : " + RenderStats.Log());
+                }
                 string[] armes = string.IsNullOrEmpty(arme) ? new string[0] : arme.Split(',');
                 if (i > 0 && i < armes.Length && GameManager.I != null && GameManager.I.LocalPlayer != null)
                 {

@@ -12,7 +12,7 @@ namespace BlightedHorizon
 	public static class TreeImpostor
 	{
 		/// <summary>Hauteur relative à l'écran sous laquelle l'arbre passe en imposteur (avant biais de LOD).</summary>
-		public const float SwitchHeight = 0.08f;
+		public const float SwitchHeight = 0.1f;
 
 		private const int ViewHeight = 512;
 

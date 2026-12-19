@@ -8013,7 +8013,7 @@ namespace BlightedHorizon
 			{
 				return null;
 			}
-			Transform transform = (id.StartsWith("rock_") || id.StartsWith("stone_") || id.StartsWith("weed_") || id.StartsWith("shrub_") || id.StartsWith("root_")) ? gameObject.transform.Find(id + "_LOD2") : null;
+			Transform transform = (id.StartsWith("rock_") || id.StartsWith("stone_") || id.StartsWith("weed_") || id.StartsWith("shrub_") || id.StartsWith("root_") || id.StartsWith("grass_")) ? gameObject.transform.Find(id + "_LOD2") : null;
 			transform = transform ?? gameObject.transform.Find(id + "_LOD1") ?? gameObject.transform.Find(id + "_LOD0");
 			MeshFilter meshFilter = ((transform != null) ? transform.GetComponent<MeshFilter>() : gameObject.GetComponentInChildren<MeshFilter>());
 			if (meshFilter == null || meshFilter.sharedMesh == null || !meshFilter.sharedMesh.isReadable)
@@ -8038,6 +8038,8 @@ namespace BlightedHorizon
 			{
 				vertices[j].y -= num4;
 			}
+			// herbe : version allégée (135 triangles au lieu de 359) : l'herbe est le plus gros coût du rendu
+			// (≈ 40 millions de triangles par image mesurés au village en ULTRA), la différence se voit à peine
 			bool herbe = id.StartsWith("grass_");
 			for (int k = 0; k < normals.Length; k++)
 			{

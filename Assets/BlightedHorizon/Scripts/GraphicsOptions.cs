@@ -291,7 +291,7 @@ namespace BlightedHorizon
 			float num2 = Distances[distance];
 			if (terrain != null)
 			{
-				terrain.detailObjectDistance = (new float[5] { 45f, 65f, 85f, 100f, 130f })[num] * Mathf.Min(1.1f, num2);
+				terrain.detailObjectDistance = (new float[5] { 45f, 60f, 75f, 85f, 115f })[num] * Mathf.Min(1.1f, num2);
 				terrain.detailObjectDensity = (new float[5] { 0.45f, 0.65f, 0.8f, 0.9f, 1f })[num];
 				terrain.treeDistance = Mathf.Min(1400f, 1000f * num2);
 				terrain.heightmapPixelError = (new float[5] { 10f, 7f, 5f, 3f, 2f })[num];
