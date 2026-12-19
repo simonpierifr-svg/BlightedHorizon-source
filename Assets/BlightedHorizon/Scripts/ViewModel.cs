@@ -83,6 +83,14 @@ namespace BlightedHorizon
 
 		private Vector2 sway;
 
+		private readonly HandMotion motion = new HandMotion();
+
+		private Quaternion lastCam;
+
+		private Vector3 lastPos;
+
+		private bool motionInit;
+
 		private int swingDir;
 
 		private bool swingHeavy;
@@ -422,6 +430,7 @@ namespace BlightedHorizon
 		public void HitStop(float t)
 		{
 			hitStopT = Mathf.Max(hitStopT, t);
+			motion.Impact(Mathf.Clamp01(t / 0.1f));
 		}
 
 		public void Shove(float dur)
@@ -578,6 +587,10 @@ namespace BlightedHorizon
 		public void Recoil()
 		{
 			kickT = 0.12f;
+			// arme légère : le canon se relève ; arme lourde : elle pousse dans l'épaule
+			float w = motion.weight;
+			float steady = 1f - 0.55f * aimT;
+			motion.Recoil(Mathf.Lerp(260f, 150f, w) * steady, Mathf.Lerp(0.6f, 1.1f, w) * steady, UnityEngine.Random.Range(-1f, 1f));
 		}
 
 		private void LateUpdate()
@@ -604,6 +617,8 @@ namespace BlightedHorizon
 				item = null;
 				ItemDef itemDef = Items.Get(heldId);
 				gunPose = itemDef != null && itemDef.kind == ItemKind.Gun;
+				motion.weight = HandMotion.Weight(heldId, (itemDef != null) ? itemDef.kind : ItemKind.Resource);
+				motion.Draw();
 				oneHand = itemDef != null && !gunPose;
 				if (realArms)
 				{
@@ -715,6 +730,29 @@ namespace BlightedHorizon
 				sway *= 1f - 0.6f * aimT * deltaTime * 10f;
 			}
 			Vector3 vector3 = new Vector3(Mathf.Cos(bob) * 0.012f, Mathf.Abs(Mathf.Sin(bob)) * 0.014f, 0f) * num + new Vector3(0f, Mathf.Sin(Time.time * 1.6f) * 0.003f, 0f);
+			if (realArms)
+			{
+				// mains réelles : inertie, pas, respiration et poids de l'objet viennent du système à ressorts
+				Transform ct = pc.cam.transform;
+				Vector3 wp = pc.transform.position;
+				if (!motionInit || deltaTime <= 0f || (wp - lastPos).sqrMagnitude > 25f)
+				{
+					motionInit = true;
+					lastCam = ct.rotation;
+					lastPos = wp;
+					motion.Reset();
+				}
+				Vector3 d = (Quaternion.Inverse(lastCam) * ct.rotation).eulerAngles;
+				Vector2 look = new Vector2(Mathf.DeltaAngle(0f, d.y), Mathf.DeltaAngle(0f, d.x));
+				Vector3 vel = (deltaTime > 0f) ? Vector3.ClampMagnitude((wp - lastPos) / deltaTime, 15f) : Vector3.zero;
+				lastCam = ct.rotation;
+				lastPos = wp;
+				float stamina = (pc.Stats != null) ? (pc.Stats.stamina / 100f) : 1f;
+				motion.headBob = PlayerController.HeadBob;
+				motion.Update(deltaTime, look, ct.InverseTransformDirection(vel), pc.Grounded, pc.LandT, bob, pc.BobAmp, stamina, aimT);
+				vector3 = Vector3.zero;
+				sway = Vector2.zero;
+			}
 			Quaternion quaternion = (pc.IsRunning ? Quaternion.Euler(10f, -25f, 8f) : Quaternion.identity);
 			float num3 = ((swingDur > 0f) ? (1f - swingT / swingDur) : 1f);
 			Quaternion rot2 = Quaternion.identity;
@@ -752,6 +790,11 @@ namespace BlightedHorizon
 			wallT = Mathf.Lerp(wallT, (swingT > 0f) ? 0f : num7, deltaTime * 10f);
 			rig.localPosition = vector2 + vector3 + pos2 + vector4 + vector5 + pos + new Vector3(0f - sway.x, 0f - sway.y, 0f) + new Vector3(0.02f, -0.06f, -0.16f) * wallT;
 			rig.localRotation = ((realArms && clipRun != null) ? Quaternion.identity : quaternion) * rot2 * quaternion2 * rot * Quaternion.Euler((0f - kickT) * (realArms ? 15f : 60f) + 25f * wallT, -10f * wallT, 0f);
+			if (realArms)
+			{
+				rig.localPosition += motion.Position;
+				rig.localRotation = motion.Rotation * rig.localRotation;
+			}
 			if (realArms && leftArm != null)
 			{
 				leftArm.localScale = (oneHand ? (Vector3.one * 0.0001f) : Vector3.one);

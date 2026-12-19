@@ -184,6 +184,12 @@ namespace BlightedHorizon
 
 		public float Bob => bobT;
 
+		/// <summary>Amplitude des pas 0..1 (0 à l'arrêt, 1 en course).</summary>
+		public float BobAmp => bobAmp;
+
+		/// <summary>Intensité de l'atterrissage en cours (0 si aucun).</summary>
+		public float LandT => landT;
+
 		public bool Grounded => grounded;
 
 		public bool Swimming { get; private set; }
