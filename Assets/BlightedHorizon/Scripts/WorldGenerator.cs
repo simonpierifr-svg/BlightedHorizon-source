@@ -6731,6 +6731,11 @@ namespace BlightedHorizon
 					amplitude = 0.16f;
 					fremissement = 0.015f;
 				}
+				// au loin, l'arbre devient deux panneaux croisés portant son image (gros gain en triangles et en appels de dessin)
+				if (!Kenney.On)
+				{
+					TreeImpostor.Add(array[num10]);
+				}
 				Vent.Prototype(array[num10], amplitude, fremissement);
 			}
 			TreePrototype[] array3 = new TreePrototype[array.Length];

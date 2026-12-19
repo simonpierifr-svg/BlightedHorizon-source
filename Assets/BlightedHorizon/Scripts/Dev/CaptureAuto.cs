@@ -55,9 +55,12 @@ namespace BlightedHorizon
                 else if (a[i] == "-interieur" && more) { var q = a[i + 1].Split(':'); interieur = (int)F(q[0]); if (q.Length > 1) intCoin = (int)F(q[1]); }
                 else if (a[i] == "-sans-hud") sansHud = true;
                 else if (a[i] == "-planche-icones") planche = true;
+                else if (a[i] == "-diag-rendu") diagRendu = true;
+                else if (a[i] == "-qualite" && more) { var q = a[i + 1].Split(':'); forceQ = (int)F(q[0]); if (q.Length > 1) forceD = (int)F(q[1]); }
                 else if (a[i] == "-lieu" && more) { var q = a[i + 1].Split(':'); lieu = q[0]; if (q.Length > 1) lieuDist = F(q[1]); if (q.Length > 2) camHaut = F(q[2]); }
             }
             if (string.IsNullOrEmpty(d)) return;
+            if (diagRendu) TreeImpostor.Dump = d;
             var go = new GameObject("CaptureAuto");
             DontDestroyOnLoad(go);
             var c = go.AddComponent<CaptureAuto>();
@@ -197,6 +200,129 @@ namespace BlightedHorizon
             if (camLibre && cam == Camera.main) cam.transform.SetPositionAndRotation(camPos, camRot);
         }
 
+        static bool diagRendu;
+        static int forceQ = -1, forceD = -1;
+
+        // simule la sélection de LOD d'Unity : dessins et triangles réellement envoyés (vue + ombres du soleil)
+        void DiagLod(Camera cam)
+        {
+            var planes = GeometryUtility.CalculateFrustumPlanes(cam);
+            float k = 1f / (2f * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad)) * QualitySettings.lodBias;
+            float shadowDist = 210f;
+            var fam = new System.Collections.Generic.Dictionary<string, long[]>();
+            long dv = 0, tv = 0, ds = 0, ts = 0;
+            Vector3 cp = cam.transform.position;
+            void Add(string name, long draws, long tris, bool vis, bool shadow)
+            {
+                int u = name.IndexOf("_LOD"); if (u > 0) name = name.Substring(0, u);
+                if (!fam.TryGetValue(name, out var a)) fam[name] = a = new long[5];
+                a[0]++; if (vis) { a[1] += draws; a[2] += tris; dv += draws; tv += tris; }
+                if (shadow) { a[3] += draws; a[4] += tris; ds += draws; ts += tris; }
+            }
+            foreach (var lg in FindObjectsByType<LODGroup>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                if (!lg.enabled) continue;
+                var lods = lg.GetLODs(); if (lods.Length == 0) continue;
+                Vector3 c = lg.transform.TransformPoint(lg.localReferencePoint);
+                Vector3 ls = lg.transform.lossyScale;
+                float size = lg.size * Mathf.Max(Mathf.Abs(ls.x), Mathf.Max(Mathf.Abs(ls.y), Mathf.Abs(ls.z)));
+                float d = Mathf.Max(0.01f, (c - cp).magnitude);
+                float rel = size / d * k;
+                int li = -1; for (int i = 0; i < lods.Length; i++) if (rel >= lods[i].screenRelativeTransitionHeight) { li = i; break; }
+                if (li < 0) continue;
+                foreach (var r in lods[li].renderers)
+                {
+                    if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue;
+                    Mesh m = r is SkinnedMeshRenderer sk ? sk.sharedMesh : (r.TryGetComponent<MeshFilter>(out var mf) ? mf.sharedMesh : null);
+                    if (m == null) continue;
+                    long t = 0; for (int q = 0; q < m.subMeshCount; q++) t += (long)m.GetIndexCount(q) / 3;
+                    bool vis = GeometryUtility.TestPlanesAABB(planes, r.bounds);
+                    bool sh = r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off && d < shadowDist + size;
+                    Add(m.name, m.subMeshCount, t, vis, sh);
+                }
+            }
+            foreach (var ter in Terrain.activeTerrains)
+            {
+                var td = ter.terrainData; var protos = td.treePrototypes;
+                var pl = new LOD[protos.Length][]; var pm = new long[protos.Length][]; var pn = new string[protos.Length]; var psz = new float[protos.Length];
+                for (int i = 0; i < protos.Length; i++)
+                {
+                    var go = protos[i].prefab; pn[i] = go != null ? go.name : "?";
+                    var lg = go != null ? go.GetComponent<LODGroup>() : null;
+                    pl[i] = lg != null ? lg.GetLODs() : null; psz[i] = lg != null ? lg.size : 12f;
+                    if (pl[i] != null)
+                    {
+                        pm[i] = new long[pl[i].Length];
+                        for (int j = 0; j < pl[i].Length; j++) foreach (var r in pl[i][j].renderers)
+                            if (r != null && r.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh != null) for (int q = 0; q < mf.sharedMesh.subMeshCount; q++) pm[i][j] += (long)mf.sharedMesh.GetIndexCount(q) / 3;
+                    }
+                }
+                foreach (var inst in td.treeInstances)
+                {
+                    Vector3 wp = ter.transform.position + Vector3.Scale(inst.position, td.size);
+                    float d = (wp - cp).magnitude; if (d > ter.treeDistance) continue;
+                    int pi = inst.prototypeIndex; if (pl[pi] == null) { Add("arbre " + pn[pi] + " (sans LOD)", 1, 0, true, false); continue; }
+                    float size = psz[pi] * inst.heightScale;
+                    float rel = size / Mathf.Max(0.01f, d) * k;
+                    int li = -1; for (int i = 0; i < pl[pi].Length; i++) if (rel >= pl[pi][i].screenRelativeTransitionHeight) { li = i; break; }
+                    if (li < 0) continue;
+                    bool vis = GeometryUtility.TestPlanesAABB(planes, new Bounds(wp + Vector3.up * size * 0.5f, Vector3.one * size));
+                    Add("arbre " + pn[pi] + " L" + li, pl[pi][li].renderers.Length, pm[pi][li], vis, ter.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off && d < shadowDist);
+                }
+            }
+            Log("imposteurs d'arbres : " + TreeImpostor.Made);
+            Log("diag LOD : biais=" + QualitySettings.lodBias.ToString("0.00") + " vue dessins=" + dv + " tri=" + tv + " | ombres (1 cascade) dessins=" + ds + " tri=" + ts);
+            var lf = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, long[]>>(fam);
+            lf.Sort((x, y) => (y.Value[2] + y.Value[4]).CompareTo(x.Value[2] + x.Value[4]));
+            for (int i = 0; i < Mathf.Min(30, lf.Count); i++) Log("diag LOD famille : " + lf[i].Key + " objets=" + lf[i].Value[0] + " vue=" + lf[i].Value[1] + "/" + lf[i].Value[2] + " ombre=" + lf[i].Value[3] + "/" + lf[i].Value[4]);
+            lf.Sort((x, y) => (y.Value[1] + y.Value[3]).CompareTo(x.Value[1] + x.Value[3]));
+            for (int i = 0; i < Mathf.Min(15, lf.Count); i++) Log("diag LOD dessins : " + lf[i].Key + " vue=" + lf[i].Value[1] + " ombre=" + lf[i].Value[3]);
+        }
+
+        // inventaire de ce qui est dessiné : nombre de rendus et triangles par famille d'objets, visibles ou non
+        void DiagRendu(Camera cam)
+        {
+            if (cam == null) return;
+            var planes = GeometryUtility.CalculateFrustumPlanes(cam);
+            var fam = new System.Collections.Generic.Dictionary<string, long[]>();
+            var mesh = new System.Collections.Generic.Dictionary<string, long[]>();
+            long n = 0, nv = 0, tri = 0, triv = 0, ombre = 0, lod = 0, sub = 0;
+            foreach (var r in FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                if (!r.enabled || r is ParticleSystemRenderer || r is LineRenderer || r is TrailRenderer) continue;
+                Mesh m = r is SkinnedMeshRenderer sk ? sk.sharedMesh : (r.TryGetComponent<MeshFilter>(out var mf) ? mf.sharedMesh : null);
+                if (m == null) continue;
+                long t = 0; for (int k = 0; k < m.subMeshCount; k++) t += (long)m.GetIndexCount(k) / 3;
+                bool vis = GeometryUtility.TestPlanesAABB(planes, r.bounds) && (r.bounds.center - cam.transform.position).magnitude < cam.farClipPlane;
+                n++; tri += t; sub += m.subMeshCount; if (vis) { nv++; triv += t; }
+                if (r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off) ombre++;
+                if (r.GetComponentInParent<LODGroup>() != null) lod++;
+                Transform tr = r.transform; string f = tr.name; int d = 0;
+                while (tr.parent != null && d < 12) { tr = tr.parent; d++; }
+                f = tr.name;
+                Transform c = r.transform; var chain = new System.Collections.Generic.List<string>();
+                while (c != null) { chain.Insert(0, c.name); c = c.parent; }
+                f = string.Join("/", chain.GetRange(0, Mathf.Min(2, chain.Count)));
+                if (!fam.TryGetValue(f, out var a)) fam[f] = a = new long[4];
+                a[0]++; a[1] += t; if (vis) { a[2]++; a[3] += t; }
+                string mn = m.name;
+                if (!mesh.TryGetValue(mn, out var b)) mesh[mn] = b = new long[3];
+                b[0]++; b[1] += t; if (vis) b[2]++;
+            }
+            Log("diag rendu : rendus=" + n + " visibles=" + nv + " sous-maillages=" + sub + " triangles=" + tri + " visibles=" + triv + " ombres=" + ombre + " dansLOD=" + lod);
+            var lf = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, long[]>>(fam);
+            lf.Sort((x, y) => y.Value[2].CompareTo(x.Value[2]));
+            for (int k = 0; k < Mathf.Min(25, lf.Count); k++) Log("diag famille : " + lf[k].Key + " n=" + lf[k].Value[0] + " tri=" + lf[k].Value[1] + " vis=" + lf[k].Value[2] + " triVis=" + lf[k].Value[3]);
+            var lm = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, long[]>>(mesh);
+            lm.Sort((x, y) => (y.Value[2] * 1000 + y.Value[0]).CompareTo(x.Value[2] * 1000 + x.Value[0]));
+            for (int k = 0; k < Mathf.Min(25, lm.Count); k++) Log("diag maillage : " + lm[k].Key + " n=" + lm[k].Value[0] + " tri/u=" + (lm[k].Value[1] / Mathf.Max(1, lm[k].Value[0])) + " vis=" + lm[k].Value[2]);
+            int lights = 0, sl = 0;
+            foreach (var l in FindObjectsByType<Light>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)) { if (!l.enabled) continue; lights++; if (l.shadows != LightShadows.None) sl++; }
+            Log("diag lumières : " + lights + " dont ombrées " + sl + " lodBias=" + QualitySettings.lodBias + " far=" + cam.farClipPlane);
+            foreach (var t in Terrain.activeTerrains)
+                Log("diag terrain : arbres=" + t.terrainData.treeInstanceCount + " distArbres=" + t.treeDistance + " billboard=" + t.treeBillboardDistance + " détails=" + t.detailObjectDistance + " densité=" + t.detailObjectDensity + " erreur=" + t.heightmapPixelError + " ombresArbres=" + t.shadowCastingMode);
+        }
+
         void DiagOmbres(Camera cam)
         {
             Light sun = RenderSettings.sun;
@@ -271,6 +397,13 @@ namespace BlightedHorizon
             }
             float t0 = Time.realtimeSinceStartup;
             while (Time.realtimeSinceStartup - t0 < wait) yield return null;
+            if (forceQ >= 0 && GraphicsOptions.I != null)
+            {
+                GraphicsOptions.I.quality = Mathf.Clamp(forceQ, 0, GraphicsOptions.QualityNames.Length - 1);
+                if (forceD >= 0) GraphicsOptions.I.distance = Mathf.Clamp(forceD, 0, 3);
+                GraphicsOptions.I.Apply();
+                Log("qualité imposée : " + GraphicsOptions.QualityNames[GraphicsOptions.I.quality] + " distance " + GraphicsOptions.I.distance);
+            }
             Vector3 cible = Vector3.zero;
             if (foret)
             {
@@ -429,10 +562,11 @@ namespace BlightedHorizon
                 else ScreenCapture.CaptureScreenshot(p);
                 Masquer();
                 if (diagShadows) DiagOmbres(cam);
+                if (diagRendu && i == 0) { DiagRendu(cam); DiagLod(cam); }
                 string where = cam != null ? cam.transform.position.ToString("F1") + " rot " + cam.transform.eulerAngles.ToString("F0") : "pas de caméra";
                 Log(p + " t=" + Time.realtimeSinceStartup.ToString("0.0") + " fps=" + (1f / Mathf.Max(0.0001f, Time.smoothDeltaTime)).ToString("0.0")
                     + " cam=" + where + " heure=" + (DayNightCycle.Instance != null ? DayNightCycle.Instance.Hours.ToString("0.0") : "?")
-                    + " arcade=" + Arcade.Outlines);
+                    + " arcade=" + Arcade.Outlines + " " + RenderStats.Log());
                 if (interieur >= 0 && i + 1 < count) PlaceInterieur(interieur + i + 1);
                 float t1 = Time.realtimeSinceStartup;
                 while (Time.realtimeSinceStartup - t1 < dt) yield return null;
