@@ -1,5 +1,11 @@
 # Journal des versions — Blighted Horizon
 
+## Prises en main des armes longues (2026-12-19)
+- Fusils, fusil à pompe, fusil d'assaut, pistolet-mitrailleur, arbalète, fusil artisanal : main droite à la poignée (30 % de la longueur depuis la crosse), main gauche sous le garde-main (45 %) ; hauteur de chaque prise mesurée sur la section du maillage (maillages des armes rendus lisibles).
+- Visée : crosse à l'épaule, poignée au moins 13 cm sous l'œil, coude droit écarté vers l'extérieur et coude gauche vers le bas (`HandGrip.Hold` accepte une direction de coude) ; sans cela l'avant-bras droit passait devant l'œil.
+- Main gauche lâchée pendant le rechargement, comme au pistolet. L'arc garde l'ancien placement.
+- Captures : option `-viser` (arme tenue en visée).
+
 ## Vraies prises en main (2026-12-19)
 - `HandGrip` (Shared, 2 tests) : cinématique inverse à deux os épaule → coude → poignet (plan du coude repris de l'animation, moitié de la torsion dans l'avant-bras), orientation de la main pour que le « tunnel » du poing suive l'axe de l'objet, doigts refermés entre la main ouverte et le poing selon la taille de l'objet.
 - La pose du prefab était déjà le poing de l'animation de repos : la main ouverte est reconstruite depuis les matrices de liaison du maillage (doigts tendus, 72° d'écart par phalange).

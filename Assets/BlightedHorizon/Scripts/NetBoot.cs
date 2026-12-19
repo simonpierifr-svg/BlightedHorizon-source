@@ -492,6 +492,10 @@ namespace BlightedHorizon
 				{
 					PlayerController.AutoWalk = true;
 				}
+				else if (commandLineArgs[j] == "-viser")
+				{
+					PlayerTools.ForceAim = true;
+				}
 			}
 		}
 

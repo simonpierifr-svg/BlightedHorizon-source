@@ -201,6 +201,12 @@ namespace BlightedHorizon
 		// radius > 1,5 cm : la paume s'écarte de l'axe (objet plus gros que le poing serré)
 		public static void Hold(Side s, Vector3 point, Vector3 axis, Vector3 back, float radius, float weight)
 		{
+			Hold(s, point, axis, back, radius, weight, Vector3.zero, 0f);
+		}
+
+		// poleHint : direction vers laquelle plier le coude (repère monde), mélangée à celle de l'animation selon poleW
+		public static void Hold(Side s, Vector3 point, Vector3 axis, Vector3 back, float radius, float weight, Vector3 poleHint, float poleW)
+		{
 			if (!s.ok || weight <= 0f)
 			{
 				return;
@@ -217,10 +223,10 @@ namespace BlightedHorizon
 			Vector3 wristPos = point - hand * c;
 			Quaternion animHand = s.wrist.rotation;
 			Vector3 animWrist = s.wrist.position;
-			TwoBone(s, Vector3.Lerp(animWrist, wristPos, weight), Quaternion.Slerp(animHand, hand, weight));
+			TwoBone(s, Vector3.Lerp(animWrist, wristPos, weight), Quaternion.Slerp(animHand, hand, weight), poleHint, poleW);
 		}
 
-		private static void TwoBone(Side s, Vector3 target, Quaternion handRot)
+		private static void TwoBone(Side s, Vector3 target, Quaternion handRot, Vector3 poleHint, float poleW)
 		{
 			Vector3 sp = s.shoulder.position;
 			Vector3 ep = s.elbow.position;
@@ -242,6 +248,11 @@ namespace BlightedHorizon
 				perp = Vector3.ProjectOnPlane(Vector3.down, dir);
 			}
 			perp.Normalize();
+			Vector3 hint = Vector3.ProjectOnPlane(poleHint, dir);
+			if (poleW > 0f && hint.sqrMagnitude > 1e-8f)
+			{
+				perp = Vector3.Slerp(perp, hint.normalized, Mathf.Clamp01(poleW)).normalized;
+			}
 			float cosA = Mathf.Clamp((a * a + d * d - b * b) / (2f * a * d), -1f, 1f);
 			float sinA = Mathf.Sqrt(1f - cosA * cosA);
 			Vector3 e2 = sp + a * (cosA * dir + sinA * perp);
