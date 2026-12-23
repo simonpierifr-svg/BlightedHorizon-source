@@ -2,3 +2,4 @@ Bras en vue 1re personne — Sketchfab, licence CC Attribution 4.0 (https://crea
 - « FREE [FPS Arms] GameReady - RIGGED » par bamenwo05 — https://sketchfab.com/3d-models/free-fps-arms-gameready-rigged-296d30fc705b4dff85c2c8a2d2724e7f
 Modifications : conversion FBX, recentré sur les yeux, poses « poings fermés » et « mains ouvertes » ajoutées, doigts affinés.
 Manches retexturées (toile kaki fine) et mitaines en cuir sombre usé, peau retravaillée : ambientCG Fabric066, Fabric028 et Leather032, licence CC0 (https://ambientcg.com).
+Peau des doigts, ongles et plis d'articulation peints par le projet.

@@ -59,6 +59,12 @@ namespace BlightedHorizon
 
 		public float Night01 { get; private set; }
 
+		/// <summary>Direction de la caméra vers la lune.</summary>
+		public Vector3 MoonDirection => (moon != null) ? -moon.transform.forward : Vector3.up;
+
+		/// <summary>Avancement de la nuit, 0 au coucher, 1 à l'aube.</summary>
+		public float NightProgress => (time < dayLength) ? 0f : Mathf.Clamp01((time - dayLength) / nightLength);
+
 		public bool IsNight => time >= dayLength;
 
 		public float Hours
@@ -149,6 +155,9 @@ namespace BlightedHorizon
 			}
 		}
 
+		// une brume presque noire absorbait tout : le ciel et les lointains devenaient un aplat noir
+		private static Color NightHaze => Kenney.On ? (Palette.FogNight * 4f) : new Color(0.2f, 0.25f, 0.36f);
+
 		public void Apply()
 		{
 			if (sun == null)
@@ -192,11 +201,12 @@ namespace BlightedHorizon
 				moon.color = Palette.Moon;
 				moon.shadows = LightShadows.None;
 				gameObject.AddComponent<HDAdditionalLightData>().angularDiameter = 0.6f;
+				gameObject.AddComponent<NightSky>();
 			}
 			if (moon != null)
 			{
 				float t = ((time < dayLength) ? 0f : Mathf.Clamp01((time - dayLength) / nightLength));
-				moon.transform.rotation = Quaternion.LookRotation(-new Vector3(Mathf.Lerp(-0.55f, 0.35f, t), 0.75f, -0.5f).normalized);
+				moon.transform.rotation = Quaternion.LookRotation(-new Vector3(Mathf.Lerp(-0.55f, 0.35f, t), Kenney.On ? 0.75f : (0.42f + 0.16f * Mathf.Sin(MathF.PI * t)), -0.5f).normalized);
 				moon.intensity = num8;
 				moon.enabled = num8 > 0.02f;
 				bool flag = num7 >= num8;
@@ -222,7 +232,7 @@ namespace BlightedHorizon
 			{
 				float value = Mathf.Lerp(Kenney.On ? dayFog : (dayFog * 2.2f), nightFog, num3) * Mathf.Lerp(1f, 0.18f, weatherFog);
 				fog.meanFreePath.value = value;
-				fog.albedo.value = Color.Lerp(Palette.FogDay, Palette.FogNight * 4f, num3);
+				fog.albedo.value = Color.Lerp(Palette.FogDay, NightHaze, num3);
 			}
 			float grey;
 			if (grad != null)
@@ -238,10 +248,10 @@ namespace BlightedHorizon
 				grad.top.Override(Gr(c));
 				grad.middle.Override(Gr(c2));
 				grad.bottom.Override(Gr(c3));
-				grad.desiredLuxValue.Override(Mathf.Lerp(k ? 26000f : 20000f, 18f, Smooth(0f, 1f, num3)) * (1f - weatherDark * 0.6f));
+				grad.desiredLuxValue.Override(Mathf.Lerp(k ? 26000f : 20000f, k ? 18f : 30f, Smooth(0f, 1f, num3)) * (1f - weatherDark * 0.6f));
 				if (fog != null)
 				{
-					fog.albedo.value = Color.Lerp(k ? Gr(c2) : Gr(Color.Lerp(c2, c3, 0.55f)), Palette.FogNight * 4f, num3);
+					fog.albedo.value = Color.Lerp(k ? Gr(c2) : Gr(Color.Lerp(c2, c3, 0.55f)), NightHaze, num3);
 				}
 			}
 			if (sky != null)

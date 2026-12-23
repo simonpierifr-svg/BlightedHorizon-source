@@ -24,6 +24,10 @@ namespace BlightedHorizon
 			public Quaternion[][] open = new Quaternion[5][];
 			public Quaternion[][] fist = new Quaternion[5][];
 			public bool ok;
+			// décalage d'épaule en cours (voir Shift)
+			public bool shifted;
+			public Vector3 shiftBase;
+			public Vector3 shiftOut;
 		}
 
 		public readonly Side right = new Side { sign = 1f };
@@ -171,6 +175,30 @@ namespace BlightedHorizon
 			s.axis = Quaternion.Inverse(s.wrist.rotation) * ax;
 			s.back = Quaternion.Inverse(s.wrist.rotation) * bk;
 			s.ok = true;
+		}
+
+		// avance ou recule l'épaule sans jamais cumuler : si l'animation n'a pas réécrit l'os depuis la dernière
+		// image, on repart de la position d'origine et non de notre propre résultat
+		public static void Shift(Side s, Vector3 delta)
+		{
+			if (!s.ok)
+			{
+				return;
+			}
+			Unshift(s);
+			s.shiftBase = s.shoulder.localPosition;
+			s.shoulder.position += delta;
+			s.shiftOut = s.shoulder.localPosition;
+			s.shifted = true;
+		}
+
+		public static void Unshift(Side s)
+		{
+			if (s.ok && s.shifted && s.shoulder != null && (s.shoulder.localPosition - s.shiftOut).sqrMagnitude < 1e-12f)
+			{
+				s.shoulder.localPosition = s.shiftBase;
+			}
+			s.shifted = false;
 		}
 
 		// referme les doigts : k = 0 main ouverte, 1 poing serré (par doigt, pouce en premier)

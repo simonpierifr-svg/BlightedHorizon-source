@@ -24,48 +24,11 @@ namespace BlightedHorizon
 
 		public static void Launch(PlayerTools owner, ItemDef def, Vector3 from, Vector3 velocity, float damageMul = 1f, bool ignite = false, string ammoId = null)
 		{
-			string text = ((def.ammo == "carreau") ? "carreau" : "fleche");
-			GameObject gameObject = new GameObject("Projectile " + text);
+			bool bolt = def.ammo == "carreau";
+			GameObject gameObject = new GameObject("Projectile " + (bolt ? "carreau" : "fleche"));
 			gameObject.transform.position = from;
-			GameObject gameObject2 = Resources.Load<GameObject>("Weapons/" + text + "/" + text);
-			if (gameObject2 != null)
-			{
-				GameObject gameObject3 = Object.Instantiate(gameObject2, gameObject.transform, worldPositionStays: false);
-				Collider[] componentsInChildren = gameObject3.GetComponentsInChildren<Collider>();
-				for (int i = 0; i < componentsInChildren.Length; i++)
-				{
-					Object.Destroy(componentsInChildren[i]);
-				}
-				Renderer[] componentsInChildren2 = gameObject3.GetComponentsInChildren<Renderer>();
-				Renderer[] array;
-				if (componentsInChildren2.Length != 0)
-				{
-					Bounds bounds = componentsInChildren2[0].bounds;
-					array = componentsInChildren2;
-					foreach (Renderer renderer in array)
-					{
-						bounds.Encapsulate(renderer.bounds);
-					}
-					if (bounds.size.x > bounds.size.z && bounds.size.x >= bounds.size.y)
-					{
-						gameObject3.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
-					}
-					else if (bounds.size.y > bounds.size.z)
-					{
-						gameObject3.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-					}
-				}
-				array = gameObject3.GetComponentsInChildren<Renderer>();
-				foreach (Renderer renderer2 in array)
-				{
-					Material[] sharedMaterials = renderer2.sharedMaterials;
-					for (int j = 0; j < sharedMaterials.Length; j++)
-					{
-						sharedMaterials[j] = Mats.Lit(new Color(0.45f, 0.36f, 0.26f), 0.2f);
-					}
-					renderer2.sharedMaterials = sharedMaterials;
-				}
-			}
+			// le projectile encoché part tel quel ; planté, la pointe s'enfonce de quelques centimètres
+			ArrowModel.Create(bolt ? "carreau" : ammoId, gameObject.transform).transform.localPosition = Vector3.back * (bolt ? (ArrowModel.BoltTotal - 0.11f) : (ArrowModel.Total - 0.22f));
 			Projectile projectile = gameObject.AddComponent<Projectile>();
 			projectile.owner = owner;
 			projectile.def = def;

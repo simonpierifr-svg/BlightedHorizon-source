@@ -153,6 +153,13 @@ namespace BlightedHorizon
 
 		public bool Aiming { get; private set; }
 
+		// captures de contrôle : arme chargée sans passer par le rechargement
+		public void TestLoad(string gun, string ammo)
+		{
+			mags[gun] = 1;
+			loaded[gun] = ammo;
+		}
+
 		public int Mag
 		{
 			get
@@ -345,6 +352,14 @@ namespace BlightedHorizon
 			if (vm != null)
 			{
 				vm.Aiming = Aiming;
+				vm.ArrowReady = false;
+				vm.ArrowId = null;
+				if (itemDef != null && (itemDef.id == "arc" || itemDef.id == "arbalete"))
+				{
+					// flèche encochée, ou celle qu'on va chercher pendant le rechargement
+					vm.ArrowReady = Mag > 0;
+					vm.ArrowId = ((Mag > 0) ? (loaded.TryGetValue(itemDef.id, out var arrow) ? arrow : itemDef.ammo) : ((reloadT > 0f) ? AmmoFor(itemDef) : null));
+				}
 			}
 			bool flag = heldDef != null && heldDef.damage > 0f;
 			WeakSpot.Tick(new Ray(Cam.transform.position, Cam.transform.forward), flag ? heldDef.range : 1.8f, flag ? heldDef.woodPower : 0f, flag ? heldDef.stonePower : 0f);

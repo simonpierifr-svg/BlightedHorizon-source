@@ -50,6 +50,11 @@ namespace BlightedHorizon
 
 		public bool headBob = true;
 
+		// ray tracing (voir RayTracingBoot) : 0 non, 1 reflets, 2 reflets et lumière indirecte
+		public int rayTracing;
+
+		private TMP_Text rtLabel;
+
 		private TMP_Text arcLabel;
 
 		private TMP_Text styleLabel;
@@ -141,6 +146,8 @@ namespace BlightedHorizon
 			brightness = PlayerPrefs.GetFloat("gfx.luminosite", 0f);
 			motionBlur = PlayerPrefs.GetInt("gfx.flou", 0) == 1;
 			headBob = PlayerPrefs.GetInt("jeu.balancement", 1) == 1;
+			// désactivé par défaut : à activer dans le menu, jamais imposé
+			rayTracing = Mathf.Clamp(PlayerPrefs.GetInt(RayTracingBoot.Pref, 0), 0, 2);
 		}
 
 		private void Save()
@@ -157,6 +164,7 @@ namespace BlightedHorizon
 			PlayerPrefs.SetFloat("gfx.luminosite", brightness);
 			PlayerPrefs.SetInt("gfx.flou", motionBlur ? 1 : 0);
 			PlayerPrefs.SetInt("jeu.balancement", headBob ? 1 : 0);
+			PlayerPrefs.SetInt(RayTracingBoot.Pref, rayTracing);
 			PlayerPrefs.SetInt("manette.inverser", GameInput.InvertY ? 1 : 0);
 			PlayerPrefs.SetInt("manette.vibrations", GameInput.RumbleOn ? 1 : 0);
 			PlayerPrefs.Save();
@@ -179,6 +187,8 @@ namespace BlightedHorizon
 			profile.Add<VolumetricClouds>();
 			profile.Add<GlobalIllumination>();
 			profile.Add<MotionBlur>();
+			RayTracingSettings rt = profile.Add<RayTracingSettings>();
+			rt.buildMode.Override(RTASBuildMode.Automatic);
 			ColorAdjustments colorAdjustments = profile.Add<ColorAdjustments>();
 			colorAdjustments.saturation.Override(3f);
 			colorAdjustments.contrast.Override(6f);
@@ -272,6 +282,27 @@ namespace BlightedHorizon
 				component7.enable.Override(num >= 3);
 				component7.quality.Override((num >= 3 && !Kenney.On) ? 2 : 1);
 				component7.fullResolutionSS.Override(x: false);
+				int rays = RayTracingBoot.Active ? rayTracing : 0;
+				// mixte : d'abord l'image à l'écran (arbres et herbe, absents de la scène de rayons), puis les rayons
+				component5.tracing.Override((rays >= 1) ? RayCastingMode.Mixed : RayCastingMode.RayMarching);
+				component5.mode.Override(RayTracingMode.Performance);
+				component7.tracing.Override((rays >= 2) ? RayCastingMode.Mixed : RayCastingMode.RayMarching);
+				component7.mode.Override(RayTracingMode.Performance);
+				if (rays >= 1)
+				{
+					component5.enabled.Override(x: true);
+				}
+				if (rays >= 2)
+				{
+					component7.enable.Override(x: true);
+				}
+				if (profile.TryGet<RayTracingSettings>(out var rt))
+				{
+					// seuls les objets proches entrent dans la scène de rayons : coût borné sur une carte de portable
+					rt.active = rays >= 1;
+					rt.cullingMode.Override(RTASCullingMode.Sphere);
+					rt.cullingDistance.Override((new float[5] { 40f, 50f, 65f, 80f, 110f })[num]);
+				}
 			}
 			if (profile != null)
 			{
@@ -307,6 +338,12 @@ namespace BlightedHorizon
 				{
 					// une valeur invalide (NaN) d'un pixel ne doit pas noircir l'image via l'exposition automatique et le flou lumineux
 					component10.stopNaNs = true;
+					if (RayTracingBoot.Active)
+					{
+						component10.customRenderingSettings = true;
+						component10.renderingPathCustomFrameSettingsOverrideMask.mask[(uint)FrameSettingsField.RayTracing] = true;
+						component10.renderingPathCustomFrameSettings.SetEnabled(FrameSettingsField.RayTracing, rayTracing >= 1);
+					}
 					// toujours actif : DLSS (NVIDIA RTX), sinon FSR 2, sinon STP ; en NATIVE le DLSS passe en DLAA (anticrénelage à 100 %)
 					component10.allowDynamicResolution = true;
 					component10.allowDeepLearningSuperSampling = true;
@@ -487,6 +524,16 @@ namespace BlightedHorizon
 			{
 				GameInput.RumbleOn = !GameInput.RumbleOn;
 			});
+			if (!Kenney.On)
+			{
+				rtLabel = Row("Ray tracing (carte RTX)", () =>
+				{
+					rayTracing = RayTracingBoot.Capable ? Mathf.Max(0, rayTracing - 1) : 0;
+				}, () =>
+				{
+					rayTracing = RayTracingBoot.Capable ? Mathf.Min(2, rayTracing + 1) : 0;
+				});
+			}
 			if (Kenney.On)
 			{
 				arcLabel = Row("Rendu arcade (contours, aplats)", () =>
@@ -612,6 +659,10 @@ namespace BlightedHorizon
 				if (arcLabel != null)
 				{
 					arcLabel.text = (Arcade.Outlines ? "<b>ACTIVÉ</b>" : "<b>DÉSACTIVÉ</b>");
+				}
+				if (rtLabel != null)
+				{
+					rtLabel.text = (!RayTracingBoot.Capable) ? "<color=#9AA6A2>NON DISPONIBLE</color>" : ("<b>" + (new string[3] { "DÉSACTIVÉ", "REFLETS", "REFLETS + LUMIÈRE" })[rayTracing] + "</b>" + ((rayTracing > 0 != RayTracingBoot.Active) ? "  <size=70%><color=#F2C53D>relancer</color></size>" : ""));
 				}
 				rumLabel.text = (GameInput.RumbleOn ? "<b>ACTIVÉES</b>" : "<b>DÉSACTIVÉES</b>");
 				modeLabel.text = (PlayerStats.Creative ? "<b><color=#F2C53D>CRÉATIF</color></b>" : "<b>SURVIE</b>");
