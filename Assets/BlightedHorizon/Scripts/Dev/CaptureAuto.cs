@@ -51,12 +51,20 @@ namespace BlightedHorizon
                 else if (a[i] == "-arme" && more) arme = a[i + 1];
                 else if (a[i] == "-sans-masque-arme") HeldModels.SansMasque = true;
                 else if (a[i] == "-trace-icones") IconFactory.Trace = true;
+                else if (a[i] == "-etapes-arc") etapesArc = true;
+                else if (a[i] == "-planche-mains" && more) mains = a[i + 1];
+                else if (a[i] == "-photo" && more) photo = (int)F(a[i + 1]);
                 else if (a[i] == "-pos" && more) { var q = a[i + 1].Split(','); tp = new Vector2(F(q[0]), F(q[1])); hasTp = true; }
                 else if (a[i] == "-interieur" && more) { var q = a[i + 1].Split(':'); interieur = (int)F(q[0]); if (q.Length > 1) intCoin = (int)F(q[1]); }
                 else if (a[i] == "-sans-hud") sansHud = true;
                 else if (a[i] == "-planche-icones") planche = true;
                 else if (a[i] == "-diag-rendu") diagRendu = true;
                 else if (a[i] == "-ab-rendu") abRendu = true;
+                else if (a[i] == "-diag-flamme") diagFlamme = true;
+                else if (a[i] == "-feu") feu = true;
+                else if (a[i] == "-ab-nuit") abNuit = true;
+                else if (a[i] == "-diag-nuit") diagNuit = true;
+                else if (a[i] == "-heures" && more) heures = Array.ConvertAll(a[i + 1].Split(','), F);
                 else if (a[i] == "-qualite" && more) { var q = a[i + 1].Split(':'); forceQ = (int)F(q[0]); if (q.Length > 1) forceD = (int)F(q[1]); }
                 else if (a[i] == "-lieu" && more) { var q = a[i + 1].Split(':'); lieu = q[0]; if (q.Length > 1) lieuDist = F(q[1]); if (q.Length > 2) camHaut = F(q[2]); }
             }
@@ -74,7 +82,9 @@ namespace BlightedHorizon
         static float lieuDist = -1f, camHaut = -1f;
         static bool camLibre;
         static int interieur = -1, intCoin;
-        static bool sansHud, planche;
+        static bool sansHud, planche, etapesArc;
+        static string mains;
+        static int photo;
 
         // planche de contrôle : toutes les icônes d'objets dans une seule image (+ index des ids)
         void Planche()
@@ -102,6 +112,195 @@ namespace BlightedHorizon
             System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "planche.txt"), idx.ToString());
             Log("planche d'icônes : " + ids.Count + " objets");
         }
+        // planche de contrôle des prises en main : une vignette par objet, plus une en visée pour les armes.
+        // Le décor lointain est coupé (plan de coupe à 3 m) pour que chaque image se calcule vite.
+        IEnumerator PlancheMains()
+        {
+            var ids = new System.Collections.Generic.List<string>();
+            foreach (var d in Items.All)
+                if (d != null && d.kind != ItemKind.Deployable && d.kind != ItemKind.Wear)
+                {
+                    bool gun = d.kind == ItemKind.Gun;
+                    if (mains != "tout" && Array.IndexOf(mains.Split(','), d.id) < 0 && !(gun && Array.IndexOf(mains.Split(','), "armes") >= 0)) continue;
+                    ids.Add(d.id);
+                    // -diag-flamme : le même objet avec un seul réglage changé à la fois
+                    if (diagFlamme) for (int v = 1; v <= 6; v++) ids.Add(d.id + "!" + v);
+                    if (gun)
+                    {
+                        // + en visée, ~ rechargement figé à cette fraction
+                        ids.Add(d.id + "+");
+                        string steps = d.id == "arbalete" ? "0.33 0.55 0.8" : (d.id == "arc" ? "0.3 0.62 0.85" : "0.12 0.2 0.3 0.6");
+                        foreach (string at in steps.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)) ids.Add(d.id + "~" + at);
+                    }
+                }
+            var pl = GameManager.I != null ? GameManager.I.LocalPlayer : null;
+            if (pl == null) yield break;
+            var inv = pl.Inventory;
+            var pt = pl.GetComponent<PlayerTools>();
+            foreach (var t in Terrain.activeTerrains) { t.detailObjectDistance = 0f; t.treeDistance = 0f; }
+            foreach (var cv in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) cv.enabled = false;
+            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type != LightType.Directional) l.enabled = false;
+            pl.SetLook(300f, -8f);
+            const int W = 480, H = 270, C = 4, R = 5;
+            Texture2D sheet = null;
+            var idx = new System.Text.StringBuilder();
+            int page = 0;
+            inv.selected = 0;
+            for (int k = 0; k < ids.Count; k++)
+            {
+                string[] cut = ids[k].Split('~');
+                string id = cut[0].TrimEnd('+');
+                bool aim = ids[k].EndsWith("+");
+                int variant = 0;
+                if (id.Contains("!")) { variant = int.Parse(id.Substring(id.IndexOf('!') + 1)); id = id.Substring(0, id.IndexOf('!')); }
+                bool same = aim || cut.Length > 1 || variant > 0;
+                if (diagFlamme) VarianteFlamme(variant);
+                ViewModel.TestReload = cut.Length > 1 ? float.Parse(cut[1], System.Globalization.CultureInfo.InvariantCulture) : -1f;
+                ItemDef d = Items.Get(id);
+                if (!same)
+                {
+                    inv.inv.slots[24] = new ItemStack { id = id, amount = 1, condition = Mathf.Max(1f, d.maxCondition) };
+                    if (d.kind == ItemKind.Gun && pt != null) pt.TestLoad(id, d.ammo);
+                }
+                PlayerTools.ForceAim = aim;
+                for (int f = 0; f < (same ? 6 : 7) + (diagFlamme ? 6 : 0); f++) { if (Camera.main != null) Camera.main.farClipPlane = variant == 5 ? 3000f : 3f; yield return null; }
+                yield return new WaitForEndOfFrame();
+                var full = ScreenCapture.CaptureScreenshotAsTexture();
+                var rt = RenderTexture.GetTemporary(W, H, 0, RenderTextureFormat.ARGB32);
+                Graphics.Blit(full, rt);
+                Destroy(full);
+                if (sheet == null) { sheet = new Texture2D(W * C, H * R, TextureFormat.RGB24, false); idx.AppendLine("page " + page); }
+                int n = k % (C * R);
+                var prev = RenderTexture.active; RenderTexture.active = rt;
+                sheet.ReadPixels(new Rect(0, 0, W, H), n % C * W, (R - 1 - n / C) * H);
+                RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt);
+                var vm = FindFirstObjectByType<ViewModel>();
+                idx.AppendLine(n + " " + ids[k] + (vm != null ? " " + vm.GripInfo : ""));
+                Log("prise " + ids[k] + " t=" + Time.realtimeSinceStartup.ToString("0.0"));
+                if (n == C * R - 1 || k == ids.Count - 1)
+                {
+                    sheet.Apply();
+                    File.WriteAllBytes(Path.Combine(dir, "mains_" + page + ".png"), sheet.EncodeToPNG());
+                    File.WriteAllText(Path.Combine(dir, "mains.txt"), idx.ToString());
+                    Destroy(sheet); sheet = null; page++;
+                }
+            }
+            ViewModel.TestReload = -1f;
+            PlayerTools.ForceAim = false;
+            if (Camera.main != null) Camera.main.farClipPlane = 3000f;
+        }
+
+        // 1 sans mise à l'échelle, 2 sans mise à l'échelle ni anticrénelage, 3 sans la lumière de l'objet,
+        // 4 particules sans exposition, 5 plan lointain normal, 6 sans particules
+        static bool diagFlamme, feu, abNuit, diagNuit;
+        Volume volNuit;
+
+        // ce qui éclaire réellement la scène, relevé image par image
+        void EtatNuit(string quoi)
+        {
+            var cy = DayNightCycle.Instance;
+            string s = "éclairage " + quoi + " : ";
+            if (cy != null) s += "t=" + cy.time.ToString("F1") + " nuit=" + cy.Night01.ToString("F2") + " brume=" + cy.weatherFog.ToString("F2") + " nuages=" + cy.weatherCloud.ToString("F2") + " sombre=" + cy.weatherDark.ToString("F2");
+            foreach (var l in FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (l.type == LightType.Directional) s += " | " + l.name + (l.isActiveAndEnabled ? " ON " : " off ") + l.intensity.ToString("G3") + " ombres=" + l.shadows + " vers " + l.transform.forward.ToString("F2");
+            var sh = RenderSettings.ambientProbe;
+            s += " | ambiance=" + sh[0, 0].ToString("G3") + "," + sh[1, 0].ToString("G3") + "," + sh[2, 0].ToString("G3") + " verticale=" + sh[1, 1].ToString("G3");
+            Log(s);
+        }
+
+        // même vue, de nuit : 0 et 1 tels quels, 2 ciel recalculé de force, 3 sans illumination globale, 4 sans reflets, 5 tel quel
+        IEnumerator DiagNuit(int v)
+        {
+            var me = GameManager.I != null ? GameManager.I.LocalPlayer : null;
+            if (me != null) { var st = me.GetComponent<PlayerStats>(); if (st != null) st.invincible = true; me.SetLook(300f, 6f); }
+            if (volNuit == null)
+            {
+                volNuit = new GameObject("Essais de nuit").AddComponent<Volume>();
+                volNuit.isGlobal = true; volNuit.priority = 2000f; volNuit.weight = 0f;
+                volNuit.sharedProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+                volNuit.sharedProfile.Add<GlobalIllumination>().enable.Override(false);
+                volNuit.sharedProfile.Add<ScreenSpaceReflection>().enabled.Override(false);
+            }
+            volNuit.sharedProfile.TryGet<GlobalIllumination>(out var gi); gi.active = v == 3;
+            volNuit.sharedProfile.TryGet<ScreenSpaceReflection>(out var sr); sr.active = v == 4;
+            volNuit.weight = (v == 3 || v == 4) ? 1f : 0f;
+            for (int f = 0; f < 10; f++)
+            {
+                if (time >= 0f && DayNightCycle.Instance != null) DayNightCycle.Instance.time = time;
+                if (v == 2) (RenderPipelineManager.currentPipeline as HDRenderPipeline)?.RequestSkyEnvironmentUpdate();
+                EtatNuit("essai " + v + " image " + f);
+                yield return null;
+            }
+        }
+
+        // de nuit, un seul réglage changé à la fois : 0 normal, 1 vers la lune, 2 vers le ciel, 3 feu sans lumière, 4 feu sans ombres,
+        // 5 lune sans ombres, 6 lune éteinte, 7 sans illumination globale, 8 sans brume, 9 sans occlusion ni ombres de contact
+        void VarianteNuit(int v)
+        {
+            var me = GameManager.I != null ? GameManager.I.LocalPlayer : null;
+            var cy = DayNightCycle.Instance;
+            if (me != null && cy != null)
+            {
+                Vector3 m = cy.MoonDirection;
+                if (v == 1) me.SetLook(Mathf.Atan2(m.x, m.z) * Mathf.Rad2Deg + 14f, -24f);
+                else if (v == 2) me.SetLook(140f, -40f);
+                else me.SetLook(300f, 6f);
+            }
+            foreach (var l in FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (l.name == "Lueur" && l.transform.parent != null && l.transform.parent.name == "Feu de contrôle")
+                {
+                    l.enabled = v != 3;
+                    l.shadows = v == 4 ? LightShadows.None : LightShadows.Soft;
+                }
+                if (l.name == "Lune")
+                {
+                    var hd = l.GetComponent<HDAdditionalLightData>();
+                    if (hd != null) { hd.shadowDimmer = v == 5 ? 0f : 1f; hd.lightDimmer = v == 6 ? 0f : 1f; }
+                }
+            }
+            if (volNuit == null)
+            {
+                volNuit = new GameObject("Essais de nuit").AddComponent<Volume>();
+                volNuit.isGlobal = true; volNuit.priority = 2000f;
+                volNuit.sharedProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+                volNuit.sharedProfile.Add<GlobalIllumination>().enable.Override(false);
+                volNuit.sharedProfile.Add<Fog>().enabled.Override(false);
+                volNuit.sharedProfile.Add<ScreenSpaceAmbientOcclusion>().intensity.Override(0f);
+                volNuit.sharedProfile.Add<ContactShadows>().enable.Override(false);
+            }
+            if (volNuit.sharedProfile.TryGet<GlobalIllumination>(out var gi)) gi.active = v == 7;
+            if (volNuit.sharedProfile.TryGet<Fog>(out var fo)) fo.active = v == 8;
+            if (volNuit.sharedProfile.TryGet<ScreenSpaceAmbientOcclusion>(out var ao)) ao.active = v == 9;
+            if (volNuit.sharedProfile.TryGet<ContactShadows>(out var cs)) cs.active = v == 9;
+            Log("nuit : variante " + v);
+        }
+        static float[] heures = new float[0];
+        static readonly System.Collections.Generic.Dictionary<Material, Vector2> flammes = new System.Collections.Generic.Dictionary<Material, Vector2>();
+
+        void VarianteFlamme(int v)
+        {
+            var hd = Camera.main != null ? Camera.main.GetComponent<UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData>() : null;
+            if (hd != null)
+            {
+                hd.allowDynamicResolution = v != 1 && v != 2;
+                hd.antialiasing = v == 2 ? UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData.AntialiasingMode.None : UnityEngine.Rendering.HighDefinition.HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
+            }
+            var vm = FindFirstObjectByType<ViewModel>();
+            if (vm == null) return;
+            foreach (var l in vm.GetComponentsInChildren<Light>(true)) l.enabled = v != 3;
+            foreach (var pr in vm.GetComponentsInChildren<ParticleSystemRenderer>(true))
+            {
+                pr.enabled = v != 6;
+                var m = pr.sharedMaterial;
+                if (m == null || !m.HasProperty("_UseExposure")) continue;
+                if (!flammes.TryGetValue(m, out Vector2 o)) flammes[m] = o = new Vector2(m.GetFloat("_Intensity"), m.GetFloat("_UseExposure"));
+                m.SetFloat("_Intensity", v == 4 ? 1f : o.x);
+                m.SetFloat("_UseExposure", v == 4 ? 0f : o.y);
+            }
+            Log("flamme " + v + " particules=" + vm.GetComponentsInChildren<ParticleSystemRenderer>(true).Length + " lumières=" + vm.GetComponentsInChildren<Light>(true).Length);
+        }
+
         readonly System.Collections.Generic.List<(float, Transform, Bounds)> bats = new System.Collections.Generic.List<(float, Transform, Bounds)>();
 
         void PlaceInterieur(int k)
@@ -508,6 +707,24 @@ namespace BlightedHorizon
                 }
                 Log("témoins posés devant " + ct.position.ToString("F1"));
             }
+            if (feu && Camera.main != null)
+            {
+                // un feu de camp allumé à 2,6 m devant le joueur
+                Transform ct = Camera.main.transform;
+                Vector3 fw = Vector3.ProjectOnPlane(ct.forward, Vector3.up).normalized;
+                Vector3 c0 = ct.position + fw * 2.6f - Vector3.Cross(Vector3.up, fw) * 0.7f;
+                if (Physics.Raycast(c0 + Vector3.up * 3f, Vector3.down, out RaycastHit sol, 20f)) c0 = sol.point;
+                var pit = new GameObject("Feu de contrôle");
+                pit.transform.position = c0;
+                PropLibrary.Spawn("stone_fire_pit", c0, 20f, 1.3f, pit.transform, collider: false);
+                var fl = Gore.Fire(pit.transform, Vector3.up * 0.25f);
+                if (fl != null) fl.Play();
+                var lu = new GameObject("Lueur");
+                lu.transform.SetParent(pit.transform, false);
+                lu.transform.localPosition = Vector3.up * 0.6f;
+                Lights.Point(lu, Palette.SunDusk, 1500f, 14f, shadows: true);
+                Log("feu posé en " + c0.ToString("F1"));
+            }
             if (hide.Count > 0 || hasTp || diagCube)
             {
                 Masquer();
@@ -515,6 +732,7 @@ namespace BlightedHorizon
                 while (Time.realtimeSinceStartup - tA < 12f) yield return null;
             }
             if (planche) { try { Planche(); } catch (System.Exception e) { Log("planche : " + e.Message); } }
+            if (!string.IsNullOrEmpty(mains)) { yield return PlancheMains(); count = 0; }
             for (int i = 0; i < count; i++)
             {
                 if (noArcade) Arcade.Outlines = false;
@@ -537,6 +755,19 @@ namespace BlightedHorizon
                         if (pinv2.inv.slots[24 + k].id == armes[i]) { pinv2.selected = k; Log("arme en main : " + armes[i]); }
                     for (int f = 0; f < 30; f++) yield return null;
                 }
+                if (etapesArc && GameManager.I != null && GameManager.I.LocalPlayer != null)
+                {
+                    // arc : 0 à la hanche, 1 corde tendue en visée, 2 la main rapporte une flèche, 3 flèche incendiaire en visée
+                    // arbalète : 0 à la hanche, 1 en visée, 2 la main tire la corde, 3 elle pose le carreau
+                    var pt = GameManager.I.LocalPlayer.GetComponent<PlayerTools>();
+                    var held = GameManager.I.LocalPlayer.Inventory;
+                    bool cross = held != null && held.HeldId == "arbalete";
+                    if (pt != null) pt.TestLoad(cross ? "arbalete" : "arc", cross ? "carreau" : (i == 3 ? "fleche_feu" : "fleche"));
+                    PlayerTools.ForceAim = i == 1 || (i == 3 && !cross);
+                    ViewModel.TestReload = i == 2 ? (cross ? 0.33f : 0.62f) : ((i == 3 && cross) ? 0.8f : -1f);
+                    for (int f = 0; f < 30; f++) yield return null;
+                    Log("étape de l'arc : " + i);
+                }
                 var me = GameManager.I != null ? GameManager.I.LocalPlayer : null;
                 if (lookSun && me != null && RenderSettings.sun != null)
                 {
@@ -548,6 +779,20 @@ namespace BlightedHorizon
                     InventoryUI.I.Open();
                     float tInv = Time.realtimeSinceStartup;
                     while (Time.realtimeSinceStartup - tInv < 6f) yield return null;
+                }
+                if (i < heures.Length && DayNightCycle.Instance != null)
+                {
+                    // l'exposition s'adapte à la nouvelle lumière avant la capture
+                    time = heures[i];
+                    DayNightCycle.Instance.time = time;
+                    float tH = Time.realtimeSinceStartup;
+                    while (Time.realtimeSinceStartup - tH < 15f) { DayNightCycle.Instance.time = time; yield return null; }
+                }
+                if (diagNuit) yield return DiagNuit(i);
+                if (abNuit)
+                {
+                    VarianteNuit(i);
+                    for (int f = 0; f < 24; f++) { if (time >= 0f && DayNightCycle.Instance != null) DayNightCycle.Instance.time = time; yield return null; }
                 }
                 if (time >= 0f && DayNightCycle.Instance != null) DayNightCycle.Instance.time = time;
                 if (sansHud) foreach (var cv in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) cv.enabled = false;
@@ -584,6 +829,12 @@ namespace BlightedHorizon
                 if (interieur >= 0 && i + 1 < count) PlaceInterieur(interieur + i + 1);
                 float t1 = Time.realtimeSinceStartup;
                 while (Time.realtimeSinceStartup - t1 < dt) yield return null;
+            }
+            if (photo > 0)
+            {
+                var pm = FindFirstObjectByType<PhotoMode>();
+                if (pm != null) yield return pm.Shoot(photo, false, Path.Combine(dir, "photo.png"));
+                Log("photo : " + (PhotoMode.LastPath ?? "échec") + " t=" + Time.realtimeSinceStartup.ToString("0.0"));
             }
             yield return null;
 #if UNITY_EDITOR
