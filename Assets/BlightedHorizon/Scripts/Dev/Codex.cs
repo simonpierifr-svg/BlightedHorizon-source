@@ -165,6 +165,8 @@ namespace BlightedHorizon
                 foreach (Collider c in go.GetComponentsInChildren<Collider>(true)) c.enabled = false;
                 foreach (LODGroup lg in go.GetComponentsInChildren<LODGroup>()) lg.ForceLOD(0);
                 foreach (Transform t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Couche;
+                // la boîte de visibilité d'un modèle animé ne suit pas le changement d'échelle : sans cela le gros plan du visage est vide
+                foreach (SkinnedMeshRenderer sk in go.GetComponentsInChildren<SkinnedMeshRenderer>()) { sk.updateWhenOffscreen = false; sk.localBounds = new Bounds(Vector3.zero, Vector3.one * 1000f); }
                 Quaternion q0 = go.transform.rotation;
                 Bounds b0 = Boite(go);
                 Vector3 taille = b0.size;
@@ -309,7 +311,21 @@ namespace BlightedHorizon
                 yield return null;
             }
             var bras = Resources.Load<GameObject>("FirstPerson/Bras");
-            if (bras != null) { var gb = Instantiate(bras); yield return null; yield return null; Photo("creatures", "Bras", gb, 200f, 25f); }
+            if (bras != null) {
+                var gb = Instantiate(bras);
+                foreach (SkinnedMeshRenderer sk in gb.GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    Material[] ms = sk.sharedMaterials;
+                    for (int i = 0; i < ms.Length; i++)
+                    {
+                        string n = ms[i] != null ? ms[i].name.Split(' ')[0].ToLowerInvariant() : "bras";
+                        ms[i] = Mats.Lit(Color.white, n == "gant" ? 0.25f : 0.08f);
+                        Mats.Albedo(ms[i], Resources.Load<Texture2D>("FirstPerson/Bras_" + n + "_diff"));
+                        Mats.Normal(ms[i], Resources.Load<Texture2D>("FirstPerson/Bras_" + n + "_normal"));
+                    }
+                    sk.sharedMaterials = ms;
+                }
+                yield return null; yield return null; Photo("creatures", "Bras", gb, 200f, 25f); }
         }
 
         static Material kPierre, kPlanche, kCadre, kVerre, kFond;
@@ -357,6 +373,7 @@ namespace BlightedHorizon
                     Material m = Mats.Lit(c, 0.2f);
                     if (td != null) Mats.Albedo(m, td);
                     if (tn != null) Mats.Normal(m, tn);
+                    if (n.Contains("fur")) Mats.Cutout(m, 0.35f);
                     ms[i] = m;
                 }
                 r.sharedMaterials = ms;
@@ -529,9 +546,12 @@ namespace BlightedHorizon
                     if (n > note) { note = n; mieux = pc; }
                 }
                 float yj = Mathf.Max(mieux.y - h, 0.5f) + 0.3f;
+                me.enabled = true;
                 me.Teleport(new Vector3(mieux.x, yj, mieux.z));
                 camPos = mieux; camRot = Quaternion.LookRotation((vise - mieux).normalized, Vector3.up); libre = true;
-                for (int f = 0; f < 9; f++)
+                yield return null;
+                me.enabled = false;   // sinon le script du joueur reprend la caméra après nous, à chaque image
+                for (int f = 0; f < 6; f++)
                 {
                     if (DayNightCycle.Instance != null) DayNightCycle.Instance.time = 260f;
                     foreach (var cv in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) cv.enabled = false;
