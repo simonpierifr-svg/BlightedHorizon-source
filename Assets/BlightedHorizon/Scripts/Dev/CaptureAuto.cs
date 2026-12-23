@@ -58,6 +58,7 @@ namespace BlightedHorizon
                 else if (a[i] == "-vues-mains") vuesMains = true;
                 else if (a[i] == "-regler-doigts") reglerDoigts = true;
                 else if (a[i] == "-essai-manette") essaiManette = true;
+                else if (a[i] == "-essai-menu") essaiMenu = true;
                 else if (a[i] == "-infecte") infecte = true;
                 else if (a[i] == "-photo" && more) photo = (int)F(a[i + 1]);
                 else if (a[i] == "-pos" && more) { var q = a[i + 1].Split(','); tp = new Vector2(F(q[0]), F(q[1])); hasTp = true; }
@@ -88,7 +89,7 @@ namespace BlightedHorizon
         static float lieuDist = -1f, camHaut = -1f;
         static bool camLibre;
         static int interieur = -1, intCoin;
-        static bool sansHud, planche, etapesArc;
+        static bool sansHud, planche, etapesArc, essaiMenu;
         static string mains;
         static int photo;
 
@@ -674,6 +675,7 @@ namespace BlightedHorizon
             }
             float t0 = Time.realtimeSinceStartup;
             while (Time.realtimeSinceStartup - t0 < wait) yield return null;
+            if (essaiMenu) { yield return EssaiManette.Menu(Log, dir); Application.Quit(); yield break; }
             if (forceQ >= 0 && GraphicsOptions.I != null)
             {
                 GraphicsOptions.I.quality = Mathf.Clamp(forceQ, 0, GraphicsOptions.QualityNames.Length - 1);

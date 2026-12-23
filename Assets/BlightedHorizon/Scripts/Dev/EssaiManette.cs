@@ -78,6 +78,97 @@ namespace BlightedHorizon
             lignes.Add(l); log("manette : " + l);
         }
 
+        // amène le curseur sur un élément du menu avec le stick gauche, comme le ferait un joueur
+        static IEnumerator Vers(string nom)
+        {
+            float t = Time.realtimeSinceStartup;
+            atteint = false;
+            while (Time.realtimeSinceStartup - t < 60f)
+            {
+                RectTransform cible = null;
+                foreach (var g in UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Image>(FindObjectsSortMode.None)) if (g.name == nom && g.isActiveAndEnabled) cible = g.rectTransform;
+                if (cible != null && InputSystem.GetDevice("VirtualMouse") is Mouse m)
+                {
+                    Vector2 d = RectTransformUtility.WorldToScreenPoint(null, cible.TransformPoint(cible.rect.center)) - m.position.ReadValue();
+                    if (d.magnitude < 14f) { atteint = true; break; }
+                    // course du stick dosée selon la durée d'une image, pour ne pas dépasser la cible quand le jeu tourne lentement
+                    float part = 0.7f * d.magnitude / (1300f * Mathf.Max(Time.unscaledDeltaTime, 0.005f));
+                    Envoyer((pad.leftStick, d.normalized * Mathf.Clamp(0.125f + 0.8f * part, 0.15f, 1f)));
+                }
+                yield return null;
+            }
+            Envoyer((pad.leftStick, Vector2.zero));
+            yield return Attendre(0.3f);
+            if (!atteint) Etat(nom);
+        }
+        static bool atteint;
+
+        static void Etat(string nom)
+        {
+            var o = GameObject.Find(nom);
+            string s = nom + (o != null ? " présent" : " ABSENT") + ", écran " + Screen.width + "x" + Screen.height + ", UsingPad=" + GameInput.UsingPad + ", manette=" + (Gamepad.current != null ? Gamepad.current.name : "aucune") + ", souris=" + (Mouse.current != null ? Mouse.current.name + " " + Mouse.current.position.ReadValue() + " delta " + Mouse.current.delta.ReadValue() : "aucune");
+            foreach (var d in InputSystem.devices) if (d is Mouse q) s += " | " + q.name + " " + q.position.ReadValue() + (q.enabled ? "" : " inactif");
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            if (es != null && Mouse.current != null)
+            {
+                var sous = new List<UnityEngine.EventSystems.RaycastResult>();
+                es.RaycastAll(new UnityEngine.EventSystems.PointerEventData(es) { position = Mouse.current.position.ReadValue() }, sous);
+                s += ", sous le curseur : " + (sous.Count > 0 ? sous[0].gameObject.name : "rien") + ", module " + (es.currentInputModule != null ? es.currentInputModule.GetType().Name : "aucun") + ", focus " + es.isFocused;
+            }
+            log("manette : état " + s + ", image " + Time.unscaledDeltaTime.ToString("F2") + " s, stick " + pad.leftStick.ReadValue());
+        }
+
+        /// <summary>-essai-menu : depuis le menu principal, lance une partie uniquement à la manette.</summary>
+        public static IEnumerator Menu(Action<string> journal, string dir)
+        {
+            log = journal;
+            foreach (var g in Gamepad.all) Note("manette réelle vue par le jeu : " + g.displayName + " [" + g.GetType().Name + "]", true);
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            if (SystemInfo.graphicsDeviceName.Contains("llvmpipe")) { Alleger(); OnDemandRendering.renderFrameInterval = 1; } // serveur : le décor du menu prend 18 s par image
+            pad = (Gamepad)InputSystem.AddDevice("DualShockGamepad");
+            pad.MakeCurrent();
+            yield return Attendre(0.3f);
+            yield return Appui(pad.dpad.down);
+            yield return Attendre(0.4f);
+            Etat("Entrée JOUER");
+            Note("menu : le curseur de la manette apparaît", GameInput.UsingPad && InputSystem.GetDevice("VirtualMouse") != null);
+            yield return Vers("Entrée JOUER");
+            Note("menu : stick gauche jusqu'à JOUER", atteint);
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "manette_menu.png"));
+            yield return Attendre(0.5f);
+            yield return Appui(pad.buttonSouth);
+            yield return Attendre(0.6f);
+            yield return Vers("Lancer");
+            Note("menu : stick gauche jusqu'à LANCER LA PARTIE", atteint);
+            Etat("Lancer");
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "manette_lancer.png"));
+            yield return Attendre(0.3f);
+            yield return Appui(pad.buttonSouth);
+            float t = Time.realtimeSinceStartup;
+            bool pret = false;
+            while (!pret && Time.realtimeSinceStartup - t < 240f)
+            {
+                pret = GameManager.I != null && GameManager.I.Ready && GameManager.I.LocalPlayer != null;
+                yield return null;
+            }
+            if (!pret) { Etat("Lancer"); ScreenCapture.CaptureScreenshot(Path.Combine(dir, "manette_apres.png")); yield return Attendre(1f); }
+            Note("menu : partie lancée à la manette", pret, (Time.realtimeSinceStartup - t).ToString("F0") + " s");
+            if (pret)
+            {
+                yield return Attendre(6f);
+                var pc = GameManager.I.LocalPlayer;
+                Vector3 p = pc.transform.position;
+                Envoyer((pad.leftStick, new Vector2(0f, 1f)));
+                yield return Attendre(1.5f);
+                Envoyer((pad.leftStick, Vector2.zero));
+                Note("en jeu : stick gauche pour avancer", Vector3.Distance(p, pc.transform.position) > 0.7f);
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, "manette_debut.png"));
+                yield return Attendre(1f);
+            }
+            File.WriteAllLines(Path.Combine(dir, "manette.txt"), lignes);
+            InputSystem.RemoveDevice(pad);
+        }
+
         public static IEnumerator Lancer(Action<string> journal, string dir)
         {
             log = journal;

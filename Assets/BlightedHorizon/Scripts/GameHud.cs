@@ -200,6 +200,8 @@ namespace BlightedHorizon
 
 		private GameObject bedButton;
 
+		private RectTransform coastButton;
+
 		private RawImage mapImage;
 
 		private Bar health;
@@ -548,10 +550,10 @@ namespace BlightedHorizon
 				Text("Nom", rectTransform7, vector6, vector6, vector6, new Vector2(0f, 12f), new Vector2(260f, 24f), 16f, Mute, TextAlignmentOptions.Bottom, display: true).text = array3[num2];
 			}
 			RectTransform parent10 = Rect("Boutons", deathRoot.transform, vector4, vector4, vector4, new Vector2(0f, -250f), new Vector2(940f, 70f));
-			UI.Button(parent10, "Côte", "RÉAPPARAÎTRE SUR LA CÔTE", new Vector2(0f, 0f), new Vector2(460f, 70f), primary: false, () =>
+			coastButton = (RectTransform)UI.Button(parent10, "Côte", "RÉAPPARAÎTRE SUR LA CÔTE", new Vector2(0f, 0f), new Vector2(460f, 70f), primary: false, () =>
 			{
 				Respawn(bed: false);
-			});
+			}).transform;
 			bedButton = UI.Button(parent10, "Lit", "SUR MON LIT / SAC DE COUCHAGE", new Vector2(480f, 0f), new Vector2(460f, 70f), primary: true, () =>
 			{
 				Respawn(bed: true);
@@ -1310,7 +1312,10 @@ namespace BlightedHorizon
 			float num = Mathf.Clamp01((Time.time - deathT) / 1.2f);
 			deathTitle.characterSpacing = Mathf.Lerp(40f, 12f, 1f - (1f - num) * (1f - num));
 			deathTitle.alpha = num;
-			bedButton.SetActive(gm.HasBed(me.OwnerClientId));
+			bool hasBed = gm.HasBed(me.OwnerClientId);
+			bedButton.SetActive(hasBed);
+			// un seul bouton : il se place au milieu
+			coastButton.anchoredPosition = new Vector2(hasBed ? 0f : 240f, 0f);
 		}
 
 		private static string BiomeName(Biome b)
