@@ -254,6 +254,10 @@ namespace BlightedHorizon
 					Mouse current = Mouse.current;
 					cursorRt.anchoredPosition = ((current != null && !current.name.StartsWith("VirtualMouse") && !CodePrompt.Open) ? current.position.ReadValue() : new Vector2((float)Screen.width * 0.5f, (float)Screen.height * 0.5f));
 				}
+				if (flag2 && InventoryUI.I != null && InventoryUI.I.PadStart(out Vector2 depart))
+				{
+					cursorRt.anchoredPosition = depart;
+				}
 				cursor.enabled = flag2;
 				ShowCursor(flag2);
 				if (flag)

@@ -170,6 +170,92 @@ namespace BlightedHorizon
         }
 
         /// <summary>-essai-mort : mourir puis réapparaître uniquement à la manette, sans lit puis avec un sac de couchage.</summary>
+        /// <summary>-essai-sac : prendre un outil en main, le changer de case, le ranger, le jeter et se servir dans un coffre, à la manette.</summary>
+        public static IEnumerator Sac(Action<string> journal, string dir)
+        {
+            log = journal;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            if (SystemInfo.graphicsDeviceName.Contains("llvmpipe")) { Alleger(); OnDemandRendering.renderFrameInterval = 1; }
+            pad = (Gamepad)InputSystem.AddDevice("DualShockGamepad");
+            pad.MakeCurrent();
+            var pc = GameManager.I.LocalPlayer;
+            var me = pc.Inventory;
+            for (int i = 0; i < 35; i++) me.inv.slots[i] = default;
+            me.inv.slots[2] = ItemStack.Of("bois", 50);
+            me.inv.slots[9] = ItemStack.Of("hachette", 1);
+            me.inv.slots[15] = ItemStack.Of("pioche", 1);
+            me.inv.slots[24] = ItemStack.Of("caillou", 1);
+            me.inv.Notify();
+            me.selected = 0;
+            string Main() => me.Held.IsEmpty ? "rien" : me.Held.id;
+            Vector2 Curseur() => InputSystem.GetDevice("VirtualMouse") is Mouse m ? m.position.ReadValue() : Vector2.zero;
+            bool Sur(string nom)
+            {
+                var o = GameObject.Find(nom); if (o == null) return false;
+                var r = (RectTransform)o.transform;
+                return Vector2.Distance(RectTransformUtility.WorldToScreenPoint(null, r.TransformPoint(r.rect.center)), Curseur()) < 12f;
+            }
+            yield return Attendre(1f);
+            yield return Appui(pad.dpad.up);
+            yield return Attendre(0.8f);
+            Note("HAUT ouvre le sac", InventoryUI.I.IsOpen);
+            Note("le curseur se pose sur le premier outil", Sur("Case 9"), Curseur().ToString());
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "sac_1_ouvert.png")); yield return Attendre(0.5f);
+            yield return Appui(pad.buttonSouth);
+            yield return Attendre(0.6f);
+            Note("un appui sur CROIX met la hachette en main", Main() == "hachette", Main() + ", case " + (me.selected + 1));
+            Note("la pierre reste dans la barre", me.inv.slots[24].id == "caillou");
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "sac_2_en_main.png")); yield return Attendre(0.5f);
+            yield return Appui(pad.rightShoulder); yield return Appui(pad.rightShoulder);
+            Note("R1 choisit la case dans le sac", me.selected == 3, "case " + (me.selected + 1));
+            yield return Appui(pad.dpad.down);
+            yield return Attendre(0.4f);
+            Note("croix directionnelle BAS : case du dessous", Sur("Case 15"), Curseur().ToString());
+            yield return Appui(pad.buttonSouth);
+            yield return Attendre(0.6f);
+            Note("CROIX met la pioche dans la case choisie", me.inv.slots[27].id == "pioche" && Main() == "pioche", Main() + ", case " + (me.selected + 1));
+            yield return Appui(pad.buttonEast);
+            yield return Attendre(0.6f);
+            Note("ROND ferme le sac", !InventoryUI.I.IsOpen);
+            Note("la pioche est bien dans la main", Main() == "pioche");
+            // jeter et ressource
+            yield return Appui(pad.dpad.up);
+            yield return Attendre(0.8f);
+            yield return Vers("Case 2");
+            yield return Appui(pad.buttonSouth);
+            yield return Attendre(0.4f);
+            Note("le bois ne va pas dans la main", me.inv.slots[2].id == "bois");
+            yield return Appui(pad.buttonNorth);
+            yield return Attendre(0.6f);
+            Note("TRIANGLE jette la pile visée", me.inv.slots[2].IsEmpty);
+            yield return Vers("Case 27");
+            yield return Appui(pad.buttonWest);
+            yield return Attendre(0.6f);
+            Note("CARRÉ range la pioche dans le sac", me.inv.slots[27].IsEmpty && me.inv.Count("pioche") == 1);
+            yield return Appui(pad.buttonEast);
+            yield return Attendre(0.4f);
+            // coffre
+            Vector3 pos = pc.transform.position + pc.transform.forward * 1.6f;
+            NetBoot.I.SpawnDeployable("coffre", pos, 0f, "", pc.OwnerClientId);
+            yield return Attendre(1f);
+            Deployable coffre = null;
+            foreach (var d in Deployable.All) if (d.Kind == "coffre" && Vector3.Distance(d.transform.position, pos) < 3f) coffre = d;
+            Note("coffre posé", coffre != null);
+            if (coffre != null)
+            {
+                InventoryUI.I.OpenContainer(coffre);
+                yield return Attendre(0.8f);
+                int libre = -1; for (int i = 0; i < 24; i++) if (me.inv.slots[i].id == "pioche") libre = i;
+                yield return Vers("Case " + libre);
+                yield return Appui(pad.buttonSouth);
+                yield return Attendre(0.8f);
+                Note("coffre ouvert : CROIX y met l'objet", me.inv.Count("pioche") == 0 && coffre.View.Count("pioche") == 1);
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, "sac_3_coffre.png")); yield return Attendre(0.5f);
+                yield return Appui(pad.buttonEast);
+            }
+            File.WriteAllLines(Path.Combine(dir, "manette.txt"), lignes);
+        }
+
         // un endroit de la côte d'où l'eau devient profonde tout droit, loin des quais et des plateformes
         static bool Rive(WorldGenerator w, out Vector3 bord, out float cap)
         {

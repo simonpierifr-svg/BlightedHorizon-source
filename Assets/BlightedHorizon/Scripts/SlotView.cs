@@ -36,7 +36,7 @@ namespace BlightedHorizon
 			RectTransform rectTransform = UI.Panel(parent, "Cadre", new Vector2(0f, 1f), new Vector2(0f, 1f), pos + new Vector2(-2f, 2f), new Vector2(size + 4f, size + 4f), UI.Accent);
 			Image component = rectTransform.GetComponent<Image>();
 			component.raycastTarget = false;
-			RectTransform rectTransform2 = UI.Panel(parent, "Case " + index, new Vector2(0f, 1f), new Vector2(0f, 1f), pos, new Vector2(size, size), UI.SlotColor);
+			RectTransform rectTransform2 = UI.Panel(parent, (owner == InventoryUI.Owner.Container ? "Case coffre " : "Case ") + index, new Vector2(0f, 1f), new Vector2(0f, 1f), pos, new Vector2(size, size), UI.SlotColor);
 			SlotView slotView = rectTransform2.gameObject.AddComponent<SlotView>();
 			slotView.ui = ui;
 			slotView.owner = owner;
@@ -152,6 +152,10 @@ namespace BlightedHorizon
 
 		public void OnPointerExit(PointerEventData e)
 		{
+			if (ui.IsOpen)
+			{
+				ui.Unhover(this);
+			}
 		}
 
 		public void OnPointerClick(PointerEventData e)
@@ -159,6 +163,10 @@ namespace BlightedHorizon
 			if (ui.IsOpen && e.button == PointerEventData.InputButton.Right)
 			{
 				ui.QuickMove(this);
+			}
+			else if (ui.IsOpen && e.button == PointerEventData.InputButton.Left && (GameInput.UsingPad || e.clickCount == 2))
+			{
+				ui.Use(this);
 			}
 		}
 	}
