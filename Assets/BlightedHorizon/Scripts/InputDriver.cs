@@ -19,6 +19,8 @@ namespace BlightedHorizon
 
 		private Image cursorImg;
 
+		private Image cursorEdge;
+
 		private Canvas canvas;
 
 		private int snapSoon;
@@ -112,9 +114,9 @@ namespace BlightedHorizon
 			cursorRt.localRotation = Quaternion.Euler(0f, 0f, 45f);
 			GameObject gameObject3 = new GameObject("Contour", typeof(RectTransform));
 			gameObject3.transform.SetParent(gameObject2.transform, worldPositionStays: false);
-			Image image = gameObject3.AddComponent<Image>();
-			image.color = new Color(0.04f, 0.05f, 0.06f, 0.9f);
-			image.raycastTarget = false;
+			cursorEdge = gameObject3.AddComponent<Image>();
+			cursorEdge.color = new Color(0.04f, 0.05f, 0.06f, 0.9f);
+			cursorEdge.raycastTarget = false;
 			RectTransform component = gameObject3.GetComponent<RectTransform>();
 			component.anchorMin = Vector2.zero;
 			component.anchorMax = Vector2.one;
@@ -134,7 +136,14 @@ namespace BlightedHorizon
 			cursor.rightButtonAction = new InputActionProperty(new InputAction("Clic droit", InputActionType.Button, "<Gamepad>/buttonWest"));
 			cursor.scrollWheelAction = new InputActionProperty(new InputAction("Défilement", InputActionType.Value, "<Gamepad>/rightStick", null, null, "Vector2"));
 			cursor.enabled = false;
-			cursorImg.enabled = false;
+			ShowCursor(false);
+		}
+
+		// le losange a un contour : sans lui, un losange noir restait à l'écran après la fermeture d'un menu
+		private void ShowCursor(bool on)
+		{
+			cursorImg.enabled = on;
+			cursorEdge.enabled = on;
 		}
 
 		public void Snap(Vector2 dir)
@@ -157,6 +166,11 @@ namespace BlightedHorizon
 					continue;
 				}
 				GameObject gameObject = graphic.gameObject;
+				// serrure à code ouverte : la croix reste sur le pavé, sans partir vers la barre d'objets derrière
+				if (CodePrompt.Open && !gameObject.transform.IsChildOf(CodePrompt.I.transform))
+				{
+					continue;
+				}
 				if (ExecuteEvents.GetEventHandler<IPointerClickHandler>(gameObject) != gameObject && ExecuteEvents.GetEventHandler<IBeginDragHandler>(gameObject) != gameObject)
 				{
 					continue;
@@ -227,15 +241,21 @@ namespace BlightedHorizon
 				Gamepad.current?.SetMotorSpeeds(0f, 0f);
 			}
 			bool flag2 = ((GameInput.UsingPad && Gamepad.current != null) & flag) && (GameHud.I == null || !GameHud.I.MapOpen);
-			if (flag2 != cursor.enabled)
+			// bouton encore enfoncé : on attend qu'il soit relâché, sinon le curseur est retiré au milieu d'un clic
+			Gamepad held = Gamepad.current;
+			if (cursor.enabled && !flag2 && held != null && (held.buttonSouth.isPressed || held.buttonWest.isPressed))
+			{
+				ShowCursor(false);
+			}
+			else if (flag2 != cursor.enabled)
 			{
 				if (flag2)
 				{
 					Mouse current = Mouse.current;
-					cursorRt.anchoredPosition = ((current != null && !current.name.StartsWith("VirtualMouse")) ? current.position.ReadValue() : new Vector2((float)Screen.width * 0.5f, (float)Screen.height * 0.5f));
+					cursorRt.anchoredPosition = ((current != null && !current.name.StartsWith("VirtualMouse") && !CodePrompt.Open) ? current.position.ReadValue() : new Vector2((float)Screen.width * 0.5f, (float)Screen.height * 0.5f));
 				}
 				cursor.enabled = flag2;
-				cursorImg.enabled = flag2;
+				ShowCursor(flag2);
 				if (flag)
 				{
 					Cursor.visible = !flag2;

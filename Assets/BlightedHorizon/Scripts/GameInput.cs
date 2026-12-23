@@ -18,20 +18,25 @@ namespace BlightedHorizon
 
 			private bool down;
 
+			private bool was;
+
 			public void Update(bool pressed, float dt, bool blocked)
 			{
 				tap = (hold = false);
+				// seul un nouvel appui compte : un bouton resté enfoncé en fermant un menu ne déclenche rien
+				bool fresh = pressed && !was;
+				was = pressed;
 				if (blocked)
 				{
 					down = false;
 				}
-				else if (pressed && !down)
+				else if (fresh)
 				{
 					down = true;
 					t = 0f;
 					fired = false;
 				}
-				else if (pressed)
+				else if (pressed && down)
 				{
 					t += dt;
 					if (!fired && t >= 0.32f)
@@ -72,13 +77,18 @@ namespace BlightedHorizon
 
 		private static TapHold north;
 
-		private static TapHold rb;
+		private static TapHold west;
+
+		/// <summary>Le carré sert à « utiliser » ce que le joueur a devant lui : il ne recharge pas en même temps.</summary>
+		public static bool WestTaken;
 
 		private static TapHold up;
 
 		private static TapHold dn;
 
 		public static Gamepad Pad => Gamepad.current;
+
+		private static UnityEngine.InputSystem.Controls.ButtonControl Touch => (Pad as DualShockGamepad)?.touchpadButton;
 
 		public static bool UsingPad { get; private set; }
 
@@ -250,7 +260,7 @@ namespace BlightedHorizon
 					}
 					return "−";
 				}
-				return "SHARE";
+				return (Pad != null && (Pad.displayName + Pad.description.product).Contains("DualSense")) ? "CREATE" : "SHARE";
 			}
 		}
 
@@ -312,9 +322,9 @@ namespace BlightedHorizon
 					case 'X':
 						return North;
 					case 'R':
-						return RB;
+						return West;
 					case 'T':
-						return RB + " (maintenir)";
+						return West + " (maintenir)";
 					case 'F':
 						return North + " (maintenir)";
 					case 'V':
@@ -323,6 +333,8 @@ namespace BlightedHorizon
 						return "▲ (maintenir)";
 					case 'C':
 						return East;
+					case 'H':
+						return Select;
 					}
 					break;
 				case 3:
@@ -345,7 +357,7 @@ namespace BlightedHorizon
 						{
 							break;
 						}
-						return "◄ / ►";
+						return LB + " / " + RB;
 					}
 					break;
 				case 6:
@@ -442,19 +454,20 @@ namespace BlightedHorizon
 			case Act.Reload:
 				if (!KDown(Key.R))
 				{
-					return rb.tap;
+					return west.tap;
 				}
 				return true;
 			case Act.AmmoCycle:
 				if (!KDown(Key.T))
 				{
-					return rb.hold;
+					return west.hold;
 				}
 				return true;
 			case Act.Inventory:
 				if (!KDown(Key.Tab))
 				{
-					return up.tap;
+					// le pavé tactile de la manette PlayStation ouvre et ferme le sac
+					return up.tap || (Touch?.wasPressedThisFrame ?? false);
 				}
 				return true;
 			case Act.Map:
@@ -488,19 +501,19 @@ namespace BlightedHorizon
 				}
 				return true;
 			case Act.Help:
-				return KDown(Key.H);
+				return KDown(Key.H) || (!UiOpen && (pad?.selectButton.wasPressedThisFrame ?? false));
 			case Act.Perf:
 				return KDown(Key.F3);
 			case Act.SlotNext:
 				if (!UiOpen && pad != null)
 				{
-					return pad.dpad.right.wasPressedThisFrame;
+					return pad.rightShoulder.wasPressedThisFrame || pad.dpad.right.wasPressedThisFrame;
 				}
 				return false;
 			case Act.SlotPrev:
 				if (!UiOpen && pad != null)
 				{
-					return pad.dpad.left.wasPressedThisFrame;
+					return pad.leftShoulder.wasPressedThisFrame || pad.dpad.left.wasPressedThisFrame;
 				}
 				return false;
 			case Act.Craft:
@@ -509,12 +522,6 @@ namespace BlightedHorizon
 					return dn.hold;
 				}
 				return true;
-			case Act.QuickTurn:
-				if (!UiOpen && pad != null)
-				{
-					return pad.leftShoulder.wasPressedThisFrame;
-				}
-				return false;
 			default:
 				return false;
 			}
@@ -612,12 +619,12 @@ namespace BlightedHorizon
 			{
 				UsingPad = false;
 				crouchLatch = (sprintLatch = false);
-				north = (rb = (up = (dn = default)));
+				north = (west = (up = (dn = default)));
 				return;
 			}
 			float unscaledDeltaTime = Time.unscaledDeltaTime;
 			north.Update(pad.buttonNorth.isPressed || pad.buttonNorth.wasPressedThisFrame, unscaledDeltaTime, uiOpen);
-			rb.Update(pad.rightShoulder.isPressed || pad.rightShoulder.wasPressedThisFrame, unscaledDeltaTime, uiOpen);
+			west.Update(pad.buttonWest.isPressed || pad.buttonWest.wasPressedThisFrame, unscaledDeltaTime, uiOpen || WestTaken);
 			up.Update(pad.dpad.up.isPressed || pad.dpad.up.wasPressedThisFrame, unscaledDeltaTime, uiOpen);
 			dn.Update(pad.dpad.down.isPressed || pad.dpad.down.wasPressedThisFrame, unscaledDeltaTime, uiOpen);
 			if (!uiOpen)
@@ -665,6 +672,10 @@ namespace BlightedHorizon
 				return true;
 			}
 			if (p.leftTrigger.ReadValue() > 0.3f || p.rightTrigger.ReadValue() > 0.3f)
+			{
+				return true;
+			}
+			if (Touch != null && Touch.wasPressedThisFrame)
 			{
 				return true;
 			}

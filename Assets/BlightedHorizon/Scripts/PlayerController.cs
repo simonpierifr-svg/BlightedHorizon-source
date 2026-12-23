@@ -99,7 +99,6 @@ namespace BlightedHorizon
 
 		public static bool HeadBob = true;
 
-		private float turnLeft;
 
 		private bool flying;
 
@@ -404,16 +403,6 @@ namespace BlightedHorizon
 			if (!flag2 && GameInput.Down(Act.View))
 			{
 				firstPerson = !firstPerson;
-			}
-			if (!flag2 && GameInput.Down(Act.QuickTurn))
-			{
-				turnLeft += 180f;
-			}
-			if (turnLeft > 0f)
-			{
-				float num = Mathf.Min(turnLeft, 900f * deltaTime);
-				yaw += num;
-				turnLeft -= num;
 			}
 			if (!flag2 && GameInput.Down(Act.Torch))
 			{

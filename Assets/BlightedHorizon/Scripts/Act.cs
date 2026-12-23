@@ -24,7 +24,6 @@ namespace BlightedHorizon
 		SlotPrev = 19,
 		SwimUp = 20,
 		SwimDown = 21,
-		Craft = 22,
-		QuickTurn = 23
+		Craft = 22
 	}
 }

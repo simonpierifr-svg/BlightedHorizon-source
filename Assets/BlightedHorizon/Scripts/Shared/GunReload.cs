@@ -85,13 +85,13 @@ namespace BlightedHorizon
 			case "fusil_assaut":
 				return new GunReload
 				{
-					feed = Feed.Magazine, part = Part.Magazine, left = 0.61f, gripX = -0.007f, gripRadius = 0.012f, grip = new Vector2(0.31f, 0.135f), gripAxis = new Vector3(0f, 0.9f, 0.43f), portZ = 0.53f, portH = 0.1f, into = new Vector3(0f, 1f, 0.12f).normalized, aimBack = 0.02f,
+					feed = Feed.Magazine, part = Part.Magazine, left = 0.7f, gripX = -0.007f, gripRadius = 0.012f, grip = new Vector2(0.31f, 0.135f), gripAxis = new Vector3(0f, 0.9f, 0.43f), portZ = 0.53f, portH = 0.1f, into = new Vector3(0f, 1f, 0.12f).normalized, aimBack = 0.02f,
 					tilt = new Vector3(-12f, -10f, -30f), lift = new Vector3(-0.02f, 0.05f, 0f), rule = new MeshParts.Rule(0.4f, 0.62f, 0.06f, 0.227f)
 				};
 			case "pm":
 				return new GunReload
 				{
-					feed = Feed.Magazine, part = Part.Magazine, left = 0.54f, gripX = 0.0095f, gripRadius = 0.026f, grip = new Vector2(0.345f, 0.335f), gripAxis = new Vector3(0f, 0.75f, 0.66f), portZ = 0.68f, portH = 0.13f, into = Vector3.up,
+					feed = Feed.Magazine, part = Part.Magazine, left = 0.53f, gripX = 0.0095f, gripRadius = 0.026f, grip = new Vector2(0.345f, 0.335f), gripAxis = new Vector3(0f, 0.75f, 0.66f), portZ = 0.68f, portH = 0.13f, into = Vector3.up,
 					tilt = new Vector3(-10f, -12f, -30f), lift = new Vector3(-0.02f, 0.06f, -0.03f), rule = new MeshParts.Rule(0.64f, 0.72f, 0.05f, 0.4f)
 				};
 			case "fusil_chasse":

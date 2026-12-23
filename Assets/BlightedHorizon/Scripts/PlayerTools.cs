@@ -427,6 +427,7 @@ namespace BlightedHorizon
 			}
 			string text2 = Forage(current, any, best) ?? Interact(current, any, best, heldDef);
 			Prompt = text2 ?? text;
+			GameInput.WestTaken = text2 != null;
 			if (current != null)
 			{
 				Cheats(current, i);
@@ -1643,7 +1644,7 @@ namespace BlightedHorizon
 					}
 					else
 					{
-						msg = ((def.mag == 1) ? "R pour armer" : "Chargeur vide : R pour recharger");
+						msg = ((def.mag == 1) ? (GameInput.Label("R") + " pour armer") : ("Chargeur vide : " + GameInput.Label("R") + " pour recharger"));
 					}
 					Say(msg);
 				}
