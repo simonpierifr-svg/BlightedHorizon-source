@@ -72,6 +72,7 @@ namespace BlightedHorizon
                 else if (a[i] == "-feu") feu = true;
                 else if (a[i] == "-ab-nuit") abNuit = true;
                 else if (a[i] == "-diag-nuit") diagNuit = true;
+                else if (a[i] == "-mesure" && more) { var q = a[i + 1].Split(':'); MesuresAudit.Quoi = q[0]; if (q.Length > 1) MesuresAudit.Dossier = q[1]; }
                 else if (a[i] == "-heures" && more) heures = Array.ConvertAll(a[i + 1].Split(','), F);
                 else if (a[i] == "-qualite" && more) { var q = a[i + 1].Split(':'); forceQ = (int)F(q[0]); if (q.Length > 1) forceD = (int)F(q[1]); }
                 else if (a[i] == "-lieu" && more) { var q = a[i + 1].Split(':'); lieu = q[0]; if (q.Length > 1) lieuDist = F(q[1]); if (q.Length > 2) camHaut = F(q[2]); }
@@ -385,6 +386,7 @@ namespace BlightedHorizon
             if (bats.Count == 0) return;
             var (_, bt, bb) = bats[k % bats.Count];
             float y0 = bt.position.y;
+            MesuresAudit.Batiment = bb;
             int coin = intCoin + k / bats.Count;
             float sx = (coin & 1) == 0 ? 1f : -1f, sz = (coin & 2) == 0 ? 1f : -1f;
             Vector3 c0 = new Vector3(sx > 0 ? bb.min.x + 0.6f : bb.max.x - 0.6f, y0 + 1.6f, sz > 0 ? bb.min.z + 0.6f : bb.max.z - 0.6f);
@@ -885,6 +887,7 @@ namespace BlightedHorizon
                     while (Time.realtimeSinceStartup - tH < 15f) { DayNightCycle.Instance.time = time; yield return null; }
                 }
                 if (diagNuit) yield return DiagNuit(i);
+                if (MesuresAudit.Quoi != null) { yield return MesuresAudit.Variante(i, time, Log); EtatNuit("mesure " + i); }
                 if (abNuit)
                 {
                     VarianteNuit(i);
@@ -922,7 +925,7 @@ namespace BlightedHorizon
                 Log(p + " t=" + Time.realtimeSinceStartup.ToString("0.0") + " fps=" + (1f / Mathf.Max(0.0001f, Time.smoothDeltaTime)).ToString("0.0")
                     + " cam=" + where + " heure=" + (DayNightCycle.Instance != null ? DayNightCycle.Instance.Hours.ToString("0.0") : "?")
                     + " arcade=" + Arcade.Outlines + " " + RenderStats.Log());
-                if (interieur >= 0 && i + 1 < count) PlaceInterieur(interieur + i + 1);
+                if (interieur >= 0 && i + 1 < count && MesuresAudit.Quoi == null) PlaceInterieur(interieur + i + 1);
                 float t1 = Time.realtimeSinceStartup;
                 while (Time.realtimeSinceStartup - t1 < dt) yield return null;
             }
