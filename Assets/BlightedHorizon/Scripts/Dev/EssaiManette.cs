@@ -169,6 +169,82 @@ namespace BlightedHorizon
             InputSystem.RemoveDevice(pad);
         }
 
+        /// <summary>-essai-mort : mourir puis réapparaître uniquement à la manette, sans lit puis avec un sac de couchage.</summary>
+        public static IEnumerator Mort(Action<string> journal, string dir)
+        {
+            log = journal;
+            foreach (var g in Gamepad.all) Note("manette réelle vue par le jeu : " + g.displayName + " [" + g.GetType().Name + "]", true);
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            if (SystemInfo.graphicsDeviceName.Contains("llvmpipe")) { Alleger(); OnDemandRendering.renderFrameInterval = 1; }
+            pad = (Gamepad)InputSystem.AddDevice("DualShockGamepad");
+            pad.MakeCurrent();
+            var pc = GameManager.I.LocalPlayer;
+            var stats = pc.GetComponent<PlayerStats>();
+            stats.invincible = false;
+            for (int tour = 0; tour < 2; tour++)
+            {
+                bool lit = tour == 1;
+                string nom = lit ? "mort avec un sac de couchage : " : "mort sans lit : ";
+                Vector3 posLit = pc.transform.position + pc.transform.forward * 3f;
+                if (lit) { NetBoot.I.SpawnDeployable("sac_couchage", posLit, 0f, "", pc.OwnerClientId); yield return Attendre(1f); }
+                // on meurt en marchant, le stick encore poussé
+                Envoyer((pad.leftStick, new Vector2(0f, 1f)));
+                yield return Attendre(0.6f);
+                stats.health = 0f;
+                float t = Time.realtimeSinceStartup;
+                while (!stats.IsDead && Time.realtimeSinceStartup - t < 10f) yield return null;
+                Note(nom + "le personnage meurt", stats.IsDead, "cause " + stats.DeathReason);
+                Envoyer((pad.leftStick, Vector2.zero));
+                yield return Attendre(2f);
+                foreach (string b in new[] { "Côte", "Lit" })
+                {
+                    var o = GameObject.Find(b);
+                    if (o == null) { Note(nom + "bouton « " + b + " » caché", b == "Lit" && !lit); continue; }
+                    var r = (RectTransform)o.transform;
+                    float x = RectTransformUtility.WorldToScreenPoint(null, r.TransformPoint(r.rect.center)).x / Screen.width;
+                    Note(nom + "bouton « " + b + " » bien placé", !lit ? b == "Côte" && Mathf.Abs(x - 0.5f) < 0.01f : b == "Côte" ? x < 0.45f : x > 0.55f, (x * 100f).ToString("F0") + " % de la largeur");
+                }
+                Etat("Côte");
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, lit ? "mort_avec_lit.png" : "mort_sans_lit.png"));
+                yield return Attendre(0.8f);
+                Vector3 avant = pc.transform.position;
+                if (lit) yield return Appui(pad.dpad.right);
+                yield return Appui(pad.buttonSouth);
+                t = Time.realtimeSinceStartup;
+                while (stats.IsDead && Time.realtimeSinceStartup - t < 15f) yield return null;
+                Note(nom + "CROIX fait réapparaître", !stats.IsDead, (Time.realtimeSinceStartup - t).ToString("F1") + " s");
+                if (stats.IsDead) { Etat("Côte"); break; }
+                yield return Attendre(2.5f);
+                if (lit) Note(nom + "réapparition à côté du sac", Vector3.Distance(pc.transform.position, posLit) < 6f, Vector3.Distance(pc.transform.position, posLit).ToString("F1") + " m");
+                else Note(nom + "réapparition ailleurs, sur la côte", Vector3.Distance(pc.transform.position, avant) > 6f, Vector3.Distance(pc.transform.position, avant).ToString("F0") + " m plus loin");
+                Note(nom + "santé rendue, écran de mort fermé", stats.health > 90f && GameObject.Find("EcranMort") == null, "santé " + stats.health.ToString("F0"));
+                bool reste = false;
+                foreach (var g in UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Image>(FindObjectsSortMode.None)) reste |= g.enabled && g.name == "Pointeur";
+                Note(nom + "le curseur disparaît", !reste && Cursor.lockState == CursorLockMode.Locked);
+                // le bord de mer peut bloquer un sens : on essaie devant puis derrière
+                float fait = 0f;
+                foreach (float sens in new[] { 1f, -1f })
+                {
+                    Vector3 p = pc.transform.position;
+                    Envoyer((pad.leftStick, new Vector2(0f, sens)));
+                    yield return Attendre(1.5f);
+                    Envoyer((pad.leftStick, Vector2.zero));
+                    yield return Attendre(0.4f);
+                    fait = Mathf.Max(fait, Vector3.Distance(p, pc.transform.position));
+                }
+                Note(nom + "le stick gauche refait marcher", fait > 0.7f, fait.ToString("F1") + " m");
+                var inv = pc.Inventory;
+                int sel = inv.selected;
+                yield return Appui(pad.rightShoulder);
+                Note(nom + "R1 change d'objet", inv.selected == (sel + 1) % 6);
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, lit ? "retour_avec_lit.png" : "retour_sans_lit.png"));
+                yield return Attendre(0.8f);
+            }
+            File.WriteAllLines(Path.Combine(dir, "manette.txt"), lignes);
+            InputSystem.RemoveDevice(pad);
+            leger = false;
+        }
+
         public static IEnumerator Lancer(Action<string> journal, string dir)
         {
             log = journal;

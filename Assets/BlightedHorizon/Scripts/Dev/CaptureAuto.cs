@@ -59,6 +59,7 @@ namespace BlightedHorizon
                 else if (a[i] == "-regler-doigts") reglerDoigts = true;
                 else if (a[i] == "-essai-manette") essaiManette = true;
                 else if (a[i] == "-essai-menu") essaiMenu = true;
+                else if (a[i] == "-essai-mort") essaiMort = true;
                 else if (a[i] == "-infecte") infecte = true;
                 else if (a[i] == "-photo" && more) photo = (int)F(a[i + 1]);
                 else if (a[i] == "-pos" && more) { var q = a[i + 1].Split(','); tp = new Vector2(F(q[0]), F(q[1])); hasTp = true; }
@@ -89,7 +90,7 @@ namespace BlightedHorizon
         static float lieuDist = -1f, camHaut = -1f;
         static bool camLibre;
         static int interieur = -1, intCoin;
-        static bool sansHud, planche, etapesArc, essaiMenu;
+        static bool sansHud, planche, etapesArc, essaiMenu, essaiMort;
         static string mains;
         static int photo;
 
@@ -809,6 +810,7 @@ namespace BlightedHorizon
                 while (Time.realtimeSinceStartup - tA < 12f) yield return null;
             }
             if (essaiManette) { yield return EssaiManette.Lancer(Log, dir); count = 0; }
+            if (essaiMort) { yield return EssaiManette.Mort(Log, dir); count = 0; }
             if (infecte && GameManager.I != null && GameManager.I.LocalPlayer != null && NetBoot.I != null)
             {
                 // un infecté immobile à 2 m, face au joueur
