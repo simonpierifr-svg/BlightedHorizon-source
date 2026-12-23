@@ -46,8 +46,11 @@ namespace BlightedHorizon
 			I.root.gameObject.SetActive(value: true);
 			Cursor.lockState = CursorLockMode.None;
 			Cursor.visible = true;
-			I.field.ActivateInputField();
-			if (EventSystem.current != null)
+			if (!GameInput.UsingPad)
+			{
+				I.field.ActivateInputField();
+			}
+			if (EventSystem.current != null && !GameInput.UsingPad)
 			{
 				EventSystem.current.SetSelectedGameObject(I.field.gameObject);
 			}
@@ -62,19 +65,47 @@ namespace BlightedHorizon
 			canvasScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
 			canvasScaler.referenceResolution = new Vector2(1920f, 1080f);
 			gameObject.AddComponent<GraphicRaycaster>();
-			root = UI.Panel(transform, "Serrure à code", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(520f, 260f), UI.PanelColor);
-			title = UI.Label(root, "Titre", "", 30f, UI.Ink, new Vector2(0f, -24f), new Vector2(480f, 50f), TextAlignmentOptions.Top);
-			field = UI.Input(root, "Code", "", new Vector2(0f, -20f), new Vector2(260f, 64f));
+			root = UI.Panel(transform, "Serrure à code", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(440f, 610f), UI.PanelColor);
+			title = UI.Label(root, "Titre", "", 30f, UI.Ink, new Vector2(20f, -24f), new Vector2(400f, 50f), TextAlignmentOptions.Top);
+			field = UI.Input(root, "Code", "", new Vector2(90f, -84f), new Vector2(260f, 64f));
 			field.characterLimit = 4;
 			field.contentType = TMP_InputField.ContentType.Pin;
 			field.onSubmit.AddListener((string _) =>
 			{
 				Submit();
 			});
-			UI.Button(root, "Valider", "VALIDER", new Vector2(-90f, -90f), new Vector2(170f, 54f), primary: true, Submit);
-			UI.Button(root, "Annuler", "ANNULER", new Vector2(90f, -90f), new Vector2(170f, 54f), primary: false, Close);
+			// pavé de chiffres : le code se tape aussi à la souris et à la manette
+			string[] keys = new string[12] { "1", "2", "3", "4", "5", "6", "7", "8", "9", "EFF.", "0", "OK" };
+			for (int i = 0; i < 12; i++)
+			{
+				string key = keys[i];
+				UI.Button(root, "Touche " + key, key, new Vector2(65f + i % 3 * 108f, -172f - i / 3 * 86f), new Vector2(98f, 76f), key == "OK", () =>
+				{
+					Press(key);
+				});
+			}
+			UI.Button(root, "Annuler", "ANNULER", new Vector2(65f, -528f), new Vector2(314f, 54f), primary: false, Close);
 			root.gameObject.SetActive(value: false);
 		}
+
+		private void Press(string key)
+		{
+			if (key == "OK")
+			{
+				Submit();
+			}
+			else if (key == "EFF.")
+			{
+				field.text = (field.text.Length > 0) ? field.text.Substring(0, field.text.Length - 1) : "";
+			}
+			else if (field.text.Length < 4)
+			{
+				field.text += key;
+			}
+		}
+
+		/// <summary>Chiffres déjà tapés (essai automatique de la manette).</summary>
+		public static int Typed => Open ? I.field.text.Length : 0;
 
 		private void Submit()
 		{
@@ -99,7 +130,7 @@ namespace BlightedHorizon
 
 		private void Update()
 		{
-			if (Open && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+			if (Open && GameInput.Down(Act.Back))
 			{
 				Close();
 			}

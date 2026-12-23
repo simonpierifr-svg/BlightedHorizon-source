@@ -51,14 +51,54 @@ namespace BlightedHorizon.Tests
 					HandGrip.Hold(s, target, axis, back, 0.016f, 1f);
 				}
 				Vector3 c = wr.position + wr.rotation * (s.center - s.back * 0.001f);
+				Vector3 local = new Vector3(-0.015f, 0.11f, 0.01f);
 				Assert.That((c - target).magnitude, Is.LessThan(0.002f));
 				Assert.That(Vector3.Angle(wr.rotation * s.axis, axis), Is.LessThan(0.5f));
+				// corde de l'arc : c'est le creux des doigts, et non le centre du poing, qui vient sur la cible
+				for (int i = 0; i < 3; i++)
+				{
+					HandGrip.HoldAt(s, local, target, axis, back, 1f, Vector3.down, 1f);
+				}
+				Assert.That((wr.position + wr.rotation * local - target).magnitude, Is.LessThan(0.002f));
 				Assert.That(Vector3.Distance(sh.position, el.position), Is.EqualTo(0.347f).Within(0.001f));
 				Assert.That(Vector3.Distance(el.position, wr.position), Is.EqualTo(0.246f).Within(0.001f));
 			}
 			finally
 			{
 				Object.DestroyImmediate(root.gameObject);
+			}
+		}
+
+		[Test]
+		public void Closest_FindsNearestPointOfTriangle()
+		{
+			Vector3 a = Vector3.zero, b = Vector3.right, c = Vector3.up;
+			Assert.That((HandGrip.Closest(new Vector3(0.2f, 0.3f, 0.7f), a, b, c) - new Vector3(0.2f, 0.3f, 0f)).magnitude, Is.LessThan(1e-4f));
+			Assert.That((HandGrip.Closest(new Vector3(-1f, -2f, 0f), a, b, c) - a).magnitude, Is.LessThan(1e-4f));
+			Assert.That((HandGrip.Closest(new Vector3(1f, 1f, 0f), a, b, c) - new Vector3(0.5f, 0.5f, 0f)).magnitude, Is.LessThan(1e-4f));
+		}
+
+		// chaque arme à feu a ses doigts réglés, les deux mains comprises, et aucune phalange ne dépasse son amplitude
+		[Test]
+		public void HandPoses_CoverEveryGun()
+		{
+			foreach (ItemDef d in Items.All)
+			{
+				if (d.kind != ItemKind.Gun)
+				{
+					continue;
+				}
+				HandPoses.Entry e = HandPoses.For(d.id);
+				Assert.That(e, Is.Not.Null, d.id);
+				Assert.That(e.hasLeft, Is.True, d.id);
+				foreach (HandPose p in new HandPose[2] { e.right, e.left })
+				{
+					Assert.That(p.bend.Length, Is.EqualTo(12), d.id);
+					for (int i = 0; i < 12; i++)
+					{
+						Assert.That(p.bend[i], Is.InRange(0f, HandGrip.MaxBend[i % 3] * 1.13f), d.id + " " + i);
+					}
+				}
 			}
 		}
 	}

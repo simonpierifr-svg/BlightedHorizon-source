@@ -53,6 +53,12 @@ namespace BlightedHorizon
                 else if (a[i] == "-trace-icones") IconFactory.Trace = true;
                 else if (a[i] == "-etapes-arc") etapesArc = true;
                 else if (a[i] == "-planche-mains" && more) mains = a[i + 1];
+                else if (a[i] == "-essais-mains" && more) essais = File.ReadAllLines(a[i + 1]);
+                else if (a[i] == "-essais-visee") essaisVisee = true;
+                else if (a[i] == "-vues-mains") vuesMains = true;
+                else if (a[i] == "-regler-doigts") reglerDoigts = true;
+                else if (a[i] == "-essai-manette") essaiManette = true;
+                else if (a[i] == "-infecte") infecte = true;
                 else if (a[i] == "-photo" && more) photo = (int)F(a[i + 1]);
                 else if (a[i] == "-pos" && more) { var q = a[i + 1].Split(','); tp = new Vector2(F(q[0]), F(q[1])); hasTp = true; }
                 else if (a[i] == "-interieur" && more) { var q = a[i + 1].Split(':'); interieur = (int)F(q[0]); if (q.Length > 1) intCoin = (int)F(q[1]); }
@@ -114,6 +120,48 @@ namespace BlightedHorizon
         }
         // planche de contrôle des prises en main : une vignette par objet, plus une en visée pour les armes.
         // Le décor lointain est coupé (plan de coupe à 3 m) pour que chaque image se calcule vite.
+        static string[] essais;
+        static bool essaisVisee;
+        static bool reglerDoigts;
+        static bool essaiManette, infecte;
+
+        // « fa=0,1,0 fr=0.02 » → réglages d'un essai
+        static System.Collections.Generic.Dictionary<string, float[]> LireEssai(string ligne)
+        {
+            var r = new System.Collections.Generic.Dictionary<string, float[]>();
+            foreach (string m in ligne.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                int e = m.IndexOf('=');
+                if (e > 0) r[m.Substring(0, e)] = Array.ConvertAll(m.Substring(e + 1).Split(','), x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture));
+            }
+            return r;
+        }
+
+        // -vues-mains : à côté de la vue du joueur, la même prise vue de gauche, de dessous-devant et de droite
+        static bool vuesMains;
+        static readonly Vector3[] Vues = { new Vector3(-0.42f, 0.02f, -0.06f), new Vector3(-0.24f, -0.26f, 0.3f), new Vector3(0.42f, 0.04f, -0.08f) };
+        readonly Camera[] camMains = new Camera[3];
+
+        void PlacerVues(ViewModel vm, int w, int h)
+        {
+            var main = Camera.main;
+            if (vm == null || main == null) return;
+            Vector3 but = (vm.HeldPoint(true) + vm.HeldPoint(false)) * 0.5f;
+            for (int v = 0; v < 3; v++)
+            {
+                if (camMains[v] == null)
+                {
+                    var c = new GameObject("Vue des mains " + v).AddComponent<Camera>();
+                    c.gameObject.AddComponent<HDAdditionalCameraData>();
+                    c.nearClipPlane = 0.02f; c.farClipPlane = 3f; c.fieldOfView = 48f; c.cullingMask = main.cullingMask;
+                    c.targetTexture = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                    camMains[v] = c;
+                }
+                Vector3 p = but + main.transform.TransformVector(Vues[v]);
+                camMains[v].transform.SetPositionAndRotation(p, Quaternion.LookRotation(but - p, main.transform.up));
+            }
+        }
+
         IEnumerator PlancheMains()
         {
             var ids = new System.Collections.Generic.List<string>();
@@ -123,6 +171,12 @@ namespace BlightedHorizon
                     bool gun = d.kind == ItemKind.Gun;
                     if (mains != "tout" && Array.IndexOf(mains.Split(','), d.id) < 0 && !(gun && Array.IndexOf(mains.Split(','), "armes") >= 0)) continue;
                     ids.Add(d.id);
+                    if (essais != null)
+                    {
+                        // -essais-mains : le même objet avec chaque jeu de réglages du fichier, sans les étapes de rechargement
+                        for (int v = 0; v < essais.Length; v++) if (essais[v].Trim().Length > 0) { ids.Add(d.id + "@" + v); if (gun && essaisVisee) ids.Add(d.id + "@" + v + "+"); }
+                        continue;
+                    }
                     // -diag-flamme : le même objet avec un seul réglage changé à la fois
                     if (diagFlamme) for (int v = 1; v <= 6; v++) ids.Add(d.id + "!" + v);
                     if (gun)
@@ -141,10 +195,11 @@ namespace BlightedHorizon
             foreach (var cv in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) cv.enabled = false;
             foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type != LightType.Directional) l.enabled = false;
             pl.SetLook(300f, -8f);
-            const int W = 480, H = 270, C = 4, R = 5;
+            int W = vuesMains ? 640 : 480, H = vuesMains ? 360 : 270, C = 4, R = vuesMains ? 4 : 5;
             Texture2D sheet = null;
             var idx = new System.Text.StringBuilder();
             int page = 0;
+            HandPoses regles = ScriptableObject.CreateInstance<HandPoses>();
             inv.selected = 0;
             for (int k = 0; k < ids.Count; k++)
             {
@@ -153,7 +208,10 @@ namespace BlightedHorizon
                 bool aim = ids[k].EndsWith("+");
                 int variant = 0;
                 if (id.Contains("!")) { variant = int.Parse(id.Substring(id.IndexOf('!') + 1)); id = id.Substring(0, id.IndexOf('!')); }
-                bool same = aim || cut.Length > 1 || variant > 0;
+                bool essai = id.Contains("@");
+                ViewModel.Essai = null;
+                if (essai) { ViewModel.Essai = LireEssai(essais[int.Parse(id.Substring(id.IndexOf('@') + 1))]); id = id.Substring(0, id.IndexOf('@')); }
+                bool same = aim || cut.Length > 1 || variant > 0 || essai;
                 if (diagFlamme) VarianteFlamme(variant);
                 ViewModel.TestReload = cut.Length > 1 ? float.Parse(cut[1], System.Globalization.CultureInfo.InvariantCulture) : -1f;
                 ItemDef d = Items.Get(id);
@@ -163,21 +221,38 @@ namespace BlightedHorizon
                     if (d.kind == ItemKind.Gun && pt != null) pt.TestLoad(id, d.ammo);
                 }
                 PlayerTools.ForceAim = aim;
-                for (int f = 0; f < (same ? 6 : 7) + (diagFlamme ? 6 : 0); f++) { if (Camera.main != null) Camera.main.farClipPlane = variant == 5 ? 3000f : 3f; yield return null; }
+                for (int f = 0; f < (same ? 6 : 7) + (diagFlamme ? 6 : 0); f++) { if (vuesMains) PlacerVues(FindFirstObjectByType<ViewModel>(), W, H); if (Camera.main != null) Camera.main.farClipPlane = variant == 5 ? 3000f : 3f; yield return null; }
+                if (reglerDoigts && !same)
+                {
+                    // doigts refermés sur le vrai maillage, puis quelques images avec cette prise
+                    var vmr = FindFirstObjectByType<ViewModel>();
+                    if (vmr != null)
+                    {
+                        vmr.ForgetFingers(); yield return null; yield return new WaitForEndOfFrame();
+                        float t0 = Time.realtimeSinceStartup;
+                        var pose = vmr.FitFingers(id);
+                        if (pose != null) { regles.entries.Add(pose); File.WriteAllText(Path.Combine(dir, "doigts.json"), JsonUtility.ToJson(regles, true)); }
+                        Log("doigts " + id + (pose == null ? " : sans réglage" : " paume=" + pose.right.palm.ToString("F3") + "/" + pose.left.palm.ToString("F3") + " pouce=" + pose.right.thumb.ToString("F2") + "/" + pose.left.thumb.ToString("F2")) + " en " + ((Time.realtimeSinceStartup - t0) * 1000f).ToString("F0") + " ms");
+                        for (int f = 0; f < 4; f++) { if (vuesMains) PlacerVues(vmr, W, H); yield return null; }
+                    }
+                }
                 yield return new WaitForEndOfFrame();
                 var full = ScreenCapture.CaptureScreenshotAsTexture();
                 var rt = RenderTexture.GetTemporary(W, H, 0, RenderTextureFormat.ARGB32);
                 Graphics.Blit(full, rt);
                 Destroy(full);
                 if (sheet == null) { sheet = new Texture2D(W * C, H * R, TextureFormat.RGB24, false); idx.AppendLine("page " + page); }
-                int n = k % (C * R);
+                int par = vuesMains ? R : C * R, n = k % par, col = vuesMains ? 0 : n % C, lig = vuesMains ? n : n / C;
                 var prev = RenderTexture.active; RenderTexture.active = rt;
-                sheet.ReadPixels(new Rect(0, 0, W, H), n % C * W, (R - 1 - n / C) * H);
+                sheet.ReadPixels(new Rect(0, 0, W, H), col * W, (R - 1 - lig) * H);
+                for (int v = 0; vuesMains && v < 3; v++)
+                    if (camMains[v] != null) { RenderTexture.active = camMains[v].targetTexture; sheet.ReadPixels(new Rect(0, 0, W, H), (v + 1) * W, (R - 1 - lig) * H); }
                 RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt);
                 var vm = FindFirstObjectByType<ViewModel>();
                 idx.AppendLine(n + " " + ids[k] + (vm != null ? " " + vm.GripInfo : ""));
+                if (vm != null && !same && d.kind == ItemKind.Gun) idx.AppendLine("   " + vm.Profile());
                 Log("prise " + ids[k] + " t=" + Time.realtimeSinceStartup.ToString("0.0"));
-                if (n == C * R - 1 || k == ids.Count - 1)
+                if (n == par - 1 || k == ids.Count - 1)
                 {
                     sheet.Apply();
                     File.WriteAllBytes(Path.Combine(dir, "mains_" + page + ".png"), sheet.EncodeToPNG());
@@ -730,6 +805,23 @@ namespace BlightedHorizon
                 Masquer();
                 float tA = Time.realtimeSinceStartup;
                 while (Time.realtimeSinceStartup - tA < 12f) yield return null;
+            }
+            if (essaiManette) { yield return EssaiManette.Lancer(Log, dir); count = 0; }
+            if (infecte && GameManager.I != null && GameManager.I.LocalPlayer != null && NetBoot.I != null)
+            {
+                // un infecté immobile à 2 m, face au joueur
+                Transform ct = GameManager.I.LocalPlayer.transform;
+                Vector3 pi = ct.position + Quaternion.Euler(0f, GameManager.I.LocalPlayer.Yaw, 0f) * new Vector3(0.35f, 0f, 2f);
+                var st = GameManager.I.LocalPlayer.GetComponent<PlayerStats>(); if (st != null) st.invincible = true;
+                var inf = NetBoot.I.SpawnInfected(false, pi);
+                for (int f = 0; f < 20; f++) yield return null;
+                if (inf != null)
+                {
+                    inf.enabled = false;
+                    var ag = inf.GetComponent<UnityEngine.AI.NavMeshAgent>(); if (ag != null) ag.enabled = false;
+                    inf.transform.SetPositionAndRotation(new Vector3(pi.x, inf.transform.position.y, pi.z), Quaternion.Euler(0f, GameManager.I.LocalPlayer.Yaw + 180f, 0f));
+                    Log("infecté posé en " + inf.transform.position.ToString("F1"));
+                }
             }
             if (planche) { try { Planche(); } catch (System.Exception e) { Log("planche : " + e.Message); } }
             if (!string.IsNullOrEmpty(mains)) { yield return PlancheMains(); count = 0; }

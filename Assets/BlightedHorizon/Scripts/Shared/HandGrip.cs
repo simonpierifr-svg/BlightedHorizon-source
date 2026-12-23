@@ -24,6 +24,13 @@ namespace BlightedHorizon
 			public Quaternion[][] open = new Quaternion[5][];
 			public Quaternion[][] fist = new Quaternion[5][];
 			public bool ok;
+			// doigts dépliés dans l'axe de la main et charnière de chaque phalange, dans le repère de son os parent :
+			// la flexion est une vraie rotation de charnière, sans la torsion qu'ajoutait le mélange main ouverte / poing
+			public Quaternion[][] straight = new Quaternion[5][];
+			public Vector3[][] hinge = new Vector3[5][];
+			public bool hinged;
+			// axe du dos de la main dans le repère de l'os qui porte l'index (écartement latéral)
+			public Vector3 lateral;
 			// décalage d'épaule en cours (voir Shift)
 			public bool shifted;
 			public Vector3 shiftBase;
@@ -68,6 +75,7 @@ namespace BlightedHorizon
 		public int CaptureOpenFromBindPose(SkinnedMeshRenderer[] smrs)
 		{
 			var world = new System.Collections.Generic.Dictionary<Transform, Quaternion>();
+			var place = new System.Collections.Generic.Dictionary<Transform, Vector3>();
 			foreach (SkinnedMeshRenderer smr in smrs)
 			{
 				if (smr == null || smr.sharedMesh == null)
@@ -80,7 +88,9 @@ namespace BlightedHorizon
 				{
 					if (bones[i] != null && !world.ContainsKey(bones[i]))
 					{
-						world[bones[i]] = bp[i].inverse.rotation;
+						Matrix4x4 m = bp[i].inverse;
+						world[bones[i]] = m.rotation;
+						place[bones[i]] = m.GetColumn(3);
 					}
 				}
 			}
@@ -103,8 +113,258 @@ namespace BlightedHorizon
 						}
 					}
 				}
+				Straighten(s, world, place);
 			}
 			return n;
+		}
+
+		// amplitude de chaque phalange poing serré, et écart latéral naturel de chaque doigt (degrés)
+		public static readonly float[] MaxBend = new float[3] { 78f, 100f, 62f };
+		private static readonly float[] Fan = new float[5] { 0f, 4f, 0f, -3f, -7f };
+
+		private static void Straighten(Side s, System.Collections.Generic.Dictionary<Transform, Quaternion> world, System.Collections.Generic.Dictionary<Transform, Vector3> place)
+		{
+			s.hinged = false;
+			if (s.wrist == null || s.fingers[1] == null || s.fingers[1][0] == null || s.fingers[4][0] == null || !place.ContainsKey(s.wrist) || !place.ContainsKey(s.fingers[1][0]) || !place.ContainsKey(s.fingers[4][0]))
+			{
+				return;
+			}
+			Vector3 index = place[s.fingers[1][0]];
+			Vector3 pinky = place[s.fingers[4][0]];
+			Vector3 f = ((index + pinky) * 0.5f - place[s.wrist]).normalized;
+			Vector3 bk = Vector3.Cross((index - pinky).normalized, f).normalized * s.sign;
+			for (int i = 1; i < 5; i++)
+			{
+				s.straight[i] = new Quaternion[3];
+				s.hinge[i] = new Vector3[3];
+				Vector3 fi = Quaternion.AngleAxis(Fan[i] * -s.sign, bk) * f;
+				Vector3 h = Vector3.Cross(bk, fi).normalized;
+				Transform t = s.fingers[i][0];
+				if (t == null || t.parent == null || !world.TryGetValue(t.parent, out Quaternion parent))
+				{
+					return;
+				}
+				if (i == 1)
+				{
+					s.lateral = Quaternion.Inverse(parent) * bk;
+				}
+				for (int j = 0; j < 3; j++)
+				{
+					if (s.fingers[i][j] == null || !world.TryGetValue(s.fingers[i][j], out Quaternion q))
+					{
+						return;
+					}
+					// l'os d'une phalange est dirigé selon son axe Y
+					Quaternion n = Quaternion.FromToRotation(q * Vector3.up, fi) * q;
+					s.straight[i][j] = Quaternion.Inverse(parent) * n;
+					s.hinge[i][j] = Quaternion.Inverse(parent) * h;
+					parent = n;
+				}
+			}
+			s.hinged = true;
+		}
+
+		private static Quaternion Bent(Side s, int i, int j, float angle)
+		{
+			return Quaternion.AngleAxis(angle, s.hinge[i][j]) * s.straight[i][j];
+		}
+
+		// longueur de la dernière phalange, de l'os au bout de la pulpe
+		private const float TipLength = 0.021f;
+		private const float FingerRadius = 0.0085f;
+		private const float PalmRadius = 0.0165f;
+
+		/// <summary>
+		/// Referme la main déjà placée par Hold sur de vrais triangles (repère monde) : la paume avance jusqu'au contact,
+		/// puis chaque phalange plie jusqu'à toucher. Les segments sont l'autre main (paires de points, rayon d'un doigt).
+		/// </summary>
+		public static HandPose Fit(Side s, System.Collections.Generic.List<Vector3> tris, System.Collections.Generic.List<Vector3> segments, bool movePalm, float palm = 0f)
+		{
+			HandPose o = new HandPose();
+			if (!s.ok || !s.hinged)
+			{
+				return o;
+			}
+			Vector3 bk = (s.wrist.rotation * s.back).normalized;
+			o.palm = palm;
+			Vector3 off = bk * palm;
+			if (movePalm)
+			{
+				float d = 0.05f;
+				for (; d > -0.09f; d -= 0.001f)
+				{
+					bool hit = false;
+					for (int i = 1; i < 5 && !hit; i++)
+					{
+						Vector3 k = s.fingers[i][0].position;
+						for (float u = 0.45f; u < 1.01f && !hit; u += 0.18f)
+						{
+							hit = Near(Vector3.Lerp(s.wrist.position, k, u) + bk * d, tris, segments, PalmRadius);
+						}
+					}
+					if (hit)
+					{
+						break;
+					}
+				}
+				if (d > -0.09f)
+				{
+					o.palm = d;
+				}
+				off = bk * o.palm;
+			}
+			for (int i = 1; i < 5; i++)
+			{
+				bool[] stop = new bool[3];
+				float[] a = new float[3];
+				for (int step = 0; step <= 60 && !(stop[0] && stop[1] && stop[2]); step++)
+				{
+					for (int j = 0; j < 3; j++)
+					{
+						if (!stop[j])
+						{
+							a[j] = MaxBend[j] * 1.12f * step / 60f;
+						}
+						s.fingers[i][j].localRotation = Bent(s, i, j, a[j]);
+					}
+					for (int j = 2; j >= 0; j--)
+					{
+						Vector3 p = s.fingers[i][j].position;
+						Vector3 q = (j < 2) ? s.fingers[i][j + 1].position : (p + s.fingers[i][j].up * TipLength);
+						bool hit = false;
+						for (float u = (j == 0) ? 0.5f : 0.3f; u < 1.01f && !hit; u += 0.23f)
+						{
+							hit = Near(Vector3.Lerp(p, q, u) + off, tris, segments, FingerRadius);
+						}
+						if (hit)
+						{
+							// une phalange qui touche bloque aussi celles qui la portent
+							for (int m = 0; m <= j; m++)
+							{
+								stop[m] = true;
+							}
+							break;
+						}
+					}
+				}
+				for (int j = 0; j < 3; j++)
+				{
+					o.bend[(i - 1) * 3 + j] = a[j];
+				}
+			}
+			o.thumb = 0.55f;
+			for (int step = 0; step <= 30; step++)
+			{
+				float k = step / 30f;
+				for (int j = 0; j < 3; j++)
+				{
+					if (s.fingers[0][j] != null)
+					{
+						s.fingers[0][j].localRotation = Quaternion.SlerpUnclamped(s.open[0][j], s.fist[0][j], k);
+					}
+				}
+				Transform t2 = s.fingers[0][1];
+				Transform t3 = s.fingers[0][2];
+				if (t2 == null || t3 == null)
+				{
+					break;
+				}
+				bool hit = false;
+				for (float u = 0.4f; u < 1.01f && !hit; u += 0.3f)
+				{
+					hit = Near(Vector3.Lerp(t2.position, t3.position, u) + off, tris, segments, FingerRadius) || Near(t3.position + t3.up * (TipLength * u) + off, tris, segments, FingerRadius);
+				}
+				if (hit)
+				{
+					o.thumb = k;
+					break;
+				}
+			}
+			return o;
+		}
+
+		private static bool Near(Vector3 p, System.Collections.Generic.List<Vector3> tris, System.Collections.Generic.List<Vector3> segments, float radius)
+		{
+			float r2 = radius * radius;
+			for (int i = 0; i + 2 < tris.Count; i += 3)
+			{
+				if ((Closest(p, tris[i], tris[i + 1], tris[i + 2]) - p).sqrMagnitude < r2)
+				{
+					return true;
+				}
+			}
+			for (int i = 0; segments != null && i + 1 < segments.Count; i += 2)
+			{
+				Vector3 ab = segments[i + 1] - segments[i];
+				float t = Mathf.Clamp01(Vector3.Dot(p - segments[i], ab) / Mathf.Max(1e-8f, ab.sqrMagnitude));
+				float r = radius + FingerRadius;
+				if ((segments[i] + ab * t - p).sqrMagnitude < r * r)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/// <summary>Point d'un triangle le plus proche de p.</summary>
+		public static Vector3 Closest(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
+		{
+			Vector3 ab = b - a;
+			Vector3 ac = c - a;
+			Vector3 ap = p - a;
+			float d1 = Vector3.Dot(ab, ap);
+			float d2 = Vector3.Dot(ac, ap);
+			if (d1 <= 0f && d2 <= 0f)
+			{
+				return a;
+			}
+			Vector3 bp = p - b;
+			float d3 = Vector3.Dot(ab, bp);
+			float d4 = Vector3.Dot(ac, bp);
+			if (d3 >= 0f && d4 <= d3)
+			{
+				return b;
+			}
+			float vc = d1 * d4 - d3 * d2;
+			if (vc <= 0f && d1 >= 0f && d3 <= 0f)
+			{
+				return a + ab * (d1 / Mathf.Max(1e-12f, d1 - d3));
+			}
+			Vector3 cp = p - c;
+			float d5 = Vector3.Dot(ab, cp);
+			float d6 = Vector3.Dot(ac, cp);
+			if (d6 >= 0f && d5 <= d6)
+			{
+				return c;
+			}
+			float vb = d5 * d2 - d1 * d6;
+			if (vb <= 0f && d2 >= 0f && d6 <= 0f)
+			{
+				return a + ac * (d2 / Mathf.Max(1e-12f, d2 - d6));
+			}
+			float va = d3 * d6 - d5 * d4;
+			if (va <= 0f && d4 - d3 >= 0f && d5 - d6 >= 0f)
+			{
+				return b + (c - b) * ((d4 - d3) / Mathf.Max(1e-12f, d4 - d3 + (d5 - d6)));
+			}
+			float n = 1f / Mathf.Max(1e-12f, va + vb + vc);
+			return a + ab * (vb * n) + ac * (vc * n);
+		}
+
+		/// <summary>Os des doigts (paires de points), pour que l'autre main les évite.</summary>
+		public static void Segments(Side s, System.Collections.Generic.List<Vector3> into)
+		{
+			for (int i = 1; i < 5; i++)
+			{
+				into.Add(s.wrist.position);
+				into.Add(s.fingers[i][0].position);
+				for (int j = 0; j < 3; j++)
+				{
+					Vector3 p = s.fingers[i][j].position;
+					into.Add(p);
+					into.Add((j < 2) ? s.fingers[i][j + 1].position : (p + s.fingers[i][j].up * TipLength));
+				}
+			}
 		}
 
 		private static void CaptureSide(Side s, Transform[] all, string suf, bool openPose)
@@ -202,15 +462,24 @@ namespace BlightedHorizon
 		}
 
 		// referme les doigts : k = 0 main ouverte, 1 poing serré (par doigt, pouce en premier)
-		public static void Curl(Side s, float[] k, float weight)
+		// pose, poseW : doigts réglés sur l'objet tenu, et leur part ; open : main qui s'ouvre (0 à 1)
+		public static void Curl(Side s, float[] k, float weight, HandPose pose = null, float poseW = 0f, float open = 0f)
 		{
 			if (!s.ok || weight <= 0f)
 			{
 				return;
 			}
+			if (pose == null)
+			{
+				poseW = 0f;
+			}
 			for (int i = 0; i < 5; i++)
 			{
 				float ki = k[Mathf.Min(i, k.Length - 1)];
+				if (i == 0 && poseW > 0f)
+				{
+					ki = Mathf.Lerp(ki, pose.thumb * (1f - open), poseW);
+				}
 				for (int j = 0; j < 3; j++)
 				{
 					Transform t = s.fingers[i][j];
@@ -218,7 +487,24 @@ namespace BlightedHorizon
 					{
 						// l'index peut avoir une valeur par phalange (doigt le long du pontet)
 						float kj = (i == 1 && k.Length > 5 + j) ? k[5 + j] : ki;
-						Quaternion want = Quaternion.SlerpUnclamped(s.open[i][j], s.fist[i][j], kj);
+						Quaternion want;
+						if (i > 0 && s.hinged)
+						{
+							float a = kj * MaxBend[j];
+							if (poseW > 0f)
+							{
+								a = Mathf.Lerp(a, pose.bend[(i - 1) * 3 + j] * (1f - open), poseW);
+							}
+							want = Bent(s, i, j, a);
+							if (i == 1 && j == 0 && poseW > 0f && pose.lift != 0f)
+							{
+								want = Quaternion.AngleAxis(-s.sign * pose.lift * poseW * (1f - open), s.lateral) * want;
+							}
+						}
+						else
+						{
+							want = Quaternion.SlerpUnclamped(s.open[i][j], s.fist[i][j], kj);
+						}
 						t.localRotation = Quaternion.Slerp(t.localRotation, want, weight);
 					}
 				}
@@ -252,6 +538,30 @@ namespace BlightedHorizon
 			Quaternion animHand = s.wrist.rotation;
 			Vector3 animWrist = s.wrist.position;
 			TwoBone(s, Vector3.Lerp(animWrist, wristPos, weight), Quaternion.Slerp(animHand, hand, weight), poleHint, poleW);
+		}
+
+		/// <summary>Creux du crochet formé par index, majeur et annulaire repliés (repère du poignet) : c'est là que passe la corde.</summary>
+		public static Vector3 Hook(Side s)
+		{
+			Vector3 sum = Vector3.zero;
+			for (int i = 1; i < 4; i++)
+			{
+				Vector3 p = s.fingers[i][2].position;
+				Vector3 inner = (s.fingers[i][1].position - p).normalized + s.fingers[i][2].up;
+				sum += p + ((inner.sqrMagnitude > 1e-4f) ? inner.normalized : (s.wrist.rotation * -s.back)) * (FingerRadius + 0.002f);
+			}
+			return Quaternion.Inverse(s.wrist.rotation) * (sum / 3f - s.wrist.position);
+		}
+
+		/// <summary>Comme Hold, mais c'est le point local du poignet donné qui vient sur la cible.</summary>
+		public static void HoldAt(Side s, Vector3 local, Vector3 point, Vector3 axis, Vector3 back, float weight, Vector3 poleHint, float poleW)
+		{
+			if (!s.ok || weight <= 0f)
+			{
+				return;
+			}
+			Quaternion hand = Quaternion.LookRotation(axis, Vector3.ProjectOnPlane(back, axis)) * Quaternion.Inverse(Quaternion.LookRotation(s.axis, s.back));
+			Hold(s, point + hand * (s.center - local), axis, back, 0.015f, weight, poleHint, poleW);
 		}
 
 		private static void TwoBone(Side s, Vector3 target, Quaternion handRot, Vector3 poleHint, float poleW)
