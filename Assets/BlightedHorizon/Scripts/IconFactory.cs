@@ -9,7 +9,8 @@ namespace BlightedHorizon
 	{
 		private static readonly Dictionary<string, Texture2D> cache = new Dictionary<string, Texture2D>();
 
-		private const int Size = 192;
+		// côté des icônes en pixels (agrandi seulement par le codex)
+		internal static int Taille = 192;
 
 		private const int Layer = 31;
 
@@ -78,6 +79,16 @@ namespace BlightedHorizon
 			{ "excavatrice", "bh_pupitre" },
 			{ "table_cartes", "round_wooden_table_01" }
 		};
+
+		/// Modèle 3D photographié pour l'icône d'un objet, ou null si l'icône est un simple médaillon dessiné.
+		internal static string ModelOf(string id)
+		{
+			if (PropLibrary.Has("bh_" + id))
+			{
+				return "bh_" + id;
+			}
+			return Models.TryGetValue(id, out var m) ? m : null;
+		}
 
 		private static bool prewarmed;
 
@@ -366,7 +377,7 @@ namespace BlightedHorizon
 			gameObject5.transform.rotation = Quaternion.Euler(25f, -150f, 0f);
 			i = (gameObject5.layer = 31);
 			gameObject4.layer = i;
-			RenderTexture rt = RenderTexture.GetTemporary(192, 192, 24, RenderTextureFormat.ARGB32);
+			RenderTexture rt = RenderTexture.GetTemporary(Taille, Taille, 24, RenderTextureFormat.ARGB32);
 			cam.targetTexture = rt;
 			Texture2D texture2D = null;
 			try
@@ -386,21 +397,21 @@ namespace BlightedHorizon
 				{
 					array[i].enabled = true;
 				}
-				texture2D = new Texture2D(192, 192, TextureFormat.RGBA32, mipChain: false);
+				texture2D = new Texture2D(Taille, Taille, TextureFormat.RGBA32, mipChain: false);
 				Color32[] array6 = new Color32[array4.Length];
 				bool flag2 = false;
-				for (int l = 0; l < 192; l++)
+				for (int l = 0; l < Taille; l++)
 				{
-					for (int m = 0; m < 192; m++)
+					for (int m = 0; m < Taille; m++)
 					{
-						int num6 = l * 192 + m;
+						int num6 = l * Taille + m;
 						float num7 = Mathf.Clamp01(((float)Mathf.Max(Mathf.Abs(array4[num6].r - array5[num6].r), Mathf.Max(Mathf.Abs(array4[num6].g - array5[num6].g), Mathf.Abs(array4[num6].b - array5[num6].b))) / 255f - 0.025f) * 9f);
 						if (num7 > 0.5f)
 						{
 							flag2 = true;
 						}
-						float num8 = (float)l / 191f;
-						float num9 = (float)m / 191f - 0.5f;
+						float num8 = (float)l / (Taille - 1f);
+						float num9 = (float)m / (Taille - 1f) - 0.5f;
 						float num10 = num8 - 0.5f;
 						float num11 = Mathf.Sqrt(num9 * num9 + num10 * num10);
 						Color color = Color.Lerp(Color.Lerp(new Color(0.24f, 0.25f, 0.25f), new Color(0.11f, 0.15f, 0.21f), num8) * (1.12f - 0.55f * num11 * num11) + new Color(0.05f, 0.05f, 0.05f) * Mathf.Clamp01(1f - num11 * 2.2f), array4[num6], num7);
@@ -431,8 +442,8 @@ namespace BlightedHorizon
 				cam.Render();
 				RenderTexture active = RenderTexture.active;
 				RenderTexture.active = rt;
-				Texture2D texture2D2 = new Texture2D(192, 192, TextureFormat.RGBA32, mipChain: false);
-				texture2D2.ReadPixels(new Rect(0f, 0f, 192f, 192f), 0, 0);
+				Texture2D texture2D2 = new Texture2D(Taille, Taille, TextureFormat.RGBA32, mipChain: false);
+				texture2D2.ReadPixels(new Rect(0f, 0f, Taille, Taille), 0, 0);
 				texture2D2.Apply();
 				RenderTexture.active = active;
 				Color32[] pixels = texture2D2.GetPixels32();
