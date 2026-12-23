@@ -84,7 +84,7 @@ namespace BlightedHorizon
 					gameObject2.transform.SetParent(gameObject.transform, worldPositionStays: false);
 				}
 			}
-			else if (((id != "torche") & flag2) && PropLibrary.Has("bh_" + id))
+			else if (((id != "torche") & flag2) && !ArrowModel.Is(id) && PropLibrary.Has("bh_" + id))
 			{
 				gameObject = Prop("bh_" + id);
 				Vector3 vector = PropLibrary.NativeDims("bh_" + id);
@@ -136,16 +136,34 @@ namespace BlightedHorizon
 					gameObject = Prop("sledgehammer_01");
 					num = 0.9f;
 					break;
+				case "arc":
+					// origine au centre de la poignée, +Z vers la cible : pas d'alignement automatique
+					gameObject = BowModel.Create().gameObject;
+					num = 0f;
+					break;
+				case "fleche":
+				case "fleche_os":
+				case "fleche_feu":
+					gameObject = Weapon(id);
+					num = ArrowModel.Total;
+					break;
 				case "arbalete":
+					// origine au centre de la poignée, comme pour l'arc
+					gameObject = new GameObject("Arbalète tenue");
+					CrossbowModel.Create(gameObject.transform).transform.localPosition = -CrossbowShape.Grip;
+					num = 0f;
+					break;
+				case "carreau":
+					gameObject = Weapon(id);
+					num = ArrowModel.BoltTotal;
+					break;
 				case "fusil_a_pompe":
 				case "fusil_chasse":
 				case "fusil_assaut":
-				case "arc":
 				case "fusil_pompe":
 					gameObject = Weapon(id);
 					num = id switch
 					{
-						"arc" => 1.2f, 
 						"fusil_assaut" => 0.88f, 
 						"fusil_a_pompe" => 1f, 
 						"fusil_pompe" => 1.05f, 
@@ -185,6 +203,34 @@ namespace BlightedHorizon
 				case "trousse":
 					gameObject = Prop("medical_box");
 					num = 0.26f;
+					break;
+				case "carburant":
+				{
+					// jerrican porté par la barre du milieu : l'origine est au creux de la poignée, bec vers l'avant
+					GameObject can = Prop("metal_jerrycan");
+					if (can != null)
+					{
+						gameObject = new GameObject("Jerrican");
+						can.transform.SetParent(gameObject.transform, worldPositionStays: false);
+						can.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);
+						// PropLibrary ramène la largeur à 1 m : on revient à la taille réelle (35 cm)
+						can.transform.localScale *= 0.35f;
+						can.transform.localPosition = new Vector3(-0.0027f, -0.443f, 0.01f);
+					}
+					num = 0f;
+					break;
+				}
+				case "serrure_code":
+					gameObject = Prop("bh_lecteur");
+					num = 0.14f;
+					break;
+				case "bouteille_air":
+					gameObject = AirTank(itemDef.tint);
+					num = 0f;
+					break;
+				case "pierre":
+					gameObject = Prop("stone_01");
+					num = 0.13f;
 					break;
 				case "caillou":
 					gameObject = Prop("boulder_01");
@@ -412,6 +458,32 @@ namespace BlightedHorizon
 
 		public static GameObject Weapon(string id)
 		{
+			if (id == "arc" || id == "arbalete" || ArrowModel.Is(id))
+			{
+				// modèles construits par le code, couchés le long de X (cadrage des icônes)
+				GameObject holder = new GameObject(id);
+				Transform model;
+				if (id == "arc")
+				{
+					model = BowModel.Create(holder.transform).transform;
+					model.localRotation = Quaternion.LookRotation(Vector3.up, Vector3.right);
+				}
+				else if (id == "arbalete")
+				{
+					CrossbowModel cross = CrossbowModel.Create(holder.transform);
+					cross.Pose(1f, 0f);
+					ArrowModel.Create("carreau", cross.transform).transform.localPosition = cross.Nock;
+					model = cross.transform;
+					model.localRotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
+				}
+				else
+				{
+					model = ArrowModel.Create(id, holder.transform).transform;
+					model.localRotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
+					model.localPosition = Vector3.left * (((id == "carreau") ? ArrowModel.BoltTotal : ArrowModel.Total) * 0.5f);
+				}
+				return holder;
+			}
 			GameObject gameObject = Resources.Load<GameObject>("Weapons/" + id + "/" + id);
 			if (gameObject == null)
 			{
@@ -477,10 +549,11 @@ namespace BlightedHorizon
 			return id switch
 			{
 				"fusil_chasse" => Quaternion.identity, 
-				"fusil_assaut" => Quaternion.identity, 
+				"fusil_assaut" => Quaternion.Euler(0f, 180f, 0f), // modèle canon vers l'arrière
 				"arbalete" => Quaternion.Euler(0f, 0f, 180f) * Quaternion.Euler(0f, 180f, 0f), 
 				"arc" => Quaternion.Euler(-90f, 0f, 0f), 
-				"revolver" => Quaternion.Euler(0f, 0f, 90f), // modèle exporté Z en haut : sa rotation de prefab est écrasée
+				// modèles exportés Z en haut : leur rotation de prefab est écrasée, ils se retrouvaient couchés sur le côté
+				"revolver" or "pm" or "fusil_a_pompe" or "fusil_artisanal" => Quaternion.Euler(0f, 0f, 90f),
 				_ => Quaternion.identity, 
 			};
 		}
@@ -517,7 +590,9 @@ namespace BlightedHorizon
 
 		private static Bounds Bounds(GameObject g)
 		{
-			Renderer[] componentsInChildren = g.GetComponentsInChildren<Renderer>();
+			// sans les flammes : leurs particules vivent dans le repère du monde, la boîte faisait 2 km et la torche ou le
+			// molotov étaient réduits à un point invisible
+			Renderer[] componentsInChildren = System.Array.FindAll(g.GetComponentsInChildren<Renderer>(), (Renderer r) => !(r is ParticleSystemRenderer));
 			if (componentsInChildren.Length == 0)
 			{
 				return new Bounds(g.transform.position, Vector3.one * 0.1f);
@@ -686,6 +761,24 @@ namespace BlightedHorizon
 			Material sharedMaterial = Prim.Mat(Palette.Virus, 0.8f);
 			gameObject2.GetComponent<MeshRenderer>().sharedMaterial = sharedMaterial;
 			return gameObject;
+		}
+
+		// petite bouteille de plongée couchée le long de Z : corps peint, fond et ogive arrondis, robinet et manomètre
+		private static GameObject AirTank(Color c)
+		{
+			GameObject g = new GameObject("Bouteille d'air");
+			Material paint = Mats.Lit(c, 0.55f, 0.1f);
+			Material chrome = Mats.Lit(new Color(0.72f, 0.73f, 0.74f), 0.75f, 1f);
+			Material rubber = Mats.Lit(new Color(0.05f, 0.05f, 0.055f), 0.25f);
+			Vector3 lie = new Vector3(90f, 0f, 0f);
+			Prim.Part(PrimitiveType.Capsule, "Corps", new Vector3(0f, 0f, 0f), new Vector3(0.09f, 0.14f, 0.09f), paint, g.transform, lie);
+			Prim.Part(PrimitiveType.Cylinder, "Socle", new Vector3(0f, 0f, -0.115f), new Vector3(0.096f, 0.028f, 0.096f), rubber, g.transform, lie);
+			Prim.Part(PrimitiveType.Cylinder, "Bande", new Vector3(0f, 0f, 0.055f), new Vector3(0.0912f, 0.008f, 0.0912f), Mats.Lit(new Color(0.85f, 0.83f, 0.78f), 0.4f), g.transform, lie);
+			Prim.Part(PrimitiveType.Cylinder, "Col", new Vector3(0f, 0f, 0.148f), new Vector3(0.028f, 0.014f, 0.028f), chrome, g.transform, lie);
+			Prim.Part(PrimitiveType.Cube, "Robinet", new Vector3(0f, 0f, 0.17f), new Vector3(0.03f, 0.026f, 0.026f), chrome, g.transform);
+			Prim.Part(PrimitiveType.Cylinder, "Molette", new Vector3(0.028f, 0f, 0.17f), new Vector3(0.026f, 0.01f, 0.026f), rubber, g.transform, new Vector3(0f, 0f, 90f));
+			Prim.Part(PrimitiveType.Cylinder, "Manomètre", new Vector3(-0.024f, 0.004f, 0.172f), new Vector3(0.026f, 0.006f, 0.026f), chrome, g.transform);
+			return g;
 		}
 
 		private static GameObject Bundle(Color c)

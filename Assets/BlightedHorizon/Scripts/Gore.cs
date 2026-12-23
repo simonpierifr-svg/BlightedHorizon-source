@@ -21,6 +21,8 @@ namespace BlightedHorizon
 
 		private static Material fireMat;
 
+		private static Material sparkMat;
+
 		private static float Light
 		{
 			get
@@ -228,6 +230,7 @@ namespace BlightedHorizon
 			}
 		}
 
+		/// <summary>Flammes : langues de feu (shader Flamme) et quelques étincelles. La taille se règle par localScale.</summary>
 		public static ParticleSystem Fire(Transform parent, Vector3 local)
 		{
 			if (!Application.isPlaying)
@@ -237,52 +240,92 @@ namespace BlightedHorizon
 			Init();
 			if (fireMat == null)
 			{
-				fireMat = Mats.Particles(additive: true, 3000f, light: true);
-				Mats.ParticleTexture(fireMat, particleMat.GetTexture("_BaseMap"));
+				fireMat = new Material(Resources.Load<Shader>("Shaders/Flamme"));
+				fireMat.SetTexture("_NoiseMap", FlameNoise.Texture());
+				sparkMat = Mats.Particles(additive: true, 9000f, light: true);
+				sparkMat.SetFloat("_Plancher", 4f);
+				Mats.ParticleTexture(sparkMat, particleMat.GetTexture("_BaseMap"));
 			}
 			GameObject gameObject = new GameObject("Flammes");
 			gameObject.transform.SetParent(parent, worldPositionStays: false);
 			gameObject.transform.localPosition = local;
-			ParticleSystem particleSystem = gameObject.AddComponent<ParticleSystem>();
-			particleSystem.Stop(withChildren: true, ParticleSystemStopBehavior.StopEmittingAndClear);
-			ParticleSystem.MainModule main = particleSystem.main;
+			gameObject.AddComponent<FlameSway>();
+			ParticleSystem flames = gameObject.AddComponent<ParticleSystem>();
+			flames.Stop(withChildren: true, ParticleSystemStopBehavior.StopEmittingAndClear);
+			ParticleSystem.MainModule main = flames.main;
 			main.loop = true;
-			main.startLifetime = new ParticleSystem.MinMaxCurve(0.4f, 0.9f);
-			main.startSpeed = new ParticleSystem.MinMaxCurve(0.4f, 1.1f);
-			main.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.42f);
-			main.gravityModifier = -0.15f;
-			main.simulationSpace = ParticleSystemSimulationSpace.World;
-			main.maxParticles = 160;
-			main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.55f, 0.15f, 0.9f), new Color(1f, 0.82f, 0.35f, 0.9f));
-			ParticleSystem.EmissionModule emission = particleSystem.emission;
-			emission.rateOverTime = 55f;
-			ParticleSystem.ShapeModule shape = particleSystem.shape;
-			shape.shapeType = ParticleSystemShapeType.Circle;
-			shape.radius = 0.22f;
+			main.prewarm = true;
+			main.duration = 1f;
+			main.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 0.9f);
+			main.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.7f);
+			main.startSize3D = true;
+			main.startSizeX = new ParticleSystem.MinMaxCurve(0.3f, 0.46f);
+			main.startSizeY = new ParticleSystem.MinMaxCurve(0.5f, 0.92f);
+			main.startSizeZ = 0.3f;
+			// la flamme reste accrochée à sa source ; FlameSway la couche quand la source avance
+			main.simulationSpace = ParticleSystemSimulationSpace.Local;
+			main.maxParticles = 40;
+			main.startColor = Color.white;
+			ParticleSystem.EmissionModule emission = flames.emission;
+			emission.rateOverTime = 26f;
+			ParticleSystem.ShapeModule shape = flames.shape;
+			shape.shapeType = ParticleSystemShapeType.Cone;
+			shape.angle = 6f;
+			shape.radius = 0.14f;
 			shape.rotation = new Vector3(-90f, 0f, 0f);
-			ParticleSystem.ColorOverLifetimeModule colorOverLifetime = particleSystem.colorOverLifetime;
-			colorOverLifetime.enabled = true;
+			ParticleSystem.SizeOverLifetimeModule size = flames.sizeOverLifetime;
+			size.enabled = true;
+			size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.7f), new Keyframe(0.25f, 1f), new Keyframe(1f, 0.55f)));
+			ParticleSystemRenderer renderer = gameObject.GetComponent<ParticleSystemRenderer>();
+			renderer.sharedMaterial = fireMat;
+			renderer.shadowCastingMode = ShadowCastingMode.Off;
+			// base de la langue juste sous le point d'émission (le bas de l'image est fondu)
+			renderer.pivot = new Vector3(0f, 0.27f, 0f);
+			renderer.maxParticleSize = 3f;
+			renderer.SetActiveVertexStreams(FlameStreams);
+			Sparks(gameObject.transform);
+			return flames;
+		}
+
+		private static readonly List<ParticleSystemVertexStream> FlameStreams = new List<ParticleSystemVertexStream>
+		{
+			ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV, ParticleSystemVertexStream.StableRandomX, ParticleSystemVertexStream.AgePercent
+		};
+
+		private static void Sparks(Transform parent)
+		{
+			GameObject gameObject = new GameObject("Étincelles");
+			gameObject.transform.SetParent(parent, worldPositionStays: false);
+			ParticleSystem sparks = gameObject.AddComponent<ParticleSystem>();
+			sparks.Stop(withChildren: true, ParticleSystemStopBehavior.StopEmittingAndClear);
+			ParticleSystem.MainModule main = sparks.main;
+			main.loop = true;
+			main.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 1.4f);
+			main.startSpeed = new ParticleSystem.MinMaxCurve(0.5f, 1.4f);
+			main.startSize = new ParticleSystem.MinMaxCurve(0.008f, 0.018f);
+			main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.45f, 0.1f), new Color(1f, 0.7f, 0.3f));
+			main.simulationSpace = ParticleSystemSimulationSpace.World;
+			main.maxParticles = 16;
+			ParticleSystem.EmissionModule emission = sparks.emission;
+			emission.rateOverTime = 4f;
+			ParticleSystem.ShapeModule shape = sparks.shape;
+			shape.shapeType = ParticleSystemShapeType.Cone;
+			shape.angle = 14f;
+			shape.radius = 0.03f;
+			shape.rotation = new Vector3(-90f, 0f, 0f);
+			ParticleSystem.NoiseModule noise = sparks.noise;
+			noise.enabled = true;
+			noise.strength = 0.5f;
+			noise.frequency = 1.6f;
+			noise.scrollSpeed = 0.6f;
+			ParticleSystem.ColorOverLifetimeModule color = sparks.colorOverLifetime;
+			color.enabled = true;
 			Gradient gradient = new Gradient();
-			gradient.SetKeys(new GradientColorKey[3]
-			{
-				new GradientColorKey(new Color(1f, 0.85f, 0.5f), 0f),
-				new GradientColorKey(new Color(0.9f, 0.3f, 0.08f), 0.6f),
-				new GradientColorKey(new Color(0.2f, 0.18f, 0.17f), 1f)
-			}, new GradientAlphaKey[4]
-			{
-				new GradientAlphaKey(0f, 0f),
-				new GradientAlphaKey(0.9f, 0.15f),
-				new GradientAlphaKey(0.4f, 0.7f),
-				new GradientAlphaKey(0f, 1f)
-			});
-			colorOverLifetime.color = gradient;
-			ParticleSystem.SizeOverLifetimeModule sizeOverLifetime = particleSystem.sizeOverLifetime;
-			sizeOverLifetime.enabled = true;
-			sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0.3f));
-			ParticleSystemRenderer component = gameObject.GetComponent<ParticleSystemRenderer>();
-			component.sharedMaterial = fireMat;
-			component.shadowCastingMode = ShadowCastingMode.Off;
-			return particleSystem;
+			gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(1f, 0.35f, 0.15f), 1f) }, new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.9f, 0.6f), new GradientAlphaKey(0f, 1f) });
+			color.color = gradient;
+			ParticleSystemRenderer renderer = gameObject.GetComponent<ParticleSystemRenderer>();
+			renderer.sharedMaterial = sparkMat;
+			renderer.shadowCastingMode = ShadowCastingMode.Off;
 		}
 
 		public static void Decal(Vector3 pos, float size)

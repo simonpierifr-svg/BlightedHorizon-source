@@ -6,6 +6,7 @@ Shader "BlightedHorizon/Particules"
         _BaseColor ("Couleur", Color) = (1,1,1,1)
         _Intensity ("Intensité (lumière)", Float) = 1
         _UseExposure ("Source de lumière (exposition)", Float) = 0
+        _Plancher ("Éclat minimal à l'écran d'une source de lumière", Float) = 1.2
         [Enum(UnityEngine.Rendering.BlendMode)] _SrcBlend ("Source", Float) = 5
         [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend ("Destination", Float) = 10
     }
@@ -26,6 +27,7 @@ Shader "BlightedHorizon/Particules"
         float4 _BaseColor;
         float _Intensity;
         float _UseExposure;
+        float _Plancher;
         float _SrcBlend;
         float _DstBlend;
     CBUFFER_END
@@ -58,7 +60,17 @@ Shader "BlightedHorizon/Particules"
         return o;
     }
 
-    float4 Frag(Varyings i) : SV_Target
+    // HDRP lie quatre cibles dans la passe transparente. Toutes doivent être écrites : sinon la fusion lit des valeurs
+    // indéfinies (blocs noirs et rayures autour du feu, constatés avec le rendu logiciel ; un masque ne suffit pas).
+    struct Cibles
+    {
+        float4 couleur : SV_Target0;
+        float4 mouvement : SV_Target1;
+        float4 avantRefraction : SV_Target2;
+        float4 avantRefractionAlpha : SV_Target3;
+    };
+
+    Cibles Frag(Varyings i)
     {
         UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
         float4 c = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor * i.color;
@@ -68,11 +80,16 @@ Shader "BlightedHorizon/Particules"
         if (_UseExposure > 0.5)
         {
             float e = GetCurrentExposureMultiplier();
-            k *= (isfinite(e) && e > 0.0) ? e : 1.0;
+            // un éclair ou une braise restent visibles en plein jour
+            k = (isfinite(e) && e > 0.0) ? clamp(k * e, _Plancher, 60.0) : _Plancher;
         }
         c.rgb *= k;
-        c = (any(!isfinite(c))) ? float4(0, 0, 0, 0) : c;
-        return c;
+        Cibles o;
+        o.couleur = (any(!isfinite(c))) ? float4(0, 0, 0, 0) : c;
+        o.mouvement = 0;
+        o.avantRefraction = 0;
+        o.avantRefractionAlpha = 0;
+        return o;
     }
     ENDHLSL
 

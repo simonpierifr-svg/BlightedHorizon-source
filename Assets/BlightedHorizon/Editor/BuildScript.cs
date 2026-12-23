@@ -23,6 +23,8 @@ namespace BlightedHorizon.EditorTools
                 PlayerSettings.SetUseDefaultGraphicsAPIs(target, false);
                 PlayerSettings.SetGraphicsAPIs(target, new[] { GraphicsDeviceType.Vulkan });
             }
+            // le ray tracing n'existe qu'en DirectX 12 : garder une trace de l'ordre choisi par Unity
+            Debug.Log("BH_API windows=" + string.Join(",", PlayerSettings.GetGraphicsAPIs(BuildTarget.StandaloneWindows64)) + " auto=" + PlayerSettings.GetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64));
             string outPath = System.Environment.GetEnvironmentVariable("BH_OUT");
             if (string.IsNullOrEmpty(outPath)) outPath = defaultPath;
             var opts = new BuildPlayerOptions
