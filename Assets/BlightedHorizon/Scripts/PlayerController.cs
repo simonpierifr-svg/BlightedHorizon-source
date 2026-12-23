@@ -49,6 +49,8 @@ namespace BlightedHorizon
 
 		private readonly NetworkVariable<bool> crouchVar = new NetworkVariable<bool>(value: false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
+		private readonly NetworkVariable<bool> swimVar = new NetworkVariable<bool>(value: false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
 		private readonly NetworkVariable<bool> torchVar = new NetworkVariable<bool>(value: false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
 		private CharacterController cc;
@@ -74,6 +76,8 @@ namespace BlightedHorizon
 		private float landT;
 
 		private float eyeH = 1.62f;
+
+		private float layT;
 
 		private bool crouching;
 
@@ -120,7 +124,7 @@ namespace BlightedHorizon
 
 		private float ridingT;
 
-		private const float MantleDur = 0.32f;
+		private float mantleDur = 0.32f;
 
 		private float mantleT;
 
@@ -194,6 +198,138 @@ namespace BlightedHorizon
 		public bool Swimming { get; private set; }
 
 		public bool HeadUnderwater { get; private set; }
+
+		/// <summary>Nage du joueur local (brassées, plongée, vagues).</summary>
+		public readonly Swimmer Swim = new Swimmer();
+
+		private void StartSwim()
+		{
+			float eye = transform.position.y + eyeH;
+			Swim.Enter(new Vector3(hVel.x, Mathf.Clamp(vy, -16f, 3f), hVel.z), transform.position);
+			crouching = false;
+			crouchVar.Value = false;
+			Swimming = true;
+			swimVar.Value = true;
+			SetHeight(1.2f);
+			Place(new Vector3(transform.position.x, eye - Swimmer.Eye, transform.position.z));
+			eyeH = Swimmer.Eye;
+			vy = 0f;
+			grounded = false;
+			bobAmp = 0f;
+		}
+
+		// reprend pied : les yeux ne sautent pas, le corps se redresse dessous
+		private void StopSwim(float floor)
+		{
+			float eye = transform.position.y + eyeH;
+			Swimming = false;
+			swimVar.Value = false;
+			HeadUnderwater = false;
+			float feet = Mathf.Max(floor + 0.02f, eye - EyeStand);
+			Place(new Vector3(transform.position.x, feet, transform.position.z));
+			eyeH = Mathf.Clamp(eye - feet, 0.6f, EyeStand);
+			crouching = !CanStand();
+			crouchVar.Value = crouching;
+			SetHeight(crouching ? CrouchH : StandH);
+			hVel = new Vector3(Swim.vel.x, 0f, Swim.vel.z);
+			vy = Mathf.Min(0f, Swim.vel.y);
+			airPeak = feet;
+			grounded = false;
+		}
+
+		private void Place(Vector3 p)
+		{
+			bool on = cc.enabled;
+			cc.enabled = false;
+			transform.position = p;
+			cc.enabled = on;
+		}
+
+		/// <summary>Vrai si le joueur nage : le reste du déplacement à pied est alors ignoré.</summary>
+		private bool SwimTick(float dt, WorldGenerator world, bool blocked)
+		{
+			Vector3 p = transform.position;
+			GameSettings s = GameManager.I != null ? GameManager.I.settings : null;
+			bool sea = Riding == null && world != null && s != null && p.y < 1f && !Zones.Dry(p) && world.HeightAt(p.x, p.z) < 0f;
+			if (!sea)
+			{
+				if (Swimming)
+				{
+					StopSwim(float.MinValue);
+				}
+				HeadUnderwater = false;
+				return false;
+			}
+			float floor = world.HeightAt(p.x, p.z);
+			if (Physics.SphereCast(p + Vector3.up * 0.9f, 0.2f, Vector3.down, out var hit, 3.5f, -261, QueryTriggerInteraction.Ignore) && !hit.transform.IsChildOf(transform))
+			{
+				floor = Mathf.Max(floor, hit.point.y);
+			}
+			if (!Swimming)
+			{
+				if (mantleT <= 0f && !(PlayerStats.Creative && flying) && p.y < 0f - s.swimDepth && floor < 0f - s.swimDepth)
+				{
+					StartSwim();
+					p = transform.position;
+				}
+				else
+				{
+					HeadUnderwater = cam != null && p.y < -0.6f && cam.transform.position.y < Sea.Height(cam.transform.position) - 0.02f;
+					return false;
+				}
+			}
+			else if (floor > 0.15f - s.swimDepth && p.y - floor < 0.9f && Swim.vel.y < 1f)
+			{
+				StopSwim(floor);
+				return false;
+			}
+			bool typing = InventoryUI.Typing | blocked;
+			Vector2 move = typing ? Vector2.zero : GameInput.Move;
+			bool sprint = !typing && GameInput.Held(Act.Sprint) && move.y > 0.1f && canRun && Stats.stamina > 1f;
+			bool up = !typing && GameInput.Held(Act.SwimUp);
+			bool down = !typing && GameInput.Held(Act.SwimDown);
+			IsMoving = move.sqrMagnitude > 0.0025f;
+			IsRunning = sprint;
+			Quaternion look = Quaternion.Euler(0f, yaw, 0f);
+			transform.rotation = look;
+			if (up && move.y > 0.1f && !Swim.diving && Stats.stamina >= 4f && TryMantle(look * Vector3.forward, s.swimClimb))
+			{
+				Stats.stamina -= 4f;
+				Swimming = false;
+				swimVar.Value = false;
+				HeadUnderwater = false;
+				SetHeight(StandH);
+				airPeak = p.y;
+				Fx.Splash(new Vector3(p.x, Swim.water, p.z), 0.4f);
+				if (GameAudio.I != null)
+				{
+					GameAudio.I.Play("Water", p, 0.7f, 20f, 0.08f, 0.9f);
+				}
+				return false;
+			}
+			if (!cc.enabled)
+			{
+				cc.enabled = true;
+			}
+			Vector3 v = Swim.Tick(dt, s, move, yaw, pitch, up, down, sprint, speedFactor, p);
+			CollisionFlags touched = cc.Move(v * dt);
+			if ((touched & CollisionFlags.Sides) != 0)
+			{
+				Swim.vel.x = cc.velocity.x;
+				Swim.vel.z = cc.velocity.z;
+			}
+			if (((touched & CollisionFlags.Below) != 0 && v.y < 0f) || ((touched & CollisionFlags.Above) != 0 && v.y > 0f))
+			{
+				Swim.vel.y = 0f;
+			}
+			vy = 0f;
+			hVel = Vector3.zero;
+			grounded = false;
+			airPeak = transform.position.y;
+			HeadUnderwater = cam != null && cam.transform.position.y < Swim.water - 0.02f;
+			UnderwaterFx.Tick(HeadUnderwater);
+			return true;
+		}
 
 		public Vehicle Riding { get; private set; }
 
@@ -299,6 +435,14 @@ namespace BlightedHorizon
 			cc.enabled = false;
 			transform.position = p;
 			cc.enabled = true;
+			if (Swimming)
+			{
+				Swimming = false;
+				swimVar.Value = false;
+				HeadUnderwater = false;
+				SetHeight(StandH);
+				eyeH = EyeStand;
+			}
 			vy = 0f;
 			lastPos = p;
 			hVel = Vector3.zero;
@@ -374,6 +518,12 @@ namespace BlightedHorizon
 				Rig.Move(speed, 1.25f);
 			}
 			body.localScale = new Vector3(1f, Mathf.Lerp(body.localScale.y, (IsCrouching && !flag) ? 0.78f : 1f, deltaTime * 12f), 1f);
+			// vu par les autres : le nageur s'allonge sous la surface au lieu de marcher debout dans l'eau
+			bool laid = !flag && (IsOwner ? Swimming : swimVar.Value);
+			layT = Mathf.MoveTowards(layT, laid ? 1f : 0f, deltaTime * 2.5f);
+			float lay = layT * layT * (3f - 2f * layT);
+			body.localRotation = Quaternion.Euler(74f * lay, 0f, 0f);
+			body.localPosition = new Vector3(0f, 0.72f, -0.95f) * lay;
 			if (torch != null)
 			{
 				torch.enabled = TorchOn && !flag;
@@ -427,48 +577,11 @@ namespace BlightedHorizon
 			RecoverRecoil(deltaTime);
 			WorldGenerator worldGenerator = ((GameManager.I != null) ? GameManager.I.world : null);
 			Vector3 position = transform.position;
-			Swimming = Riding == null && worldGenerator != null && !Zones.Dry(position) && worldGenerator.HeightAt(position.x, position.z) < -1.6f && position.y < -0.85f;
-			HeadUnderwater = Swimming && cam != null && cam.transform.position.y < -0.05f && worldGenerator.HeightAt(cam.transform.position.x, cam.transform.position.z) < cam.transform.position.y;
-			if (Swimming)
+			if (SwimTick(deltaTime, worldGenerator, flag2))
 			{
-				bool flag4 = InventoryUI.Typing | flag2;
-				Vector2 vector4 = (flag4 ? Vector2.zero : GameInput.Move);
-				float x = vector4.x;
-				float y = vector4.y;
-				Vector3 vector5 = Quaternion.Euler(pitch, yaw, 0f) * Vector3.ClampMagnitude(new Vector3(x, 0f, y), 1f) * ((GameInput.Held(Act.Sprint) && Stats.stamina > 5f) ? 3.6f : 2.4f);
-				if (!flag4 && GameInput.Held(Act.SwimUp))
-				{
-					vector5.y += 2.2f;
-				}
-				else if (!flag4 && GameInput.Held(Act.SwimDown))
-				{
-					vector5.y -= 2.2f;
-				}
-				else if (vector4.sqrMagnitude < 0.0025f)
-				{
-					vector5.y += 0.7f;
-				}
-				if (position.y > -0.95f && vector5.y > 0f)
-				{
-					vector5.y = 0f;
-				}
-				if (!cc.enabled)
-				{
-					cc.enabled = true;
-				}
-				cc.Move(vector5 * deltaTime);
-				vy = 0f;
-				transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-				IsMoving = vector4.sqrMagnitude > 0.0025f;
-				IsRunning = false;
-				if (UnityEngine.Random.value < deltaTime * (HeadUnderwater ? 3f : 0.6f))
-				{
-					Fx.Dust(cam.transform.position + cam.transform.forward * 0.6f - Vector3.up * 0.2f, 0.1f, new Color(0.8f, 0.9f, 0.95f), 2, 0.6f);
-				}
-				UnderwaterFx.Tick(HeadUnderwater);
 				return;
 			}
-			UnderwaterFx.Tick(under: false);
+			UnderwaterFx.Tick(HeadUnderwater);
 			if (Riding != null)
 			{
 				ridingT += deltaTime;
@@ -524,9 +637,10 @@ namespace BlightedHorizon
 			{
 				num3 *= 0.8f;
 			}
-			if (transform.position.y < -0.3f && !Zones.Underground(transform.position))
+			if (transform.position.y < -0.15f && !Zones.Underground(transform.position))
 			{
-				num3 *= 0.55f;
+				// plus l'eau est haute, plus elle freine
+				num3 *= Mathf.Lerp(0.9f, 0.42f, Mathf.InverseLerp(-0.15f, -1.2f, transform.position.y));
 			}
 			Quaternion quaternion = Quaternion.Euler(0f, yaw, 0f);
 			Vector3 vector8 = quaternion * Vector3.ClampMagnitude(new Vector3(x3, 0f, num2), 1f) * num3;
@@ -569,7 +683,7 @@ namespace BlightedHorizon
 			if (mantleT > 0f)
 			{
 				mantleT -= deltaTime;
-				float num6 = Mathf.Clamp01(1f - mantleT / 0.32f);
+				float num6 = Mathf.Clamp01(1f - mantleT / mantleDur);
 				float t = num6 * num6 * (3f - 2f * num6);
 				Vector3 position2 = Vector3.Lerp(mantleFrom, mantleTo, t);
 				position2.y = Mathf.Lerp(mantleFrom.y, mantleTo.y, Mathf.Clamp01(num6 * 1.6f)) + Mathf.Sin(num6 * MathF.PI) * 0.12f;
@@ -717,11 +831,18 @@ namespace BlightedHorizon
 			}
 		}
 
-		private bool TryMantle(Vector3 fwd)
+		private bool TryMantle(Vector3 fwd, float reach = 1.7f)
 		{
 			Vector3 position = transform.position;
 			int layerMask = -261;
-			if (!Physics.SphereCast(position + Vector3.up * 0.75f, 0.18f, fwd, out var hitInfo, 0.75f, layerMask, QueryTriggerInteraction.Ignore) && !Physics.SphereCast(position + Vector3.up * 1.35f, 0.18f, fwd, out hitInfo, 0.75f, layerMask, QueryTriggerInteraction.Ignore))
+			RaycastHit hitInfo = default;
+			bool wall = Physics.SphereCast(position + Vector3.up * 0.75f, 0.18f, fwd, out hitInfo, 0.75f, layerMask, QueryTriggerInteraction.Ignore) || Physics.SphereCast(position + Vector3.up * 1.35f, 0.18f, fwd, out hitInfo, 0.75f, layerMask, QueryTriggerInteraction.Ignore);
+			// depuis l'eau, le bord d'un quai ou d'un pont est mince : on le cherche sur toute la hauteur que les bras atteignent
+			for (float h = 1.05f; !wall && reach > 1.7f && h < reach; h += 0.3f)
+			{
+				wall = Physics.SphereCast(position + Vector3.up * h, 0.18f, fwd, out hitInfo, 0.75f, layerMask, QueryTriggerInteraction.Ignore);
+			}
+			if (!wall)
 			{
 				return false;
 			}
@@ -729,12 +850,12 @@ namespace BlightedHorizon
 			{
 				return false;
 			}
-			if (!Physics.Raycast(position + fwd * (hitInfo.distance + 0.18f + cc.radius + 0.12f) + Vector3.up * 2.2f, Vector3.down, out var hitInfo2, 2.2f, layerMask, QueryTriggerInteraction.Ignore))
+			if (!Physics.Raycast(position + fwd * (hitInfo.distance + 0.18f + cc.radius + 0.12f) + Vector3.up * (reach + 0.5f), Vector3.down, out var hitInfo2, reach + 0.5f, layerMask, QueryTriggerInteraction.Ignore))
 			{
 				return false;
 			}
 			float num = hitInfo2.point.y - position.y;
-			if (num < 0.5f || num > 1.7f || Vector3.Angle(hitInfo2.normal, Vector3.up) > cc.slopeLimit)
+			if (num < 0.5f || num > reach || Vector3.Angle(hitInfo2.normal, Vector3.up) > cc.slopeLimit)
 			{
 				return false;
 			}
@@ -750,7 +871,8 @@ namespace BlightedHorizon
 			}
 			mantleFrom = position;
 			mantleTo = vector;
-			mantleT = 0.32f * Mathf.Lerp(0.8f, 1.3f, Mathf.InverseLerp(0.5f, 1.7f, num));
+			mantleDur = 0.32f * Mathf.Lerp(0.8f, 1.3f, Mathf.InverseLerp(0.5f, 1.7f, num)) * ((reach > 1.7f) ? 2f : 1f);
+			mantleT = mantleDur;
 			return true;
 		}
 
@@ -875,7 +997,7 @@ namespace BlightedHorizon
 			}
 			bool inFirstPerson = InFirstPerson;
 			Quaternion quaternion = Quaternion.Euler(pitch, yaw, 0f);
-			eyeH = Mathf.Lerp(eyeH, crouching ? 1.08f : 1.62f, Time.deltaTime * 12f);
+			eyeH = Mathf.Lerp(eyeH, Swimming ? Swimmer.Eye : (crouching ? 1.08f : 1.62f), Time.deltaTime * (mantleT > 0f ? 5f : 12f));
 			float num = eyeH;
 			punchVel += (-punch * 220f - punchVel * 22f) * Time.deltaTime;
 			punch += punchVel * Time.deltaTime;
@@ -892,6 +1014,14 @@ namespace BlightedHorizon
 			{
 				Vector3 vector2 = new Vector3(Mathf.Cos(bobT) * 0.035f, Mathf.Abs(Mathf.Sin(bobT)) * 0.05f - 0.025f, 0f) * (HeadBob ? bobAmp : 0f) + Vector3.down * Mathf.Sin(Mathf.Clamp01(landT / 0.45f) * MathF.PI) * landT * 0.35f;
 				Quaternion quaternion2 = Quaternion.Euler(0f - punch.x, punch.y, Mathf.Cos(bobT) * 0.6f * (HeadBob ? bobAmp : 0f));
+				if (layT > 0f && HeadBob)
+				{
+					// la tête monte à chaque brassée et roule en crawl
+					float ph = Swim.phase * MathF.PI * 2f;
+					float cr = Swim.crawl;
+					vector2 += new Vector3(0f, (Mathf.Sin(ph - 0.6f) * 0.03f * (1f - cr) + Mathf.Sin(ph * 2f) * 0.012f * cr) * Mathf.Lerp(0.4f, 1f, Swim.power), 0f) * layT;
+					quaternion2 *= Quaternion.Euler(Mathf.Sin(ph) * -0.9f * (1f - cr) * layT * Swim.power, 0f, Mathf.Sin(ph) * (0.4f + 2f * cr) * layT);
+				}
 				cam.transform.SetPositionAndRotation(vector + quaternion * (Vector3.forward * 0.12f + vector2), quaternion * quaternion2);
 				return;
 			}

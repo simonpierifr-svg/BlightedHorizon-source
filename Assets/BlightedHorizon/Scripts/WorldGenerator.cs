@@ -5909,6 +5909,7 @@ namespace BlightedHorizon
 			waterSurface.caustics = true;
 			waterSurface.causticsIntensity = 0.6f;
 			waterSurface.underWater = false;
+			waterSurface.scriptInteractions = true;
 		}
 
 		private GameObject Solid(string name, Vector3 center, Vector3 s, Material side, Material roof, float tu = 16f, float tv = 14f, bool collider = true, Transform parent = null)

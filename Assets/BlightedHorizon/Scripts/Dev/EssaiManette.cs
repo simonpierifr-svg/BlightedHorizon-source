@@ -170,6 +170,170 @@ namespace BlightedHorizon
         }
 
         /// <summary>-essai-mort : mourir puis réapparaître uniquement à la manette, sans lit puis avec un sac de couchage.</summary>
+        // un endroit de la côte d'où l'eau devient profonde tout droit, loin des quais et des plateformes
+        static bool Rive(WorldGenerator w, out Vector3 bord, out float cap)
+        {
+            var rng = new System.Random(3);
+            for (int i = 0; i < 40000; i++)
+            {
+                float x = (float)(rng.NextDouble() * 2 - 1) * 950f, z = (float)(rng.NextDouble() * 2 - 1) * 950f, h = w.HeightAt(x, z);
+                if (h < 0.3f || h > 0.7f) continue;
+                bool loin = true;
+                foreach (Poi q in w.Pois) if (Vector2.Distance(new Vector2(q.position.x, q.position.z), new Vector2(x, z)) < q.radius + 60f) { loin = false; break; }
+                if (!loin) continue;
+                float a = (float)rng.NextDouble() * 360f;
+                Vector3 d = Quaternion.Euler(0f, a, 0f) * Vector3.forward;
+                float h8 = w.HeightAt(x + d.x * 10f, z + d.z * 10f), h20 = w.HeightAt(x + d.x * 22f, z + d.z * 22f), h40 = w.HeightAt(x + d.x * 45f, z + d.z * 45f), av = w.HeightAt(x - d.x * 5f, z - d.z * 5f);
+                if (h8 < -1.6f && h8 > -5f && h20 < -5f && h40 < -7f && av > 0.5f && av < 3f) { bord = new Vector3(x, h, z); cap = a; return true; }
+            }
+            bord = Vector3.zero; cap = 0f; return false;
+        }
+
+        // photo d'un instant précis de la brassée : le temps est figé, on règle le geste, on laisse l'image se calculer
+        static IEnumerator Pose(string fichier, Action regler, float tangage)
+        {
+            var pc = GameManager.I.LocalPlayer;
+            float avant = Time.timeScale; bool l = leger; int inter = OnDemandRendering.renderFrameInterval;
+            Time.timeScale = 0f; leger = false; OnDemandRendering.renderFrameInterval = 1;
+            if (Camera.main != null) Camera.main.farClipPlane = 1200f;
+            pc.SetLook(pc.Yaw, tangage);
+            regler?.Invoke();
+            for (int i = 0; i < 5; i++) yield return null;
+            ScreenCapture.CaptureScreenshot(fichier);
+            for (int i = 0; i < 2; i++) yield return null;
+            Time.timeScale = avant; leger = l; OnDemandRendering.renderFrameInterval = inter;
+        }
+
+        /// <summary>-essai-nage : entre dans la mer à la manette, nage, plonge, remonte, grimpe sur un quai et ressort.</summary>
+        public static IEnumerator Nage(Action<string> journal, string dir)
+        {
+            log = journal;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            bool serveur = SystemInfo.graphicsDeviceName.Contains("llvmpipe");
+            if (serveur) Alleger();
+            pad = (Gamepad)InputSystem.AddDevice("DualShockGamepad");
+            pad.MakeCurrent();
+            var pc = GameManager.I.LocalPlayer;
+            var st = pc.GetComponent<PlayerStats>();
+            var w = GameManager.I.world;
+            var cfg = GameManager.I.settings;
+            st.invincible = false; st.stamina = 100f;
+            if (!Rive(w, out Vector3 bord, out float cap)) { Note("rive trouvée", false); yield break; }
+            log("rive " + bord + " cap " + cap.ToString("F0"));
+            Vector3 large = Quaternion.Euler(0f, cap, 0f) * Vector3.forward;
+            pc.Teleport(bord + Vector3.up * 0.2f);
+            pc.SetLook(cap, 5f);
+            yield return Attendre(2f);
+
+            // 1. entrer à pied, stick en avant : l'eau freine puis porte
+            float t0 = Time.time, reel = Time.realtimeSinceStartup, yeux = float.NaN, saut = 0f, dernier = Camera.main.transform.position.y; Vector3 p0;
+            Envoyer((pad.leftStick, new Vector2(0f, 1f)));
+            while (!pc.Swimming && Time.realtimeSinceStartup - reel < 90f)
+            {
+                yield return null;
+                saut = Mathf.Max(saut, Mathf.Abs(Camera.main.transform.position.y - dernier) - 3f * Time.deltaTime); dernier = Camera.main.transform.position.y;
+            }
+            Note("entrer dans la mer à pied fait nager", pc.Swimming, "sol à " + w.HeightAt(pc.transform.position.x, pc.transform.position.z).ToString("F2") + " m, " + (Time.time - t0).ToString("F1") + " s");
+            for (int i = 0; i < 3; i++) { yield return null; saut = Mathf.Max(saut, Mathf.Abs(Camera.main.transform.position.y - dernier) - 3f * Time.deltaTime); dernier = Camera.main.transform.position.y; }
+            Note("la vue ne saute pas en se mettant à nager", saut < 0.12f, saut.ToString("F2") + " m");
+
+            // 2. nager droit devant
+            t0 = Time.time; while (Time.time - t0 < 3f) yield return Attendre(0.1f);
+            p0 = pc.transform.position; t0 = Time.time; float haut = -9f, bas = 9f;
+            while (Time.time - t0 < 6f) { yield return Attendre(0.05f); yeux = Camera.main.transform.position.y - pc.Swim.water; haut = Mathf.Max(haut, yeux); bas = Mathf.Min(bas, yeux); }
+            Vector3 fait = pc.transform.position - p0; fait.y = 0f;
+            float v = fait.magnitude / (Time.time - t0);
+            Note("nage normale", v > 1.1f && v < 1.9f, v.ToString("F2") + " m/s");
+            Note("les yeux restent juste au-dessus de l'eau", bas > -0.05f && haut < 0.4f, bas.ToString("F2") + " à " + haut.ToString("F2") + " m");
+            Note("l'objet tenu est rangé", GameObject.Find("Bras réalistes") != null && pc.Swimming);
+            yield return Pose(Path.Combine(dir, "nage_1_brasse_tendue.png"), () => { pc.Swim.phase = 4f; pc.Swim.power = 1f; pc.Swim.crawl = 0f; }, 8f);
+            yield return Pose(Path.Combine(dir, "nage_2_brasse_ouverte.png"), () => { pc.Swim.phase = 4.34f; pc.Swim.power = 1f; pc.Swim.crawl = 0f; }, 12f);
+            yield return Pose(Path.Combine(dir, "nage_3_brasse_ramenee.png"), () => { pc.Swim.phase = 4.6f; pc.Swim.power = 1f; pc.Swim.crawl = 0f; }, 15f);
+
+            // 3. nage rapide
+            float e0 = st.stamina;
+            yield return Appui(pad.leftStickButton);
+            Envoyer((pad.leftStick, new Vector2(0f, 1f)));
+            t0 = Time.time; while (Time.time - t0 < 1.5f) yield return Attendre(0.05f);
+            p0 = pc.transform.position; t0 = Time.time;
+            while (Time.time - t0 < 4f) yield return Attendre(0.05f);
+            fait = pc.transform.position - p0; fait.y = 0f; v = fait.magnitude / (Time.time - t0);
+            Note("L3 fait nager vite", v > 2.1f && v < 3.2f, v.ToString("F2") + " m/s");
+            Note("nager vite fatigue", st.stamina < e0 - 15f, e0.ToString("F0") + " → " + st.stamina.ToString("F0"));
+            yield return Pose(Path.Combine(dir, "nage_4_crawl.png"), () => { pc.Swim.phase = 6.05f; pc.Swim.power = 1f; pc.Swim.crawl = 1f; }, 6f);
+            yield return Pose(Path.Combine(dir, "nage_5_crawl_retour.png"), () => { pc.Swim.phase = 6.3f; pc.Swim.power = 1f; pc.Swim.crawl = 1f; }, 6f);
+            Envoyer((pad.leftStick, Vector2.zero));
+            t0 = Time.time; while (Time.time - t0 < 2.5f) yield return Attendre(0.05f);
+            p0 = pc.transform.position; t0 = Time.time; while (Time.time - t0 < 2f) yield return Attendre(0.05f);
+            Note("stick lâché : on s'arrête et on flotte", pc.Swimming && !pc.HeadUnderwater && Vector3.Distance(p0, pc.transform.position) < 0.8f, Vector3.Distance(p0, pc.transform.position).ToString("F2") + " m de dérive");
+            yield return Pose(Path.Combine(dir, "nage_6_sur_place.png"), null, 20f);
+
+            // 4. plonger avec ROND, puis remonter avec CROIX
+            st.oxygen = st.OxygenMax;
+            Envoyer((pad.buttonEast, 1f));
+            t0 = Time.time; while (Time.time - t0 < 3f) yield return Attendre(0.05f);
+            Envoyer((pad.buttonEast, 0f));
+            float prof = pc.Swim.water - Camera.main.transform.position.y;
+            Note("ROND fait plonger", pc.HeadUnderwater && prof > 1.8f, prof.ToString("F1") + " m sous l'eau");
+            Note("l'air baisse sous l'eau", st.oxygen < st.OxygenMax - 1f, st.oxygen.ToString("F0") + " / " + st.OxygenMax.ToString("F0") + " s");
+            yield return Pose(Path.Combine(dir, "nage_7_sous_eau.png"), () => { pc.Swim.phase = 8.3f; pc.Swim.power = 1f; }, 10f);
+            Envoyer((pad.buttonSouth, 1f));
+            t0 = Time.time; while (pc.HeadUnderwater && Time.time - t0 < 8f) yield return Attendre(0.05f);
+            Envoyer((pad.buttonSouth, 0f));
+            Note("CROIX fait remonter à l'air", !pc.HeadUnderwater, (Time.time - t0).ToString("F1") + " s");
+            // plonger en regardant vers le bas
+            pc.SetLook(cap, 60f);
+            Envoyer((pad.leftStick, new Vector2(0f, 1f)));
+            t0 = Time.time; while (Time.time - t0 < 3f) yield return Attendre(0.05f);
+            prof = pc.Swim.water - Camera.main.transform.position.y;
+            Note("nager en regardant vers le bas fait descendre", prof > 1.2f, prof.ToString("F1") + " m");
+            pc.SetLook(cap, -55f);
+            t0 = Time.time; while (pc.HeadUnderwater && Time.time - t0 < 8f) yield return Attendre(0.05f);
+            Note("nager en regardant vers le haut fait remonter", !pc.HeadUnderwater, (Time.time - t0).ToString("F1") + " s");
+            Envoyer((pad.leftStick, Vector2.zero));
+            pc.SetLook(cap, 5f);
+
+            // 5. monter sur un quai mince, à 1 m au-dessus de l'eau
+            st.stamina = 100f;
+            t0 = Time.time; while (Time.time - t0 < 1.5f) yield return Attendre(0.05f);
+            Vector3 devant = pc.transform.position + large * 4.2f;
+            var quai = GameObject.CreatePrimitive(PrimitiveType.Cube); quai.name = "Quai d'essai";
+            quai.transform.SetPositionAndRotation(new Vector3(devant.x, 0.9f, devant.z), Quaternion.Euler(0f, cap, 0f)); quai.transform.localScale = new Vector3(5f, 0.2f, 5f);
+            Physics.SyncTransforms();
+            Envoyer((pad.leftStick, new Vector2(0f, 1f)));
+            t0 = Time.time; while (Time.time - t0 < 2.5f) yield return Attendre(0.05f);
+            Envoyer((pad.leftStick, new Vector2(0f, 1f)), (pad.buttonSouth, 1f));
+            t0 = Time.time; while (pc.Swimming && Time.time - t0 < 4f) yield return Attendre(0.05f);
+            Envoyer((pad.leftStick, Vector2.zero), (pad.buttonSouth, 0f));
+            t0 = Time.time; while (Time.time - t0 < 1.2f) yield return Attendre(0.05f);
+            Note("CROIX + avancer fait monter sur un quai", !pc.Swimming && pc.transform.position.y > 0.9f, "pieds à " + pc.transform.position.y.ToString("F2") + " m");
+            UnityEngine.Object.Destroy(quai);
+            yield return null;
+
+            // 6. tomber de haut dans l'eau profonde : on s'enfonce, sans dégâts
+            float vie = st.health = 100f;
+            Vector3 fond = bord + large * 40f;
+            pc.Teleport(new Vector3(fond.x, 12f, fond.z));
+            float mini = 9f; t0 = Time.time;
+            while (Time.time - t0 < 6f) { yield return Attendre(0.05f); mini = Mathf.Min(mini, Camera.main.transform.position.y); }
+            Note("tomber de 12 m dans l'eau ne blesse pas", st.health > vie - 1f, "vie " + st.health.ToString("F0") + ", descendu à " + mini.ToString("F1") + " m");
+            Note("après la chute on remonte tout seul", pc.Swimming && !pc.HeadUnderwater);
+
+            // 7. revenir à pied sur la plage
+            pc.Teleport(new Vector3(bord.x + large.x * 14f, 0f, bord.z + large.z * 14f));
+            pc.SetLook(cap + 180f, 5f);
+            st.stamina = 100f;
+            t0 = Time.time; while (Time.time - t0 < 1.5f) yield return Attendre(0.05f);
+            Envoyer((pad.leftStick, new Vector2(0f, 1f)));
+            t0 = Time.time; bool nage = false; int bascules = 0; bool etat = pc.Swimming;
+            while (Time.time - t0 < 22f && pc.transform.position.y < 0.2f) { yield return Attendre(0.05f); nage |= pc.Swimming; if (pc.Swimming != etat) { etat = pc.Swimming; bascules++; } }
+            Envoyer((pad.leftStick, Vector2.zero));
+            Note("revenir au bord : on reprend pied et on marche", nage && !pc.Swimming && pc.transform.position.y > 0f, "pieds à " + pc.transform.position.y.ToString("F2") + " m en " + (Time.time - t0).ToString("F1") + " s");
+            Note("pas d'hésitation entre nage et marche", bascules <= 2, bascules + " changements");
+            yield return Pose(Path.Combine(dir, "nage_8_plage.png"), null, 5f);
+            File.WriteAllLines(Path.Combine(dir, "manette.txt"), lignes);
+        }
+
         public static IEnumerator Mort(Action<string> journal, string dir)
         {
             log = journal;

@@ -364,6 +364,19 @@ namespace BlightedHorizon
 			bool flag = heldDef != null && heldDef.damage > 0f;
 			WeakSpot.Tick(new Ray(Cam.transform.position, Cam.transform.forward), flag ? heldDef.range : 1.8f, flag ? heldDef.woodPower : 0f, flag ? heldDef.stonePower : 0f);
 			Actions(deltaTime, heldDef);
+			if (pc.Swimming)
+			{
+				// les deux mains servent à nager : l'objet est rangé, on peut seulement ramasser, ouvrir ou monter en barque
+				HideGhost();
+				reloadT = (useT = 0f);
+				Aiming = false;
+				bool hitAny = !InventoryUI.TypingOrOpen && (GameHud.I == null || !GameHud.I.MapOpen);
+				RaycastHit seen = default;
+				bool sees = hitAny && Look(4.5f, out seen);
+				Prompt = hitAny ? (Forage(current, sees, seen) ?? Interact(current, sees, seen, null)) : null;
+				GameInput.WestTaken = Prompt != null;
+				return;
+			}
 			if (InventoryUI.TypingOrOpen || (GameHud.I != null && GameHud.I.MapOpen))
 			{
 				HideGhost();

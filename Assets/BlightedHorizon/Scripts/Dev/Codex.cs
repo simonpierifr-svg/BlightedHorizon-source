@@ -157,7 +157,7 @@ namespace BlightedHorizon
         }
 
         /// Photographie un modèle posé sur le plateau, ramené à une taille d'un mètre. portrait : cadre la tête (haut de la silhouette).
-        void Photo(string cat, string id, GameObject go, float tour = 32f, float plongee = 13f, float portrait = 0f)
+        void Photo(string cat, string id, GameObject go, float tour = 32f, float plongee = 13f, float portrait = 0f, Transform tete = null, bool fige = false)
         {
             try
             {
@@ -171,16 +171,18 @@ namespace BlightedHorizon
                 Bounds b0 = Boite(go);
                 Vector3 taille = b0.size;
                 go.transform.rotation = Quaternion.Euler(0f, tour, 0f) * q0;
-                float k = 1f / Mathf.Max(0.0001f, Mathf.Max(taille.x, Mathf.Max(taille.y, taille.z)));
+                if (fige) go.transform.rotation = q0;   // modèle animé : la peau affichée a une image de retard sur tout changement de pose ou d'échelle
+                float k = fige ? 1f : 1f / Mathf.Max(0.0001f, Mathf.Max(taille.x, Mathf.Max(taille.y, taille.z)));
                 go.transform.localScale *= k;
                 Physics.SyncTransforms();
                 Bounds b = Boite(go);
-                go.transform.position += plateau.position - new Vector3(b.center.x, b.min.y, b.center.z);
+                if (!fige) go.transform.position += plateau.position - new Vector3(b.center.x, b.min.y, b.center.z);
                 b = Boite(go);
                 if (portrait > 0f)
                 {
                     float h = b.size.y * portrait;
-                    b = new Bounds(new Vector3(b.center.x, b.max.y - h * 0.5f, b.center.z), new Vector3(h, h, h));
+                    Vector3 ct = tete != null ? tete.position + Vector3.up * h * 0.2f : new Vector3(b.center.x, b.max.y - h * 0.5f, b.center.z);
+                    b = new Bounds(ct, new Vector3(h, h, h));
                 }
                 Quaternion rc = Quaternion.Euler(plongee, 0f, 0f);
                 float tan = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad), d = 0f;
@@ -194,7 +196,7 @@ namespace BlightedHorizon
                 Log("photo\t" + cat + "\t" + id + "\t" + taille.x.ToString("0.###", Inv) + "\t" + taille.y.ToString("0.###", Inv) + "\t" + taille.z.ToString("0.###", Inv) + "\t" + Tris(go));
             }
             catch (Exception e) { Log("échec " + cat + "/" + id + " : " + e.Message); }
-            finally { if (go != null && portrait <= 0f) DestroyImmediate(go); }
+            finally { if (go != null && !fige) DestroyImmediate(go); }
         }
 
         static long Tris(GameObject go)
@@ -264,13 +266,14 @@ namespace BlightedHorizon
                 var racine = new GameObject("Créature").transform;
                 racine.position = plateau.position;
                 CharacterRig r = CharacterRig.Spawn(m, racine, 1.75f);
+                racine.rotation = Quaternion.Euler(0f, 158f, 0f);
+                foreach (SkinnedMeshRenderer sk in racine.GetComponentsInChildren<SkinnedMeshRenderer>()) { sk.updateWhenOffscreen = false; sk.localBounds = new Bounds(Vector3.zero, Vector3.one * 1000f); }
                 for (int i = 0; i < 12; i++) yield return null;
                 if (r == null) { Log("absent creatures/" + m); continue; }
                 foreach (Renderer x in racine.GetComponentsInChildren<Renderer>()) x.enabled = true;
-                Photo("creatures", m + "_visage", racine.gameObject, 158f, 4f, 0.2f);
-                racine.localScale = Vector3.one; racine.rotation = Quaternion.identity; racine.position = plateau.position;
-                yield return null;
-                Photo("creatures", m, racine.gameObject, 158f, 6f);
+                Photo("creatures", m, racine.gameObject, 158f, 6f, fige: true);
+                Photo("creatures", m + "_visage", racine.gameObject, 158f, 4f, 0.2f, r.head, true);
+                DestroyImmediate(racine.gameObject);
                 yield return null;
             }
             foreach (string an in new[] { "biche", "cerf", "sanglier", "loup", "ane" }) { yield return Bete(an); }
@@ -521,11 +524,19 @@ namespace BlightedHorizon
                 }
             foreach (Poi p in wg.Pois) vues.Add((p.id, p.position, p.radius));
 
+            var arbres = new List<Vector2>();
+            foreach (Terrain t in Terrain.activeTerrains)
+                foreach (TreeInstance ti in t.terrainData.treeInstances)
+                {
+                    Vector3 w = Vector3.Scale(ti.position, t.terrainData.size) + t.transform.position;
+                    arbres.Add(new Vector2(w.x, w.z));
+                }
             string seuls = Environment.GetEnvironmentVariable("BH_CODEX_LIEUX") ?? "";
             foreach (var v in vues)
             {
                 if (seuls.Length > 0 && ("," + seuls + ",").IndexOf("," + v.id + ",", StringComparison.Ordinal) < 0) continue;
-                float h = v.rayon > 0f ? Mathf.Clamp(v.rayon * 0.32f, 5f, 17f) : 1.75f, dist = v.rayon > 0f ? v.rayon * 1.02f + 6f : 9f;
+                float h = v.rayon > 0f ? Mathf.Clamp(v.rayon * 0.32f, 5f, 17f) : 1.75f, dist = v.rayon > 0f ? Mathf.Max(24f, v.rayon * 1.02f + 6f) : 9f;
+                if (v.id == "dome" || v.id == "phare" || v.id == "radio" || v.id == "excavatrice") { dist *= 1.45f; h *= 1.2f; }
                 Vector3 vise = v.cible + Vector3.up * (v.rayon > 0f ? 2.5f : 1.2f), mieux = v.cible + new Vector3(dist, h, 0f);
                 float note = float.MinValue;
                 Vector3 sol = RenderSettings.sun != null ? RenderSettings.sun.transform.forward : new Vector3(0.3f, -0.9f, 0.3f);
@@ -542,6 +553,14 @@ namespace BlightedHorizon
                         Vector3 r = c - pc; float l = r.magnitude;
                         n += Physics.Raycast(pc, r / l, out RaycastHit hit, l, ~0, QueryTriggerInteraction.Ignore) ? hit.distance / l * 0.8f : 1f;
                         if (Physics.CheckSphere(pc, 1.2f, ~0, QueryTriggerInteraction.Ignore)) n -= 1.5f;
+                    }
+                    // un arbre devant l'objectif cache tout, même sans collision
+                    Vector2 p0 = new Vector2(pc.x, pc.z), dir2 = (new Vector2(vise.x, vise.z) - p0).normalized;
+                    foreach (Vector2 ar in arbres)
+                    {
+                        Vector2 e = ar - p0; float av = Vector2.Dot(e, dir2);
+                        if (e.sqrMagnitude < 30f) n -= 4f;
+                        else if (av > 0f && av < dist * 0.6f && Mathf.Abs(e.x * dir2.y - e.y * dir2.x) < 1.5f + av * 0.25f) n -= 1f;
                     }
                     if (n > note) { note = n; mieux = pc; }
                 }

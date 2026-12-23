@@ -161,6 +161,74 @@ namespace BlightedHorizon
 			}
 		}
 
+		private static ParticleSystem drops;
+
+		private static ParticleSystem bubbles;
+
+		private static void InitWater()
+		{
+			Init();
+			if (drops == null)
+			{
+				drops = Make("Gouttes", soft, 1f, 1500, ParticleSystemRenderMode.Stretch, Fade(Color.white, Color.white, 0.03f, 0.9f), null);
+				bubbles = Make("Bulles", soft, -0.05f, 300, ParticleSystemRenderMode.Billboard, Fade(Color.white, Color.white, 0.1f, 0.6f), AnimationCurve.Linear(0f, 0.7f, 1f, 1.4f));
+			}
+		}
+
+		/// <summary>Éclaboussure à la surface de l'eau ; force de 0 (main qui entre dans l'eau) à 1 (plongeon de haut).</summary>
+		public static void Splash(Vector3 pos, float force)
+		{
+			if (!Application.isPlaying)
+			{
+				return;
+			}
+			InitWater();
+			force = Mathf.Clamp01(force);
+			Color c = new Color(0.86f, 0.93f, 0.96f) * (0.45f + 0.55f * Light);
+			ParticleSystem.EmitParams e = new ParticleSystem.EmitParams { applyShapeToPosition = false };
+			int n = 6 + Mathf.RoundToInt(90f * force);
+			for (int i = 0; i < n; i++)
+			{
+				float a = UnityEngine.Random.value * MathF.PI * 2f;
+				Vector3 dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+				float r = UnityEngine.Random.value;
+				e.position = pos + dir * r * (0.08f + 0.5f * force);
+				e.velocity = dir * (0.3f + 1.6f * force) * UnityEngine.Random.value + Vector3.up * (0.6f + 4.2f * force) * UnityEngine.Random.Range(0.4f, 1f) * (1f - 0.5f * r);
+				e.startSize = UnityEngine.Random.Range(0.008f, 0.02f + 0.03f * force);
+				e.startLifetime = UnityEngine.Random.Range(0.35f, 0.6f + 0.6f * force);
+				Color k = c;
+				k.a = UnityEngine.Random.Range(0.5f, 0.95f);
+				e.startColor = k;
+				drops.Emit(e, 1);
+			}
+			if (force > 0.35f)
+			{
+				Dust(pos + Vector3.up * 0.1f, 0.35f + 0.6f * force, new Color(0.86f, 0.93f, 0.96f), Mathf.RoundToInt(10f * force), 0.5f + force);
+			}
+		}
+
+		/// <summary>Bulles d'air expirées sous l'eau.</summary>
+		public static void Bubbles(Vector3 pos, int count)
+		{
+			if (!Application.isPlaying)
+			{
+				return;
+			}
+			InitWater();
+			Color c = new Color(0.8f, 0.93f, 0.95f) * (0.45f + 0.55f * Light);
+			c.a = 0.8f;
+			ParticleSystem.EmitParams e = new ParticleSystem.EmitParams { applyShapeToPosition = false };
+			for (int i = 0; i < count; i++)
+			{
+				e.position = pos + UnityEngine.Random.insideUnitSphere * 0.06f;
+				e.velocity = UnityEngine.Random.insideUnitSphere * 0.12f + Vector3.up * UnityEngine.Random.Range(0.5f, 0.9f);
+				e.startSize = UnityEngine.Random.Range(0.008f, 0.03f);
+				e.startLifetime = UnityEngine.Random.Range(1f, 2.2f);
+				e.startColor = c;
+				bubbles.Emit(e, 1);
+			}
+		}
+
 		public static void Sparks(Vector3 pos, Vector3 normal, int count = 14, float speed = 5f)
 		{
 			if (Application.isPlaying)

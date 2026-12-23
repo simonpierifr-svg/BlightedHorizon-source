@@ -1085,6 +1085,89 @@ namespace BlightedHorizon
 			item.localPosition = at + o - rot * gripPoint;
 		}
 
+		private float swimT;
+
+		private static readonly Vector3 SwimShoulder = new Vector3(0f, -0.13f, -0.06f);
+
+		private static readonly float[] KSwim = new float[5] { 0.25f, 0.1f, 0.07f, 0.1f, 0.16f };
+
+		// une étape du geste : instant, place de la paume, direction des doigts, dos de la main (main droite, repère des yeux)
+		private struct SwimKey
+		{
+			public float t;
+
+			public Vector3 at;
+
+			public Vector3 fingers;
+
+			public Vector3 back;
+
+			public SwimKey(float t, Vector3 at, Vector3 fingers, Vector3 back)
+			{
+				this.t = t;
+				this.at = at;
+				this.fingers = fingers;
+				this.back = back;
+			}
+		}
+
+		// brasse : bras tendus devant, tirage vers l'extérieur, mains ramenées sous le menton, puis on les relance
+		private static readonly SwimKey[] Breast = new SwimKey[6]
+		{
+			new SwimKey(0f, new Vector3(0.07f, -0.17f, 0.6f), new Vector3(-0.08f, 0.02f, 1f), new Vector3(0.25f, 1f, 0f)),
+			new SwimKey(0.14f, new Vector3(0.13f, -0.17f, 0.59f), new Vector3(0.2f, 0f, 1f), new Vector3(-0.35f, 0.9f, 0.1f)),
+			new SwimKey(0.34f, new Vector3(0.38f, -0.2f, 0.44f), new Vector3(0.45f, -0.25f, 0.9f), new Vector3(-0.2f, 0.65f, 0.7f)),
+			new SwimKey(0.52f, new Vector3(0.29f, -0.31f, 0.29f), new Vector3(-0.35f, -0.4f, 0.85f), new Vector3(0.45f, 0.3f, 0.8f)),
+			new SwimKey(0.68f, new Vector3(0.08f, -0.27f, 0.3f), new Vector3(-0.15f, 0.2f, 1f), new Vector3(0.85f, 0.5f, 0f)),
+			new SwimKey(1f, new Vector3(0.07f, -0.17f, 0.6f), new Vector3(-0.08f, 0.02f, 1f), new Vector3(0.25f, 1f, 0f))
+		};
+
+		// crawl : la main entre devant, passe sous le corps, ressort au coude et revient au-dessus de l'eau
+		private static readonly SwimKey[] Crawl = new SwimKey[6]
+		{
+			new SwimKey(0f, new Vector3(0.13f, -0.1f, 0.62f), new Vector3(0f, -0.2f, 1f), new Vector3(0.1f, 1f, 0.15f)),
+			new SwimKey(0.2f, new Vector3(0.12f, -0.27f, 0.55f), new Vector3(0f, -0.75f, 0.7f), new Vector3(0.1f, 0.6f, 0.8f)),
+			new SwimKey(0.42f, new Vector3(0.13f, -0.47f, 0.24f), new Vector3(-0.1f, -1f, 0.1f), new Vector3(0.1f, 0.1f, 1f)),
+			new SwimKey(0.6f, new Vector3(0.25f, -0.42f, 0f), new Vector3(0f, -0.9f, -0.4f), new Vector3(0.4f, -0.2f, 0.9f)),
+			new SwimKey(0.8f, new Vector3(0.36f, -0.08f, 0.26f), new Vector3(-0.2f, -0.45f, 0.85f), new Vector3(0.45f, 0.85f, 0.2f)),
+			new SwimKey(1f, new Vector3(0.13f, -0.1f, 0.62f), new Vector3(0f, -0.2f, 1f), new Vector3(0.1f, 1f, 0.15f))
+		};
+
+		private static SwimKey At(SwimKey[] k, float t)
+		{
+			t = Mathf.Repeat(t, 1f);
+			int i = 0;
+			while (i < k.Length - 2 && t > k[i + 1].t)
+			{
+				i++;
+			}
+			float u = Mathf.InverseLerp(k[i].t, k[i + 1].t, t);
+			u = u * u * (3f - 2f * u);
+			return new SwimKey(t, Vector3.Lerp(k[i].at, k[i + 1].at, u), Vector3.Slerp(k[i].fingers.normalized, k[i + 1].fingers.normalized, u), Vector3.Slerp(k[i].back.normalized, k[i + 1].back.normalized, u));
+		}
+
+		private static SwimKey Mix(SwimKey a, SwimKey b, float w)
+		{
+			return new SwimKey(a.t, Vector3.Lerp(a.at, b.at, w), Vector3.Slerp(a.fingers.normalized, b.fingers.normalized, w), Vector3.Slerp(a.back.normalized, b.back.normalized, w));
+		}
+
+		private void SwimArm(HandGrip.Side s, Swimmer swim, float shift, float w)
+		{
+			// sur place : les mains godillent à plat sous la surface
+			float q = swim.phase * Mathf.PI * 2f + shift * 0.6f;
+			SwimKey still = new SwimKey(0f, new Vector3(0.27f + 0.08f * Mathf.Sin(q), -0.3f + 0.015f * Mathf.Cos(q * 2f), 0.4f), new Vector3(-0.15f + 0.3f * Mathf.Cos(q), -0.05f, 1f), new Vector3(0.3f * Mathf.Cos(q), 1f, 0.1f));
+			SwimKey k = Mix(still, Mix(At(Breast, swim.phase), At(Crawl, swim.phase + shift), swim.crawl), swim.power);
+			float side = s.sign;
+			Vector3 at = new Vector3(k.at.x * side, k.at.y, k.at.z) + GripEye;
+			Vector3 f = new Vector3(k.fingers.x * side, k.fingers.y, k.fingers.z).normalized;
+			Vector3 back = Vector3.ProjectOnPlane(new Vector3(k.back.x * side, k.back.y, k.back.z), f).normalized;
+			HandGrip.Curl(s, KSwim, w);
+			// coude vers l'extérieur ; en crawl il passe au-dessus de l'eau pendant le retour du bras
+			float high = swim.crawl * swim.power * Mathf.Clamp01(Mathf.Sin((Mathf.Repeat(swim.phase + shift, 1f) - 0.55f) * Mathf.PI / 0.45f)) * ((Mathf.Repeat(swim.phase + shift, 1f) > 0.55f) ? 1f : 0f);
+			Vector3 pole = new Vector3(0.9f * side, Mathf.Lerp(-0.45f, 0.6f, high), -0.2f);
+			HandGrip.Hold(s, rig.TransformPoint(at), rig.TransformDirection(Vector3.Cross(f, back) * side), rig.TransformDirection(back), 0.015f, w, rig.TransformDirection(pole), 1f);
+		}
+
 		// captures de contrôle : fige le rechargement de l'arc à cet avancement (0 à 1) ; négatif = normal
 		public static float TestReload = -1f;
 
@@ -1870,7 +1953,8 @@ namespace BlightedHorizon
 			{
 				return;
 			}
-			string heldId = pc.Inventory.HeldId;
+			// en nageant, les deux mains sont libres : l'objet tenu est rangé et ressort en reprenant pied
+			string heldId = pc.Swimming ? null : pc.Inventory.HeldId;
 			if (heldId != itemId)
 			{
 				itemId = heldId;
@@ -1989,6 +2073,12 @@ namespace BlightedHorizon
 			{
 				vector2 = (gunPose ? new Vector3(0.2f, -0.2f, 0.42f) : new Vector3(0.27f, -0.26f, 0.42f));
 			}
+			swimT = Mathf.MoveTowards(swimT, pc.Swimming ? 1f : 0f, deltaTime * 2.8f);
+			float swimW = swimT * swimT * (3f - 2f * swimT);
+			if (realArms)
+			{
+				vector2 = Vector3.Lerp(vector2, -GripEye, swimW);
+			}
 			float bob = pc.Bob;
 			float num = ((!pc.IsMoving) ? 0.25f : (pc.IsRunning ? 1.6f : 1f)) * ((realArms && clipWalk != null) ? 0.35f : 1f);
 			if (realArms)
@@ -2007,6 +2097,10 @@ namespace BlightedHorizon
 					{
 						PlayArm(clipGunIdle, 0.25f);
 					}
+				}
+				else if (pc.Swimming)
+				{
+					PlayArm(clipIdle, 0.3f);
 				}
 				else if (pc.IsRunning && !gunPose)
 				{
@@ -2114,7 +2208,7 @@ namespace BlightedHorizon
 			else if (realArms && armsRoot != null)
 			{
 				gripW = 0f;
-				armsRoot.localPosition = armsRootBase;
+				armsRoot.localPosition = armsRootBase + SwimShoulder * swimW;
 			}
 			if (realArms && gunPose && item != null && gripKind == 0)
 			{
@@ -2136,6 +2230,11 @@ namespace BlightedHorizon
 			if (realArms && gripKind != 0 && item != null)
 			{
 				ApplyGrip(deltaTime);
+			}
+			else if (realArms && swimW > 0f && grip != null)
+			{
+				SwimArm(grip.right, pc.Swim, 0f, swimW);
+				SwimArm(grip.left, pc.Swim, 0.5f, swimW);
 			}
 		}
 	}
