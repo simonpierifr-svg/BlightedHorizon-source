@@ -587,6 +587,8 @@ namespace BlightedHorizon
 			}
 			panel = UI.Panel(root, "Fenêtre", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.02f, 0.03f, 0.035f, 0.72f));
 			panel.gameObject.AddComponent<DropZone>().ui = this;
+			// le fond couvre tout l'écran : il passe derrière la barre rapide, sinon elle ne reçoit ni curseur ni clic
+			panel.SetAsFirstSibling();
 			RectTransform rectTransform = (bagRoot = UI.Rect(panel, "Sac", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-700f, 360f), new Vector2(num, 560f)));
 			rectTransform.pivot = TL;
 			rectTransform.anchoredPosition = new Vector2(-700f, 380f);
