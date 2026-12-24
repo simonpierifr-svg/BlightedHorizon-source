@@ -39,6 +39,8 @@ namespace BlightedHorizon
 
 		private float useT;
 
+		private float useDur = 1f;
+
 		private float kickT;
 
 		private bool gunPose;
@@ -1028,6 +1030,13 @@ namespace BlightedHorizon
 			float a = Mathf.Max(sz.x, Mathf.Max(sz.y, sz.z));
 			float cmin = Mathf.Min(sz.x, Mathf.Min(sz.y, sz.z));
 			float b = sz.x + sz.y + sz.z - a - cmin;
+			if (id == "seringue" && sz.z >= a * 0.95f)
+			{
+				// auto-injecteur : serré dans le poing, l'aiguille en bas
+				gripPoint = c;
+				gripRadius = Mathf.Clamp(b * 0.5f, 0.01f, 0.018f);
+				return 1;
+			}
 			if (id != "bandage" && a < 0.17f && (cmin < 0.03f || b < 0.07f || id == "serrure_code"))
 			{
 				// carte, cartouches, fusible, barre… : posé dans la main ouverte et tenu par le pouce, face vers l'œil
@@ -1060,6 +1069,11 @@ namespace BlightedHorizon
 					gripPoint.x = sc.x;
 					gripPoint.y = sc.y;
 					gripRadius = Mathf.Clamp(half, 0.012f, 0.03f);
+				}
+				if (Mouvements.Famille(id) == "lourd" && sz.z > 0.6f && Mouvements.Prets)
+				{
+					gripPointL = new Vector3(gripPoint.x, gripPoint.y, itemBounds.min.z + 0.055f);
+					gripPoint.z = Mathf.Max(gripPoint.z, gripPointL.z + 0.2f);
 				}
 				return 1;
 			}
@@ -1161,13 +1175,17 @@ namespace BlightedHorizon
 			}
 			else
 			{
-				Vector3 ax = Ess("ha", LongManche ? LongAxis : GripAxis).normalized;
+				Vector3 ax = AxeManche.normalized;
 				rot = Quaternion.LookRotation(ax, Vector3.ProjectOnPlane(Ess("hr", new Vector3(-0.45f, 0f, 1f)), ax).normalized);
-				at = Ess("hg", LongManche ? LongHandle : GripHandle);
+				at = DeuxMains ? Ess("tg", DeuxPrise) : Ess("hg", LongManche ? LongHandle : GripHandle);
 			}
+			reposAt = at;
+			reposRot = rot;
 			item.localRotation = rot;
 			item.localPosition = at + o - rot * gripPoint;
 		}
+
+		private float PoingsW => (item == null && Mouvements.Prets && acte != null && acte.StartsWith("poing_")) ? Smooth01(0f, 0.14f, acteP) * (1f - Smooth01(0.72f, 1f, acteP)) : 0f;
 
 		private float swimT;
 
@@ -1378,7 +1396,7 @@ namespace BlightedHorizon
 				Vector3 g = item.TransformPoint(gripPoint);
 				Vector3 ax = item.TransformDirection(new Vector3(0f, 0.96f, 0.28f));
 				HandGrip.Curl(r, KPistolR, w, poseR, 1f);
-				HandGrip.Shift(r, rig.TransformVector(Ess("gs", new Vector3(0.03f, -0.12f, 0.05f)) * w));
+				Epauler(r, rig.TransformVector(Ess("gs", new Vector3(0.03f, -0.12f, 0.05f)) * w));
 				HandGrip.Hold(r, g, ax, item.TransformDirection(Vector3.right), 0.016f + Palm(poseR), w, rig.TransformDirection(Ess("rp", new Vector3(0.6f, -0.8f, 0f))), Ess("rw", 1f));
 				if (plan != null)
 				{
@@ -1405,7 +1423,7 @@ namespace BlightedHorizon
 				}
 				HandGrip.Curl(r, KRifleR, w, poseR, 1f);
 				// à la hanche, l'épaule recule et le coude s'écarte : l'avant-bras arrive de l'arrière, sans casser le poignet
-				HandGrip.Shift(r, rig.TransformVector(Vector3.Lerp(Ess("rs", RightShift), new Vector3(0.02f, -0.08f, 0f), aimS) * w));
+				Epauler(r, rig.TransformVector(Vector3.Lerp(Ess("rs", RightShift), new Vector3(0.02f, -0.08f, 0f), aimS) * w));
 				HandGrip.Hold(r, item.TransformPoint(gripPoint), item.TransformDirection(stock.normalized), item.TransformDirection(Vector3.right), gripRadius + Palm(poseR), w, rig.TransformDirection(Vector3.Slerp(Ess("rp", RightPole), new Vector3(0.4f, -1f, -0.1f), aimS)), 1f);
 				if (plan != null)
 				{
@@ -1434,13 +1452,15 @@ namespace BlightedHorizon
 					kBuf[i] = Mathf.Clamp01(kBuf[i] + Ess("pk", 0f));
 				}
 				HandGrip.Curl(r, kBuf, w, poseR, 1f);
-				HandGrip.Hold(r, item.TransformPoint(gripPoint), rig.TransformDirection(Ess("pa", RoundAxis).normalized), rig.TransformDirection(Ess("pb", RoundBack)), gripRadius + Palm(poseR), w, rig.TransformDirection(Ess("pp", new Vector3(0.6f, -0.8f, 0f))), Ess("pw", 0f));
+				Epauler(r, Vector3.zero);
+				HandGrip.Hold(r, item.TransformPoint(gripPoint), geste * rig.TransformDirection(Ess("pa", RoundAxis).normalized), geste * rig.TransformDirection(Ess("pb", RoundBack)), gripRadius + Palm(poseR), w, rig.TransformDirection(Ess("pp", new Vector3(0.6f, -0.8f, 0f))), Ess("pw", 0f));
 			}
 			else if (gripKind == 9)
 			{
 				PalmFrame(out Vector3 f, out Vector3 back);
 				Quaternion un = Quaternion.Inverse(palmRot);
 				HandGrip.Curl(r, KPalm, w);
+				Epauler(r, Vector3.zero);
 				HandGrip.Hold(r, item.TransformPoint(gripPoint), item.TransformDirection(un * Vector3.Cross(f, back)), item.TransformDirection(un * back), gripRadius, w, rig.TransformDirection(new Vector3(0.8f, -0.7f, -0.2f)), 1f);
 			}
 			else if (gripKind == 8)
@@ -1460,13 +1480,275 @@ namespace BlightedHorizon
 					kBuf[i] = kk;
 				}
 				HandGrip.Curl(r, kBuf, w, poseR, 1f);
-				HandGrip.Shift(r, rig.TransformVector(Ess("hs", MancheEpaule) * w));
-				HandGrip.Hold(r, item.TransformPoint(gripPoint), rig.TransformDirection(Ess("ha", LongManche ? LongAxis : GripAxis).normalized), rig.TransformDirection(Ess("hb", GripBack)), gripRadius + Palm(poseR), w, rig.TransformDirection(Ess("hp", MancheCoude)), Ess("hw", 1f));
+				Epauler(r, rig.TransformVector(Ess("hs", MancheEpaule) * w));
+				HandGrip.Hold(r, item.TransformPoint(gripPoint), geste * rig.TransformDirection(AxeManche.normalized), geste * rig.TransformDirection(DeuxMains ? Ess("tb", DeuxDos) : Ess("hb", GripBack)), gripRadius + Palm(poseR), w, rig.TransformDirection(Ess("hp", MancheCoude)), Ess("hw", 1f));
+				if (DeuxMains)
+				{
+					// main gauche au bout du manche, pouce vers la tête de l'outil
+					HandGrip.Side l = grip.left;
+					for (int i = 0; i < 5; i++)
+					{
+						kBuf[i] = kk;
+					}
+					HandGrip.Curl(l, kBuf, w);
+					HandGrip.Shift(l, rig.TransformVector(Ess("tl", new Vector3(0.06f, -0.16f, 0.1f)) * w + pose.epaule));
+					HandGrip.Hold(l, item.TransformPoint(gripPointL), geste * rig.TransformDirection(AxeManche.normalized), geste * rig.TransformDirection(Ess("tc", new Vector3(-0.85f, 0.25f, -0.35f))), gripRadius + 0.012f, w, rig.TransformDirection(new Vector3(-0.5f, -1f, 0f)), 1f);
+				}
 			}
+			MainGauche(w);
 			if (r.shoulder != null)
 			{
 				lastShoulderOut = r.shoulder.localRotation;
 			}
+		}
+
+		// ------------------------------------------------------------ mouvements animés dans Blender
+
+		// captures de contrôle : fige ce mouvement à cet avancement
+		public static string TestGeste;
+		public static float TestInstant;
+
+		private Mouvements.Pose pose = Mouvements.Pose.Repos;
+		private Mouvements.Pose action = Mouvements.Pose.Repos;
+		private Mouvements.Pose depart = Mouvements.Pose.Repos;
+		private Quaternion geste = Quaternion.identity;
+		private string acte;
+		private float acteP;
+		private Vector3 reposAt = new Vector3(0.14f, -0.18f, 0.42f);
+		private Quaternion reposRot = Quaternion.identity;
+		private float fondu = 1f;
+		private float sortieT;
+		private float sortieDur = 0.5f;
+		private float reculT;
+		private float reculDur = 0.3f;
+		private float courseW;
+		private float calme;
+		private float voirT;
+		private float voirDur;
+
+		// outil lourd : la main droite glisse vers la tête, la gauche tient le bout du manche
+		private static readonly Vector3 DeuxAxe = new Vector3(-0.28f, 0.72f, 0.5f);
+		private static readonly Vector3 DeuxPrise = new Vector3(0.12f, -0.17f, 0.45f);
+		private static readonly Vector3 DeuxDos = new Vector3(0.93f, 0.3f, -0.1f);
+		private bool DeuxMains => gripKind == 1 && Mouvements.Prets && itemBounds.size.z > 0.6f && Mouvements.Famille(itemId) == "lourd";
+		private Vector3 AxeManche => DeuxMains ? Ess("ta", DeuxAxe) : Ess("ha", LongManche ? LongAxis : GripAxis);
+
+		// l'épaule suit le buste ; si la main part plus loin que le bras, le corps se penche au lieu de lâcher l'objet
+		private void Epauler(HandGrip.Side s, Vector3 monde)
+		{
+			monde += rig.TransformVector(pose.epaule);
+			HandGrip.Shift(s, monde);
+			if (item == null || s.shoulder == null)
+			{
+				return;
+			}
+			float bras = Vector3.Distance(s.shoulder.position, s.elbow.position) + Vector3.Distance(s.elbow.position, s.wrist.position);
+			Vector3 v = item.TransformPoint(gripPoint) - s.shoulder.position;
+			float trop = v.magnitude - (bras + 0.03f);
+			if (trop > 0f)
+			{
+				HandGrip.Shift(s, monde + v.normalized * trop);
+			}
+		}
+
+		// main gauche libre : bandage, piqûre, lancer, bousculade
+		private void MainGauche(float w)
+		{
+			if (pose.gauche <= 0f || DeuxMains && acte != "bousculade")
+			{
+				return;
+			}
+			HandGrip.Side l = grip.left;
+			bool arme = gripKind == 3 || gripKind == 4 || gripKind == 7 || DeuxMains;
+			float k = arme ? Smooth01(0f, 0.16f, acteP) * (1f - Smooth01(0.72f, 1f, acteP)) : 1f;
+			if (k <= 0f || gripKind == 6)
+			{
+				return;
+			}
+			Vector3 f = pose.gRot * Vector3.forward;
+			Vector3 back = pose.gRot * Vector3.up;
+			for (int i = 0; i < 5; i++)
+			{
+				kBuf[i] = pose.poing;
+			}
+			HandGrip.Curl(l, kBuf, w * k);
+			HandGrip.Shift(l, rig.TransformVector(new Vector3(0f, -0.12f, 0.02f) - pose.epaule * 0.5f) * k);
+			HandGrip.Hold(l, rig.TransformPoint(pose.gPos + GripEye), rig.TransformDirection(-Vector3.Cross(f, back)), rig.TransformDirection(back), 0.015f, w * k, rig.TransformDirection(new Vector3(-0.8f, -0.7f, -0.1f)), 1f);
+		}
+
+		// poings nus : les deux mains en garde, puis le direct
+		private void Poings(float w)
+		{
+			HandGrip.Side r = grip.right;
+			for (int i = 0; i < 5; i++)
+			{
+				kBuf[i] = 1f;
+			}
+			HandGrip.Curl(r, kBuf, w);
+			HandGrip.Shift(r, rig.TransformVector(pose.epaule) * w);
+			HandGrip.Hold(r, rig.TransformPoint(new Vector3(0.13f, -0.2f, 0.32f) + pose.main + GripEye), rig.TransformDirection(pose.rot * Vector3.Cross(new Vector3(-0.15f, 0.45f, 0.88f).normalized, new Vector3(0.8f, 0.55f, -0.15f).normalized)), rig.TransformDirection(pose.rot * new Vector3(0.8f, 0.55f, -0.15f)), 0.015f, w, rig.TransformDirection(new Vector3(0.8f, -0.7f, -0.1f)), 1f);
+			for (int i = 0; i < 5; i++)
+			{
+				kBuf[i] = pose.poing;
+			}
+			Vector3 f = pose.gRot * Vector3.forward;
+			Vector3 back = pose.gRot * Vector3.up;
+			HandGrip.Curl(grip.left, kBuf, w);
+			HandGrip.Shift(grip.left, rig.TransformVector(pose.epaule * -1f) * w);
+			HandGrip.Hold(grip.left, rig.TransformPoint(pose.gPos + GripEye), rig.TransformDirection(-Vector3.Cross(f, back)), rig.TransformDirection(back), 0.015f, w, rig.TransformDirection(new Vector3(-0.8f, -0.7f, -0.1f)), 1f);
+		}
+
+		private string Genre()
+		{
+			return gripKind == 3 ? "poing" : (gripKind == 4 || gripKind == 7) ? "longue" : (gripKind == 1 || gripKind == 2) ? "outil" : "objet";
+		}
+
+		// quel mouvement joue-t-on, et où en est-il ?
+		private string Choisir(out float p)
+		{
+			p = 0f;
+			if (TestGeste != null)
+			{
+				p = TestInstant;
+				return TestGeste;
+			}
+			if (gestT > 0f)
+			{
+				p = 1f - gestT / gestDur;
+				return gest == Gest.Eat ? "manger" : gest == Gest.Drink ? "boire" : gest == Gest.Bandage ? "bandage" : gest == Gest.Inject ? "piqure" : "lancer";
+			}
+			if (shoveT > 0f)
+			{
+				p = 1f - shoveT / shoveDur;
+				return "bousculade";
+			}
+			if (!gunPose && item != null && chargeK >= 0f)
+			{
+				p = Ease(Mathf.Clamp01(chargeK * 3f + 0.12f));
+				return Mouvements.Famille(itemId) + "_charge";
+			}
+			if (!gunPose && swingT > 0f)
+			{
+				p = 1f - swingT / swingDur;
+				if (item == null)
+				{
+					return (swingDir == 1) ? "poing_gauche" : "poing_droit";
+				}
+				return Mouvements.Famille(itemId) + ((swingHeavy || swingDir == 2) ? "_haut" : (swingDir == 1) ? "_gauche" : "_droite");
+			}
+			if (useT > 0f)
+			{
+				p = 1f - Mathf.Clamp01(useT / useDur);
+				return "utiliser";
+			}
+			if (gunPose && plan != null && BowReloading)
+			{
+				p = BowReload();
+				return plan.part == GunReload.Part.Hinge ? "rech_bascule" : plan.part == GunReload.Part.Cylinder ? "rech_barillet" : plan.feed == GunReload.Feed.Magazine ? "rech_chargeur" : "rech_cartouches";
+			}
+			if (sortieT > 0f && item != null)
+			{
+				p = 1f - sortieT / sortieDur;
+				return "sortir_" + Genre();
+			}
+			if (voirT > 0f)
+			{
+				p = 1f - voirT / voirDur;
+				return "voir_" + Genre();
+			}
+			return null;
+		}
+
+		private void Mouvoir(float dt)
+		{
+			sortieT = Mathf.Max(0f, sortieT - dt);
+			voirT = Mathf.Max(0f, voirT - dt);
+			reculT = Mathf.Max(0f, reculT - dt);
+			string a = Choisir(out float p);
+			// immobile et tranquille depuis un moment : on regarde ce qu'on tient
+			bool agite = pc.IsMoving || Aiming || a != null && voirT <= 0f || GameInputActif || InventoryUI.TypingOrOpen || item == null;
+			calme = agite ? 0f : calme + dt;
+			if (agite && voirT > 0f)
+			{
+				voirT = 0f;
+				a = Choisir(out p);
+			}
+			if (calme > 22f && gripKind != 0 && gripKind != 6)
+			{
+				Mouvements.Clip v = Mouvements.Trouve("voir_" + Genre());
+				calme = -UnityEngine.Random.Range(5f, 25f);
+				if (v != null)
+				{
+					voirT = voirDur = v.duree;
+				}
+			}
+			if (a != acte || p < acteP - 0.02f)
+			{
+				depart = action;
+				fondu = (a != null && a.StartsWith("sortir_")) ? 1f : 0f;
+				acte = a;
+			}
+			acteP = p;
+			fondu = (TestGeste != null) ? 1f : Mathf.MoveTowards(fondu, 1f, dt / ((a == null) ? 0.16f : 0.07f));
+			Mouvements.Clip c = Mouvements.Trouve(a);
+			Mouvements.Pose vise = (c != null) ? c.A(p) : Mouvements.Pose.Repos;
+			if (c != null && c.Tenu)
+			{
+				vise = vise.Depuis(reposAt, reposRot);
+			}
+			if (chargeK > 0.95f)
+			{
+				// l'effort de tenir l'arme levée
+				vise.rot *= Quaternion.Euler(Mathf.Sin(Time.time * 47f) * 0.5f, 0f, Mathf.Sin(Time.time * 39f) * 0.35f);
+			}
+			action = Mouvements.Pose.Melange(depart, vise, fondu * fondu * (3f - 2f * fondu));
+			if (c == null || vise.gauche <= 0f)
+			{
+				action.gauche = 0f;
+			}
+			pose = action;
+		}
+
+		private bool GameInputActif => sway.sqrMagnitude > 1e-7f;
+
+		// pose complète de l'image : action + course + recul
+		private Mouvements.Pose Complete(float dt)
+		{
+			float vise = aimT * aimT * (3f - 2f * aimT);
+			bool libre = acte == null || acte.StartsWith("voir_");
+			courseW = Mathf.MoveTowards(courseW, (pc.IsRunning && pc.IsMoving && libre && pc.Grounded) ? 1f : 0f, dt * 4.5f);
+			Mouvements.Pose t = action;
+			if (gripKind == 3 || gripKind == 4 || gripKind == 7)
+			{
+				t = Mouvements.Pose.Melange(t, Mouvements.Pose.Repos, 0.8f * vise);
+				t.gauche = action.gauche;
+			}
+			Mouvements.Clip c = Mouvements.Trouve("course_" + Genre());
+			if (c != null && courseW > 0f && gripKind != 6)
+			{
+				float w = courseW * courseW * (3f - 2f * courseW) * (1f - vise);
+				t = t.Plus(c.A(pc.Bob / (2f * Mathf.PI)), w);
+			}
+			if (reculT > 0f && (gripKind == 3 || gripKind == 4 || gripKind == 7))
+			{
+				Mouvements.Clip k = Mouvements.Trouve((gripKind == 3) ? "recul_poing" : (motion.weight > 0.7f && plan != null && plan.feed == GunReload.Feed.Shells) ? "recul_lourde" : "recul_longue");
+				if (k != null)
+				{
+					t = t.Plus(k.A(1f - reculT / reculDur), 1f - 0.55f * vise);
+				}
+			}
+			return t;
+		}
+
+		// amène l'objet (et les mains avec lui) sur la trajectoire
+		private void Animer(float dt)
+		{
+			pose = Complete(dt);
+			Quaternion r = rig.rotation;
+			geste = r * pose.rot * Quaternion.Inverse(r);
+			Vector3 g = item.TransformPoint(gripPoint) + rig.TransformVector(pose.main);
+			item.rotation = geste * item.rotation;
+			item.position += g - item.TransformPoint(gripPoint);
 		}
 
 
@@ -1831,7 +2113,7 @@ namespace BlightedHorizon
 			swingDir = dir;
 			swingHeavy = heavy;
 			chargeK = -1f;
-			if (realArms && !gunPose && item == null)
+			if (realArms && !gunPose && item == null && !Mouvements.Prets)
 			{
 				OneShotArm(clipPunch, duration);
 			}
@@ -1940,6 +2222,7 @@ namespace BlightedHorizon
 		public void Use(float duration)
 		{
 			useT = duration;
+			useDur = Mathf.Max(0.1f, duration);
 		}
 
 		public void Gesture(Gest g, float duration)
@@ -2009,8 +2292,10 @@ namespace BlightedHorizon
 
 		public void Recoil()
 		{
-			kickT = 0.12f;
+			kickT = Mouvements.Prets ? 0f : 0.12f;
 			triggerT = 1f;
+			reculDur = (Mouvements.Trouve((gripKind == 3) ? "recul_poing" : (motion.weight > 0.7f && plan != null && plan.feed == GunReload.Feed.Shells) ? "recul_lourde" : "recul_longue")?.duree) ?? 0.3f;
+			reculT = reculDur;
 			if (gripKind == 7)
 			{
 				releaseT = BowRelease;
@@ -2028,6 +2313,7 @@ namespace BlightedHorizon
 			// arme légère : le canon se relève ; arme lourde : elle pousse dans l'épaule
 			float w = motion.weight;
 			float steady = 1f - 0.55f * aimT;
+			steady *= Mouvements.Prets ? 0.4f : 1f;
 			motion.Recoil(Mathf.Lerp(260f, 150f, w) * steady, Mathf.Lerp(0.6f, 1.1f, w) * steady, UnityEngine.Random.Range(-1f, 1f));
 		}
 
@@ -2074,10 +2360,17 @@ namespace BlightedHorizon
 				ItemDef itemDef = Items.Get(heldId);
 				gunPose = itemDef != null && itemDef.kind == ItemKind.Gun;
 				motion.weight = HandMotion.Weight(heldId, (itemDef != null) ? itemDef.kind : ItemKind.Resource);
-				motion.Draw();
+				if (!Mouvements.Prets)
+				{
+					motion.Draw();
+				}
+				sortieT = 0f;
+				reculT = 0f;
+				voirT = 0f;
+				calme = 0f;
 				closeT = 0f;
 				oneHand = itemDef != null && !gunPose;
-				if (realArms)
+				if (realArms && !Mouvements.Prets)
 				{
 					OneShotArm(clipEquip, 0.45f);
 				}
@@ -2096,6 +2389,9 @@ namespace BlightedHorizon
 						poseL = (pose != null && pose.hasLeft) ? pose.left : null;
 						if (gripKind != 0)
 						{
+							sortieDur = (Mouvements.Trouve("sortir_" + Genre())?.duree) ?? 0.5f;
+							sortieT = sortieDur;
+							acte = null;
 							item.SetParent(rig, worldPositionStays: false);
 							gripW = 1f;
 							leftW = (gripKind == 3 || gripKind == 4 || gripKind == 6 || gripKind == 7) ? 1f : 0f;
@@ -2124,9 +2420,15 @@ namespace BlightedHorizon
 			Vector3 pos = Vector3.zero;
 			Quaternion rot = Quaternion.identity;
 			bool hideItem = false;
+			bool blender = realArms && Mouvements.Prets && (gripKind != 0 || item == null);
 			if (gestT > 0f)
 			{
 				GesturePose(1f - gestT / gestDur, out pos, out rot, out hideItem);
+				if (blender)
+				{
+					pos = Vector3.zero;
+					rot = Quaternion.identity;
+				}
 			}
 			else
 			{
@@ -2169,7 +2471,7 @@ namespace BlightedHorizon
 			float swimW = swimT * swimT * (3f - 2f * swimT);
 			if (realArms)
 			{
-				vector2 = Vector3.Lerp(vector2, -GripEye, swimW);
+				vector2 = Vector3.Lerp(vector2, -GripEye, Mathf.Max(swimW, PoingsW));
 			}
 			float bob = pc.Bob;
 			float num = ((!pc.IsMoving) ? 0.25f : (pc.IsRunning ? 1.6f : 1f)) * ((realArms && clipWalk != null) ? 0.35f : 1f);
@@ -2183,7 +2485,7 @@ namespace BlightedHorizon
 					}
 					else if (pc.IsRunning)
 					{
-						PlayArm(clipRun, 0.3f);
+						PlayArm(Mouvements.Prets ? clipGunIdle : clipRun, 0.3f);
 					}
 					else
 					{
@@ -2196,7 +2498,7 @@ namespace BlightedHorizon
 				}
 				else if (pc.IsRunning && !gunPose)
 				{
-					PlayArm(clipRun, 0.3f);
+					PlayArm((Mouvements.Prets && gripKind != 0) ? clipWalk : clipRun, 0.3f);
 				}
 				else if (pc.IsMoving)
 				{
@@ -2245,7 +2547,11 @@ namespace BlightedHorizon
 			float num3 = ((swingDur > 0f) ? (1f - swingT / swingDur) : 1f);
 			Quaternion rot2 = Quaternion.identity;
 			Vector3 pos2 = Vector3.zero;
-			if (!gunPose && item != null && (swingT > 0f || chargeK >= 0f || shoveT > 0f))
+			if (blender)
+			{
+				Mouvoir(deltaTime);
+			}
+			else if (!gunPose && item != null && (swingT > 0f || chargeK >= 0f || shoveT > 0f))
 			{
 				MeleePose(out pos2, out rot2);
 				if (realArms)
@@ -2266,8 +2572,8 @@ namespace BlightedHorizon
 				rot2 = Quaternion.Euler(num6, (0f - num6) * 0.25f, (0f - num6) * 0.15f);
 				pos2 = new Vector3(-0.08f * num4 * (1f - num5), -0.03f * num4, 0.12f * num4 * (1f - num5));
 			}
-			Quaternion quaternion2 = ((useT > 0f) ? Quaternion.Euler(-40f * Mathf.Sin(Mathf.Clamp01(1f - useT) * MathF.PI), 30f, 0f) : Quaternion.identity);
-			Vector3 vector4 = ((useT > 0f) ? (new Vector3(-0.12f, 0.08f, -0.05f) * Mathf.Sin(Mathf.Clamp01(1f - useT) * MathF.PI)) : Vector3.zero);
+			Quaternion quaternion2 = ((useT > 0f && !blender) ? Quaternion.Euler(-40f * Mathf.Sin(Mathf.Clamp01(1f - useT) * MathF.PI), 30f, 0f) : Quaternion.identity);
+			Vector3 vector4 = ((useT > 0f && !blender) ? (new Vector3(-0.12f, 0.08f, -0.05f) * Mathf.Sin(Mathf.Clamp01(1f - useT) * MathF.PI)) : Vector3.zero);
 			Vector3 vector5 = new Vector3(0f, 0.01f, -0.05f) * (kickT / 0.12f);
 			Transform transform = pc.cam.transform;
 			float num7 = 0f;
@@ -2285,7 +2591,7 @@ namespace BlightedHorizon
 			}
 			if (realArms && leftArm != null)
 			{
-				leftArm.localScale = (oneHand ? (Vector3.one * 0.0001f) : Vector3.one);
+				leftArm.localScale = ((oneHand && !DeuxMains && (pose.gauche <= 0f || !blender)) ? (Vector3.one * 0.0001f) : Vector3.one);
 			}
 			if (realArms)
 			{
@@ -2296,11 +2602,16 @@ namespace BlightedHorizon
 			{
 				gripW = Mathf.MoveTowards(gripW, hideItem ? 0f : 1f, deltaTime * 5f);
 				PlaceGripItem(vector5);
+				geste = Quaternion.identity;
+				if (blender)
+				{
+					Animer(deltaTime);
+				}
 			}
 			else if (realArms && armsRoot != null)
 			{
 				gripW = 0f;
-				armsRoot.localPosition = armsRootBase + SwimShoulder * swimW;
+				armsRoot.localPosition = armsRootBase + SwimShoulder * Mathf.Max(swimW, PoingsW);
 			}
 			if (realArms && gunPose && item != null && gripKind == 0)
 			{
@@ -2327,6 +2638,10 @@ namespace BlightedHorizon
 			{
 				SwimArm(grip.right, pc.Swim, 0f, swimW);
 				SwimArm(grip.left, pc.Swim, 0.5f, swimW);
+			}
+			else if (PoingsW > 0f && grip != null)
+			{
+				Poings(PoingsW);
 			}
 		}
 	}

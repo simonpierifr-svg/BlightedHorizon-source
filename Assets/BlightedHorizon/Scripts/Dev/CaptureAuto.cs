@@ -55,6 +55,7 @@ namespace BlightedHorizon
                 else if (a[i] == "-etapes-arc") etapesArc = true;
                 else if (a[i] == "-planche-mains" && more) mains = a[i + 1];
                 else if (a[i] == "-essais-mains" && more) essais = File.ReadAllLines(a[i + 1]);
+                else if (a[i] == "-planche-mouvements" && more) { gestes = a[i + 1]; mains = "aucun"; }
                 else if (a[i] == "-essais-visee") essaisVisee = true;
                 else if (a[i] == "-vues-mains") vuesMains = true;
                 else if (a[i] == "-regler-doigts") reglerDoigts = true;
@@ -209,6 +210,8 @@ namespace BlightedHorizon
             Cinematique.Muette = true;
         }
 
+        static string gestes;
+
         IEnumerator PlancheMains()
         {
             var ids = new System.Collections.Generic.List<string>();
@@ -234,6 +237,16 @@ namespace BlightedHorizon
                         foreach (string at in steps.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)) ids.Add(d.id + "~" + at);
                     }
                 }
+            if (gestes != null)
+            {
+                // -planche-mouvements objet:mouvement,… : 8 images réparties sur chaque mouvement animé
+                ids.Clear();
+                foreach (string g in gestes.Split(','))
+                {
+                    string[] gm = g.Split(':'); ids.Add(gm[0] + "%" + gm[1] + "%" + gm[2].Split(' ')[0]);
+                    foreach (string at in gm[2].Split(' ')) if (at != gm[2].Split(' ')[0]) ids.Add(gm[0] + "%%" + gm[1] + "%" + at);
+                }
+            }
             var pl = GameManager.I != null ? GameManager.I.LocalPlayer : null;
             if (pl == null) yield break;
             var inv = pl.Inventory;
@@ -253,14 +266,21 @@ namespace BlightedHorizon
                 string[] cut = ids[k].Split('~');
                 string id = cut[0].TrimEnd('+');
                 bool aim = ids[k].EndsWith("+");
+                bool suite = id.Contains("%%");
+                ViewModel.TestGeste = null;
+                if (id.Contains("%"))
+                {
+                    string[] gm = id.Split(new[] { '%' }, StringSplitOptions.RemoveEmptyEntries); id = gm[0]; ViewModel.TestGeste = gm[1]; ViewModel.TestInstant = float.Parse(gm[2], System.Globalization.CultureInfo.InvariantCulture);
+                    if (gm[1].StartsWith("rech_")) ViewModel.TestReload = ViewModel.TestInstant;
+                }
                 int variant = 0;
                 if (id.Contains("!")) { variant = int.Parse(id.Substring(id.IndexOf('!') + 1)); id = id.Substring(0, id.IndexOf('!')); }
                 bool essai = id.Contains("@");
                 ViewModel.Essai = null;
                 if (essai) { ViewModel.Essai = LireEssai(essais[int.Parse(id.Substring(id.IndexOf('@') + 1))]); id = id.Substring(0, id.IndexOf('@')); }
-                bool same = aim || cut.Length > 1 || variant > 0 || essai;
+                bool same = suite || aim || cut.Length > 1 || variant > 0 || essai;
                 if (diagFlamme) VarianteFlamme(variant);
-                ViewModel.TestReload = cut.Length > 1 ? float.Parse(cut[1], System.Globalization.CultureInfo.InvariantCulture) : -1f;
+                ViewModel.TestReload = cut.Length > 1 ? float.Parse(cut[1], System.Globalization.CultureInfo.InvariantCulture) : (ViewModel.TestGeste != null && ViewModel.TestGeste.StartsWith("rech_") ? ViewModel.TestInstant : -1f);
                 ItemDef d = Items.Get(id);
                 if (!same)
                 {
@@ -308,6 +328,7 @@ namespace BlightedHorizon
                 }
             }
             ViewModel.TestReload = -1f;
+            ViewModel.TestGeste = null;
             PlayerTools.ForceAim = false;
             if (Camera.main != null) Camera.main.farClipPlane = 3000f;
         }
