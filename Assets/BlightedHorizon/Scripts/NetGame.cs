@@ -562,13 +562,6 @@ namespace BlightedHorizon
 		
 		}
 
-		[Rpc(SendTo.Everyone)]
-		public void RingRpc(Vector3 pos, float radius)
-		{
-			NoiseRing.Show(pos, radius);
-		
-		}
-
 		[Rpc(SendTo.Server)]
 		public void ImpactRpc(byte type, Vector3 pos)
 		{

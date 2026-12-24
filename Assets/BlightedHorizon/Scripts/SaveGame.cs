@@ -289,6 +289,7 @@ namespace BlightedHorizon
 		public static int Wipe()
 		{
 			pending = null;
+			Quetes.Effacer();
 			Wiped = true;
 			int num = 0;
 			if (Directory.Exists(Root))

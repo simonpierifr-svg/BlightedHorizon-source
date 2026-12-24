@@ -142,6 +142,7 @@ namespace BlightedHorizon
 			wasNight = cycle.IsNight;
 			NoiseSystem.LastPosition = world.ShelterCenter;
 			NoiseSystem.LastRadius = 0f;
+			Habitants.Peupler(world);
 			Ready = true;
 			if (GraphicsOptions.I != null)
 			{

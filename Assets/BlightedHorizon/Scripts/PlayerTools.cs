@@ -441,10 +441,6 @@ namespace BlightedHorizon
 			string text2 = Forage(current, any, best) ?? Interact(current, any, best, heldDef);
 			Prompt = text2 ?? text;
 			GameInput.WestTaken = text2 != null;
-			if (current != null)
-			{
-				Cheats(current, i);
-			}
 		}
 
 		private void Actions(float dt, ItemDef def)
@@ -648,6 +644,16 @@ namespace BlightedHorizon
 			GameManager i = GameManager.I;
 			if (any && hit.distance < 3.2f)
 			{
+				Document document = hit.collider.GetComponentInParent<Document>();
+				if (document != null)
+				{
+					return Documents.Interagir(document);
+				}
+				Habitant habitant = hit.collider.GetComponentInParent<Habitant>();
+				if (habitant != null)
+				{
+					return Habitants.Interagir(habitant, pinv);
+				}
 				LootCrate componentInParent = hit.collider.GetComponentInParent<LootCrate>();
 				if (componentInParent != null)
 				{
@@ -2695,35 +2701,6 @@ namespace BlightedHorizon
 			Mats.Emissive(material, c, 60f);
 			return material;
 		}
-
-		private void Cheats(Keyboard kb, GameManager gm)
-		{
-			if (kb.nKey.wasPressedThisFrame && GameManager.IsServer && !gm.cycle.IsNight)
-			{
-				gm.cycle.time = gm.cycle.dayLength - 4f;
-				Say("Test : la nuit arrive");
-			}
-			if (kb.gKey.wasPressedThisFrame)
-			{
-				stats.invincible = !stats.invincible;
-				Say(stats.invincible ? "Test : invincible" : "Invincibilité coupée");
-			}
-			if (kb.kKey.wasPressedThisFrame)
-			{
-				pinv.Give("bois", 2000);
-				pinv.Give("pierre", 1000);
-				pinv.Give("metal", 500);
-				pinv.Give("marteau", 1);
-				pinv.Give("plan", 1);
-				pinv.Give("ferraille", 100);
-				pinv.Give("pieces", 10);
-				pinv.Give("tissu", 40);
-				Say("Test : kit de construction");
-			}
-		}
-
-
-
 
 	}
 }

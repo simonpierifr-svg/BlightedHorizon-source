@@ -86,6 +86,12 @@ namespace BlightedHorizon
 
 		private float bashT;
 
+		private readonly List<Vector3> trajet = new List<Vector3>();
+
+		private int etape;
+
+		private float trajetT;
+
 		private bool pendingRunner;
 
 		private Vector3 lastPos;
@@ -847,7 +853,7 @@ namespace BlightedHorizon
 				if (bashT <= 0f)
 				{
 					bashT = 0.4f;
-					bashTarget = Blocking(vector4 - position);
+					bashTarget = Blocking((etape < trajet.Count) ? (trajet[etape] - position) : (vector4 - position));
 				}
 				if (bashTarget is MonoBehaviour monoBehaviour && monoBehaviour != null)
 				{
@@ -877,6 +883,10 @@ namespace BlightedHorizon
 				return;
 			}
 			vector5 /= Mathf.Max(magnitude, 0.001f);
+			if (state != State.Wander)
+			{
+				vector5 = Contourner(gm, vector4, vector5, magnitude, dt);
+			}
 			if (sideT > 0f)
 			{
 				sideT -= dt;
@@ -906,6 +916,37 @@ namespace BlightedHorizon
 			}
 			Face(vector5, dt);
 			SetSpeed(Flat(transform.position, b) / Mathf.Max(dt, 0.0001f));
+		}
+
+		/// Direction à suivre : tout droit si la voie est libre, sinon le long d'un trajet qui passe par les portes et les coins de mur.
+		private Vector3 Contourner(GameManager gm, Vector3 but, Vector3 droit, float loin, float dt)
+		{
+			trajetT -= dt;
+			if (trajetT <= 0f)
+			{
+				bool mur = Physics.SphereCast(transform.position + Vector3.up * 1.05f, 0.28f, droit, out var hit, Mathf.Min(loin, 6f), -1, QueryTriggerInteraction.Ignore) && !(hit.collider is CharacterController) && hit.collider.GetComponentInParent<PlayerController>() == null && hit.collider.GetComponentInParent<Infected>() == null;
+				if (!mur)
+				{
+					trajet.Clear();
+					trajetT = 0.35f;
+				}
+				else if (Chemin.Chercher(gm.world, transform.position, but, 0.26f, trajet))
+				{
+					etape = 0;
+					trajetT = 1.1f + UnityEngine.Random.value * 0.6f;
+				}
+			}
+			while (etape < trajet.Count && Flat(trajet[etape], transform.position) < 0.45f)
+			{
+				etape++;
+			}
+			if (etape >= trajet.Count)
+			{
+				return droit;
+			}
+			Vector3 v = trajet[etape] - transform.position;
+			v.y = 0f;
+			return v.normalized;
 		}
 
 		private IDamageable Blocking(Vector3 dir)

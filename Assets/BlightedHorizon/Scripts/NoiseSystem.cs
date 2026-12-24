@@ -17,10 +17,6 @@ namespace BlightedHorizon
 		public static void Emit(Vector3 pos, float radius, bool footstep = false)
 		{
 			LastRadius = Mathf.Max(LastRadius, radius);
-			if (radius >= 4f)
-			{
-				NoiseRing.Show(pos, radius);
-			}
 			if (GameManager.IsServer)
 			{
 				EmitOnServer(pos, radius, footstep);

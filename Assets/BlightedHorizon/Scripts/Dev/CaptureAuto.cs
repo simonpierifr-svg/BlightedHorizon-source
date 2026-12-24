@@ -62,6 +62,7 @@ namespace BlightedHorizon
                 else if (a[i] == "-essai-mort") essaiMort = true;
                 else if (a[i] == "-essai-nage") essaiNage = true;
                 else if (a[i] == "-essai-sac") essaiSac = true;
+                else if (a[i] == "-cinema" && more) cinema = a[i + 1];
                 else if (a[i] == "-infecte") infecte = true;
                 else if (a[i] == "-photo" && more) photo = (int)F(a[i + 1]);
                 else if (a[i] == "-pos" && more) { var q = a[i + 1].Split(','); tp = new Vector2(F(q[0]), F(q[1])); hasTp = true; }
@@ -82,6 +83,7 @@ namespace BlightedHorizon
             if (string.IsNullOrEmpty(d)) return;
             if (diagRendu) TreeImpostor.Dump = d;
             RenderStats.Start();
+            Cinematique.Muette = true;
             var go = new GameObject("CaptureAuto");
             DontDestroyOnLoad(go);
             var c = go.AddComponent<CaptureAuto>();
@@ -94,7 +96,7 @@ namespace BlightedHorizon
         static bool camLibre;
         static int interieur = -1, intCoin;
         static bool sansHud, planche, etapesArc, essaiMenu, essaiMort, essaiNage, essaiSac;
-        static string mains;
+        static string mains, cinema;
         static int photo;
 
         // planche de contrôle : toutes les icônes d'objets dans une seule image (+ index des ids)
@@ -165,6 +167,21 @@ namespace BlightedHorizon
                 Vector3 p = but + main.transform.TransformVector(Vues[v]);
                 camMains[v].transform.SetPositionAndRotation(p, Quaternion.LookRotation(but - p, main.transform.up));
             }
+        }
+
+        // -cinema a,b : joue les scènes et prend une image au milieu de chaque plan
+        IEnumerator Cinema()
+        {
+            Cinematique.Muette = false; Cinematique.Presse = true;
+            Cinematique.AuPlan = n => { ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "cine_" + n + ".png")); Log("plan " + n); };
+            foreach (string id in (cinema == "tout" ? "ouverture,nuit,hopital,radio,cargo,helix,antenne" : cinema).Split(','))
+            {
+                bool ok = Cinematique.Jouer(id);
+                Log("scène " + id + (ok ? "" : " REFUSÉE"));
+                while (Cinematique.Active) yield return null;
+                yield return new WaitForSecondsRealtime(2f);
+            }
+            Cinematique.Muette = true;
         }
 
         IEnumerator PlancheMains()
@@ -814,6 +831,7 @@ namespace BlightedHorizon
                 while (Time.realtimeSinceStartup - tA < 12f) yield return null;
             }
             if (essaiManette) { yield return EssaiManette.Lancer(Log, dir); count = 0; }
+            if (cinema != null) { yield return Cinema(); count = 0; }
             if (essaiSac) { yield return EssaiManette.Sac(Log, dir); count = 0; }
             if (essaiNage) { yield return EssaiManette.Nage(Log, dir); count = 0; }
             if (essaiMort) { yield return EssaiManette.Mort(Log, dir); count = 0; }

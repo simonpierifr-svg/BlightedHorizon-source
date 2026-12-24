@@ -34,7 +34,7 @@ namespace BlightedHorizon
                 case "old_bed_frame": return -90f;
                 case "ArmChair_01": case "Rockingchair_01": case "SchoolChair_01": case "wooden_bookshelf_worn": case "vintage_wooden_drawer_01": case "drawer_cabinet": case "round_wooden_table_01": case "wicker_basket_01":
                     return AvantFbx;
-                default: return 180f;
+                default: return PropLibrary.Scanne(id) ? AvantFbx : 180f;
             }
         }
         const float AvantFbx = 0f;
@@ -181,7 +181,7 @@ namespace BlightedHorizon
                     Chaise(s, chaises[s.h.Next(chaises.Length)], p, p - (grandX ? new Vector2(0f, w) : new Vector2(w, 0f)), -0.2f);
                     n++;
                 }
-                if (s.R() < 0.7f) Dessus(s, t, s.Un("vintage_oil_lamp", "russian_food_cans_01", "plastic_bottle_gallon"), new Vector2((s.R() - 0.5f) * lx * 0.5f, (s.R() - 0.5f) * lz * 0.4f), s.R() * 360f);
+                if (s.R() < 0.7f) Dessus(s, t, s.Un("vintage_oil_lamp", "russian_food_cans_01", "plastic_bottle_gallon", "Lantern_01", "potted_plant_04", "pot_enamel_01"), new Vector2((s.R() - 0.5f) * lx * 0.5f, (s.R() - 0.5f) * lz * 0.4f), s.R() * 360f);
                 return true;
             }
             return false;
@@ -189,7 +189,7 @@ namespace BlightedHorizon
 
         void Salon(Salle s)
         {
-            string canape = s.Un("Sofa_01", "sofa_02");
+            string canape = s.Un("Sofa_01", "sofa_02", "sofa_03");
             if (AuMur(s, canape, out Rect e, out int c))
             {
                 s.pris.Add(e);
@@ -207,18 +207,19 @@ namespace BlightedHorizon
                     // un ou deux fauteuils tournés vers la table basse
                     Vector2 lat = new Vector2(dv.y, -dv.x);
                     for (int i = 0; i < 2; i++)
-                        if (s.R() < 0.65f) Chaise(s, s.Un("GreenChair_01", "ArmChair_01", "Ottoman_01"), pt + lat * ((i == 0 ? -1f : 1f) * (tb.x / 2f + 0.75f)) + dv * 0.25f, pt);
+                        if (s.R() < 0.65f) Chaise(s, s.Un("GreenChair_01", "ArmChair_01", "Ottoman_01", "modern_arm_chair_01"), pt + lat * ((i == 0 ? -1f : 1f) * (tb.x / 2f + 0.75f)) + dv * 0.25f, pt);
                 }
                 // la télévision sur un petit meuble, en face du canapé
                 int face = c ^ 1;
                 GameObject m = Ranger(s, "side_table_01", face, c < 2 ? e.center.x : e.center.y);
-                if (m != null) Dessus(s, m, "Television_01", Vector2.zero, LacetMur[face]);
+                if (m != null) Dessus(s, m, s.Un("Television_01", "television_02", "boombox"), Vector2.zero, LacetMur[face]);
                 // guéridon et lampe à côté du canapé
                 Vector3 vc = Encombrement(canape);
                 GameObject g = s.R() < 0.6f ? Ranger(s, "painted_wooden_nightstand", c, (c < 2 ? e.center.x : e.center.y) + (s.R() < 0.5f ? -1f : 1f) * (vc.x / 2f + 0.4f)) : null;
                 if (g != null) Dessus(s, g, "vintage_oil_lamp", Vector2.zero, s.R() * 360f);
             }
-            Ranger(s, s.Un("wooden_display_shelves_01", "wooden_bookshelf_worn", "Shelf_01"));
+            Ranger(s, s.Un("wooden_display_shelves_01", "wooden_bookshelf_worn", "Shelf_01", "steel_frame_shelves_03", "chinese_cabinet", "vintage_cabinet_01"));
+            if (s.R() < 0.5f) Ranger(s, s.Un("potted_plant_01", "potted_plant_02"));
             if (s.Aire > 22f) Ranger(s, s.Un("wooden_bookshelf_worn", "vintage_wooden_drawer_01", "Rockingchair_01"));
             if (s.Aire > 30f) Table(s, "round_wooden_table_01", ChaisesMaison, 3);
         }
@@ -229,9 +230,14 @@ namespace BlightedHorizon
         void Repas(Salle s)
         {
             Table(s, s.Un("dining_table", "painted_wooden_table", "WoodenTable_01"), ChaisesCuisine, 4);
-            Ranger(s, s.Un("wooden_display_shelves_01", "Shelf_01"));
+            GameObject four = Ranger(s, "electric_stove");
+            if (four != null && s.R() < 0.6f) Dessus(s, four, s.Un("brass_pot_01", "pot_enamel_01"), new Vector2(0.08f, 0.05f), s.R() * 360f);
+            GameObject buffet = Ranger(s, s.Un("side_table_01", "WoodenTable_01"));
+            if (buffet != null) Dessus(s, buffet, "vintage_microwave", Vector2.zero, buffet.transform.eulerAngles.y - Avant(buffet.name));
+            Ranger(s, s.Un("wooden_display_shelves_01", "Shelf_01", "vintage_cabinet_01"));
+            if (s.R() < 0.4f) Ranger(s, "wooden_broom");
             GameObject m = Ranger(s, s.Un("vintage_wooden_drawer_01", "drawer_cabinet"));
-            if (m != null && s.R() < 0.6f) Dessus(s, m, s.Un("russian_food_cans_01", "vintage_oil_lamp"), Vector2.zero, s.R() * 360f);
+            if (m != null && s.R() < 0.6f) Dessus(s, m, s.Un("russian_food_cans_01", "vintage_oil_lamp", "potted_plant_04", "book_encyclopedia_set_01"), Vector2.zero, s.R() * 360f);
             if (s.Aire > 24f) Salon(s);
         }
 
@@ -240,7 +246,7 @@ namespace BlightedHorizon
             int lits = s.Aire > 26f ? 2 : 1;
             for (int i = 0; i < lits; i++)
             {
-                string lit = s.R() < 0.7f ? "old_bed_frame" : "vintage_day_bed";
+                string lit = s.R() < 0.55f ? "old_bed_frame" : s.Un("vintage_day_bed", "GothicBed_01");
                 if (!AuMur(s, lit, out Rect e, out int c)) continue;
                 s.pris.Add(e);
                 Poser(s, lit, e.center, LacetMur[c], s.y0);
@@ -253,6 +259,7 @@ namespace BlightedHorizon
             Ranger(s, s.Un("vintage_wooden_drawer_01", "wooden_bookshelf_worn", "drawer_cabinet"));
             if (s.R() < 0.6f) { if (AuMur(s, "painted_wooden_chair_02", out Rect e, out int c)) { s.pris.Add(e); Poser(s, "painted_wooden_chair_02", e.center, LacetMur[c], s.y0); } }
             if (s.R() < 0.5f) Ranger(s, "wicker_basket_01");
+            if (s.R() < 0.5f) Ranger(s, s.Un("vintage_suitcase__a", "vintage_suitcase__b", "treasure_chest"));
         }
 
         void Bureaux(Salle s)
@@ -306,6 +313,7 @@ namespace BlightedHorizon
             }
             for (int i = 0; i < 1 + Mathf.Min(3, (int)(s.Aire / 18f)); i++) Ranger(s, s.Un("steel_frame_shelves_02", "steel_frame_shelves_01", "drawer_cabinet"));
             Ranger(s, "plastic_monobloc_chair_01");
+            for (int i = 0; i < 1 + s.h.Next(2); i++) AuSol(s, "wheelchair_01", 0.1f);
             if (s.R() < 0.5f) AuSol(s, "WetFloorSign_01", 0.35f);
         }
 
@@ -320,7 +328,16 @@ namespace BlightedHorizon
                     Dessus(s, t, "oil_tin", new Vector2(0.15f, 0.1f), s.R() * 360f);
                     if (s.R() < 0.6f) Dessus(s, t, "metal_jerrycan", new Vector2(-0.2f, -0.1f), s.R() * 360f);
                 }
-                if (s.R() < 0.7f) Ranger(s, "tool_cart");
+                if (s.R() < 0.7f) Ranger(s, s.Un("tool_cart", "industrial_storage_cart"));
+                GameObject e2 = Ranger(s, "WoodenTable_01");
+                if (e2 != null)
+                {
+                    Dessus(s, e2, "drill_press_01", new Vector2(0f, 0f), e2.transform.eulerAngles.y - Avant("WoodenTable_01"));
+                    Dessus(s, e2, s.Un("handsaw_wood", "pipe_wrench", "spray_paint_bottles"), new Vector2(0.35f, 0.05f), s.R() * 360f);
+                }
+                if (s.R() < 0.8f) Ranger(s, "metal_tool_chest");
+                if (s.R() < 0.4f) Ranger(s, "old_military_compressor");
+                if (s.R() < 0.4f) Ranger(s, "metal_stool_01");
                 if (s.R() < 0.35f) Ranger(s, "portable_welding_cart");
             }
             if (depot && s.r.width > 7f && s.r.height > 7f)
@@ -361,6 +378,10 @@ namespace BlightedHorizon
                     Poser(s, "barrel_03", p, s.R() * 360f, s.y0);
                 }
             }
+            if (s.R() < 0.55f) Ranger(s, "portable_generator");
+            if (s.R() < 0.6f) Ranger(s, "hand_truck");
+            if (s.R() < 0.6f) Pile(s, s.Un("plastic_crate_01", "plastic_crate_02", "industrial_pastic_container"), 1 + s.h.Next(4));
+            if (s.R() < 0.4f) Ranger(s, s.Un("wooden_ladder", "propane_tank", "old_military_crate__a", "old_military_crate__b"));
             if (s.R() < 0.7f) Pile(s, "old_tyre", 2 + s.h.Next(3));
             if (s.R() < 0.6f) Pile(s, "cement_bag", 2 + s.h.Next(3));
         }
@@ -429,7 +450,7 @@ namespace BlightedHorizon
                     break;
             }
             int n = 2 + h.Next(3);
-            for (int i = 0; i < n; i++) AuSol(s, s.Un("cardboard_box_01", "cardboard_box_01", "plastic_container", "trashbag", "russian_food_cans_01"), 0.05f);
+            for (int i = 0; i < n; i++) AuSol(s, s.Un("cardboard_box_01", "cardboard_box_01", "plastic_container", "trashbag", "russian_food_cans_01", "can_rusted", "bleach_bottle", "plastic_crate_02"), 0.05f);
         }
 
         /// Le meuble à fouiller : même nombre et même ordre qu'avant, pour que les sauvegardes retrouvent leurs caisses.

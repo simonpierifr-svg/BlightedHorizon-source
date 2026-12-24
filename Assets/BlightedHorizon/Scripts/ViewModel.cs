@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 
@@ -138,9 +139,12 @@ namespace BlightedHorizon
 		// œil dans le repère du bras et recul de l'épaule : mêmes valeurs que le rendu hors moteur
 		private static readonly Vector3 GripEye = new Vector3(0.03f, -0.035f, 0.03f);
 		private static readonly Vector3 GripShoulder = new Vector3(0.05f, -0.12f, -0.05f);
-		private static readonly Vector3 GripAxis = new Vector3(-0.18f, 0.82f, 0.55f);
-		private static readonly Vector3 GripBack = new Vector3(-0.12f, 0.54f, -0.84f);
-		private static readonly Vector3 GripHandle = new Vector3(0.15f, -0.18f, 0.38f);
+		private static readonly Vector3 GripAxis = new Vector3(-0.33f, 0.94f, -0.09f);
+		private static readonly Vector3 GripBack = new Vector3(0.94f, 0.54f, 0.06f);
+		// outils à manche : coude écarté et épaule reculée, le poignet reste sous 30° d'inclinaison (il montait à 74°)
+		private static readonly Vector3 MancheCoude = new Vector3(0.83f, -0.52f, -0.19f);
+		private static readonly Vector3 MancheEpaule = new Vector3(0.02f, 0.04f, -0.13f);
+		private static readonly Vector3 GripHandle = new Vector3(0.14f, -0.15f, 0.35f);
 		private static readonly Quaternion RotRound = Quaternion.Euler(-15f, 25f, 0f);
 		private static readonly Vector3 GripPalm = new Vector3(0.12f, -0.15f, 0.36f);
 		private static readonly float[] KPalm = new float[5] { 0.7f, 0.3f, 0.33f, 0.4f, 0.48f };
@@ -158,7 +162,7 @@ namespace BlightedHorizon
 		private static readonly Vector3 GripPistol = new Vector3(0.083f, -0.187f, 0.372f);
 		private static readonly float[] KPistolR = new float[8] { 0.4f, 0.5f, 0.85f, 0.85f, 0.85f, 0.35f, 0.5f, 0.4f };
 		private static readonly float[] KPistolL = new float[5] { 0.25f, 0.75f, 0.75f, 0.75f, 0.8f };
-		private static readonly Vector3 GripRifle = new Vector3(0.11f, -0.18f, 0.23f);
+		private static readonly Vector3 GripRifle = new Vector3(0.10f, -0.15f, 0.17f);
 		private static readonly Vector3 GripCross = new Vector3(0.1f, -0.18f, 0.24f);
 		private static readonly float[] KCrossHook = new float[5] { 0.35f, 0.7f, 0.72f, 0.72f, 0.74f };
 		private static readonly float[] KRifleR = new float[8] { 0.5f, 0.5f, 0.9f, 0.9f, 0.9f, 0.35f, 0.5f, 0.4f };
@@ -301,6 +305,62 @@ namespace BlightedHorizon
 			}
 		}
 
+		/// <summary>Matière d'une partie du bras ; la peau laisse passer la lumière (diffusion sous la surface).</summary>
+		private static Material ArmMaterial(string part)
+		{
+			Material m;
+			Material skin = (part == "peau") ? Resources.Load<Material>("Materiaux/Peau") : null;
+			if (skin != null)
+			{
+				m = new Material(skin);
+				m.SetColor("_BaseColor", Color.white);
+				m.SetFloat("_DiffusionProfileHash", System.BitConverter.Int32BitsToSingle(SkinProfile));
+				m.SetFloat("_SubsurfaceMask", 0.55f);
+			}
+			else
+			{
+				m = Mats.Lit(Color.white, 0.2f);
+			}
+			string path = "FirstPerson/Bras_" + part;
+			Mats.Albedo(m, Resources.Load<Texture2D>(path + "_diff"));
+			Mats.Normal(m, Resources.Load<Texture2D>(path + "_normal"));
+			Mats.Mask(m, Resources.Load<Texture2D>(path + "_mask"), 1f, 1f);
+			HDMaterial.ValidateMaterial(m);
+			return m;
+		}
+
+		// profil « peau » de HDRP, présent dans le profil de volume par défaut
+		private const int SkinProfile = 1075477546;
+
+		// --- vie des mains : la prise se referme en sortant l'objet, l'index presse la détente, les doigts ne sont jamais figés
+		private float closeT = 1f;
+		private float triggerT;
+
+		private void FingerLife(float dt)
+		{
+			closeT = Mathf.MoveTowards(closeT, 1f, dt * 2.3f);
+			triggerT = Mathf.MoveTowards(triggerT, 0f, dt * 5.5f);
+			float now = Time.time;
+			float effort = Mathf.Clamp01(kickT / 0.12f) + ((swingT > 0f) ? 0.6f : 0f);
+			for (int side = 0; side < 2; side++)
+			{
+				HandGrip.Side s = (side == 0) ? grip.right : grip.left;
+				for (int i = 0; i < 5; i++)
+				{
+					// les doigts se ferment l'un après l'autre, de l'auriculaire à l'index
+					float late = (4 - i) * 0.09f + side * 0.22f;
+					float open = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((closeT - late) / 0.42f));
+					float alive = (Mathf.PerlinNoise(now * 0.55f + i * 3.7f, side * 9f + i) - 0.5f) * 3f * (1f - 0.7f * aimT);
+					s.extra[i] = -34f * open + alive + 1.6f * effort;
+				}
+			}
+			if (gunPose)
+			{
+				float pull = triggerT * triggerT * (3f - 2f * triggerT);
+				grip.right.extra[1] += 9f * pull;
+			}
+		}
+
 		private bool BuildRealArms()
 		{
 			GameObject gameObject = Resources.Load<GameObject>("FirstPerson/Bras");
@@ -342,14 +402,12 @@ namespace BlightedHorizon
 			SkinnedMeshRenderer[] componentsInChildren2 = gameObject2.GetComponentsInChildren<SkinnedMeshRenderer>();
 			foreach (SkinnedMeshRenderer skinnedMeshRenderer in componentsInChildren2)
 			{
-				Material[] sharedMaterials = skinnedMeshRenderer.sharedMaterials;
-				for (int j = 0; j < sharedMaterials.Length; j++)
+				// avant-bras, main et mitaine d'un côté, manche et montre de l'autre
+				string[] parts = (skinnedMeshRenderer.sharedMesh.name == "Object_8") ? new string[2] { "gant", "peau" } : new string[2] { "manche", "montre" };
+				Material[] sharedMaterials = new Material[parts.Length];
+				for (int j = 0; j < parts.Length; j++)
 				{
-					string text = ((sharedMaterials[j] != null) ? sharedMaterials[j].name.Split(' ')[0].ToLowerInvariant() : "bras");
-					Material material = Mats.Lit(Color.white, (text == "gant") ? 0.25f : 0.08f);
-					Mats.Albedo(material, Resources.Load<Texture2D>("FirstPerson/Bras_" + text + "_diff"));
-					Mats.Normal(material, Resources.Load<Texture2D>("FirstPerson/Bras_" + text + "_normal"));
-					sharedMaterials[j] = material;
+					sharedMaterials[j] = ArmMaterial(parts[j]);
 				}
 				skinnedMeshRenderer.sharedMaterials = sharedMaterials;
 				skinnedMeshRenderer.shadowCastingMode = ShadowCastingMode.Off;
@@ -700,7 +758,28 @@ namespace BlightedHorizon
 		}
 
 		/// <summary>Prise et taille de l'objet tenu, pour la planche de contrôle.</summary>
-		public string GripInfo => "prise " + gripKind + " taille " + itemBounds.size.ToString("F3") + " rayon " + gripRadius.ToString("F3") + ((part != null) ? " pièce mobile" : "") + ((gripKind == 4) ? (" garde-main " + foreSize.ToString("F3") + " en " + gripPointL.ToString("F3")) : "");
+		public string GripInfo => "prise " + gripKind + " taille " + itemBounds.size.ToString("F3") + " rayon " + gripRadius.ToString("F3") + ((part != null) ? " pièce mobile" : "") + ((gripKind == 4) ? (" garde-main " + foreSize.ToString("F3") + " en " + gripPointL.ToString("F3")) : "") + " | " + Poignet(grip?.right) + " | " + Poignet(grip?.left);
+
+		// contrôle de la pose : flexion et inclinaison du poignet en degrés, place de la main et du coude à l'écran (0 à 1)
+		private string Poignet(HandGrip.Side s)
+		{
+			Camera cam = Camera.main;
+			if (s == null || !s.ok || cam == null)
+			{
+				return "-";
+			}
+			Quaternion h = s.wrist.rotation;
+			Vector3 back = h * s.back;
+			Vector3 axis = h * s.axis;
+			Vector3 fingers = Vector3.Cross(back, axis) * s.sign;
+			Vector3 fore = (s.wrist.position - s.elbow.position).normalized;
+			float flexion = Vector3.SignedAngle(Vector3.ProjectOnPlane(fore, axis), Vector3.ProjectOnPlane(fingers, axis), axis) * s.sign;
+			float inclinaison = 90f - Vector3.Angle(fore, axis);
+			Vector3 m = cam.WorldToViewportPoint(h * s.center + s.wrist.position);
+			Vector3 c = cam.WorldToViewportPoint(s.elbow.position);
+			Vector3 e = rig.InverseTransformPoint(s.shoulder.position);
+			return ((s.sign > 0f) ? "D" : "G") + " flexion " + flexion.ToString("0") + " inclinaison " + inclinaison.ToString("0") + " main " + m.x.ToString("0.00") + ";" + m.y.ToString("0.00") + " coude " + c.x.ToString("0.00") + ";" + c.y.ToString("0.00") + " épaule " + e.ToString("F2") + " bras " + Vector3.Distance(s.shoulder.position, s.elbow.position).ToString("0.00") + "+" + Vector3.Distance(s.elbow.position, s.wrist.position).ToString("0.00");
+		}
 
 		/// <summary>Points tenus par les deux mains (repère monde), pour les vues de contrôle.</summary>
 		public Vector3 HeldPoint(bool left)
@@ -1012,7 +1091,7 @@ namespace BlightedHorizon
 		private void PlaceGripItem(Vector3 kick)
 		{
 			float w = gripW * gripW * (3f - 2f * gripW);
-			armsRoot.localPosition = armsRootBase + GripShoulder * w;
+			armsRoot.localPosition = armsRootBase + Ess("sh", GripShoulder) * w;
 			if (gripKind == 6)
 			{
 				PlaceBow(kick);
@@ -1026,9 +1105,9 @@ namespace BlightedHorizon
 				aimS *= 1f - sway.tilt;
 				Vector3 off = AnimOffset(refGun) * ((1f - aimS) * (1f - 0.75f * sway.tilt));
 				float k = 1f - aimS;
-				Quaternion toe = longGun ? Quaternion.Euler(-3f * k, -4f * k, -8f * k) : Quaternion.Euler(-2f * k, -7f * k, -5f * k);
+				Quaternion toe = longGun ? Quaternion.Euler(Ess("rt", new Vector3(-3f, -4f, -8f)) * k) : Quaternion.Euler(Ess("gt", new Vector3(-2f, -7f, -5f)) * k);
 				item.rotation = Quaternion.Slerp(rig.rotation, base.transform.rotation, aimS) * toe * Quaternion.Euler((0f - kickT) * (longGun ? 20f : 40f), 0f, 0f);
-				Vector3 hipAt = longGun ? ((gripKind == 7) ? GripCross : GripRifle) : GripPistol;
+				Vector3 hipAt = longGun ? ((gripKind == 7) ? Ess("cg", GripCross) : Ess("rg", GripRifle)) : Ess("gg", GripPistol);
 				if (gripKind == 7)
 				{
 					// rechargement : l'arbalète se baisse et se tourne vers la main gauche qui tend la corde
@@ -1061,25 +1140,25 @@ namespace BlightedHorizon
 			Vector3 at;
 			if (gripKind == 5)
 			{
-				rot = RotRound;
-				at = GripRound;
+				rot = Quaternion.Euler(Ess("pr", RotRound.eulerAngles));
+				at = Ess("pg", GripRound);
 			}
 			else if (gripKind == 8)
 			{
 				// bras le long du corps, l'objet pend sous la main et balance un peu avec la marche
 				rot = Quaternion.Euler(4f, -10f, 3f);
-				at = GripHang;
+				at = Ess("dg", GripHang);
 			}
 			else if (gripKind == 9)
 			{
 				rot = palmRot;
-				at = GripPalm;
+				at = Ess("mg", GripPalm);
 			}
 			else
 			{
-				Vector3 ax = GripAxis.normalized;
-				rot = Quaternion.LookRotation(ax, Vector3.ProjectOnPlane(Vector3.forward + Vector3.left * 0.45f, ax).normalized);
-				at = GripHandle;
+				Vector3 ax = Ess("ha", GripAxis).normalized;
+				rot = Quaternion.LookRotation(ax, Vector3.ProjectOnPlane(Ess("hr", new Vector3(-0.45f, 0f, 1f)), ax).normalized);
+				at = Ess("hg", GripHandle);
 			}
 			item.localRotation = rot;
 			item.localPosition = at + o - rot * gripPoint;
@@ -1279,6 +1358,7 @@ namespace BlightedHorizon
 			{
 				return;
 			}
+			FingerLife(dt);
 			HandGrip.Side r = grip.right;
 			if (gripKind == 6)
 			{
@@ -1374,7 +1454,8 @@ namespace BlightedHorizon
 					kBuf[i] = kk;
 				}
 				HandGrip.Curl(r, kBuf, w, poseR, 1f);
-				HandGrip.Hold(r, item.TransformPoint(gripPoint), rig.TransformDirection(GripAxis.normalized), rig.TransformDirection(GripBack), gripRadius + Palm(poseR), w);
+				HandGrip.Shift(r, rig.TransformVector(Ess("hs", MancheEpaule) * w));
+				HandGrip.Hold(r, item.TransformPoint(gripPoint), rig.TransformDirection(Ess("ha", GripAxis).normalized), rig.TransformDirection(Ess("hb", GripBack)), gripRadius + Palm(poseR), w, rig.TransformDirection(Ess("hp", MancheCoude)), Ess("hw", 1f));
 			}
 			if (r.shoulder != null)
 			{
@@ -1540,7 +1621,10 @@ namespace BlightedHorizon
 			}
 			HandGrip.Curl(l, kBuf, w, poseL, 1f - h.hold, Mathf.Clamp01(h.open));
 			Vector3 pole = Vector3.Lerp(longGun ? Ess("fp", ForePole) : new Vector3(-0.4f, -0.9f, 0f), new Vector3(-1f, -0.75f, 0f), h.hold);
-			HandGrip.Hold(l, item.TransformPoint(at), item.TransformDirection(h.axis), item.TransformDirection(h.back), h.radius + Palm(poseL) * (1f - h.hold), w, rig.TransformDirection(pole), longGun ? 1f : 0f);
+			// en sortant l'arme, la main gauche arrive d'en bas après la droite
+			float arrive = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(closeT / 0.75f));
+			Vector3 come = rig.TransformVector(new Vector3(-0.06f, -0.15f, -0.05f) * arrive);
+			HandGrip.Hold(l, item.TransformPoint(at) + come, item.TransformDirection(h.axis), item.TransformDirection(h.back), h.radius + Palm(poseL) * (1f - h.hold), w, rig.TransformDirection(pole), longGun ? 1f : 0f);
 			MovePart(h, port, slide, len);
 			ShowShell(h);
 		}
@@ -1920,6 +2004,7 @@ namespace BlightedHorizon
 		public void Recoil()
 		{
 			kickT = 0.12f;
+			triggerT = 1f;
 			if (gripKind == 7)
 			{
 				releaseT = BowRelease;
@@ -1984,6 +2069,7 @@ namespace BlightedHorizon
 				gunPose = itemDef != null && itemDef.kind == ItemKind.Gun;
 				motion.weight = HandMotion.Weight(heldId, (itemDef != null) ? itemDef.kind : ItemKind.Resource);
 				motion.Draw();
+				closeT = 0f;
 				oneHand = itemDef != null && !gunPose;
 				if (realArms)
 				{

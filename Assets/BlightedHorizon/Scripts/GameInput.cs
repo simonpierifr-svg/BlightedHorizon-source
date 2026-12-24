@@ -622,7 +622,8 @@ namespace BlightedHorizon
 				north = (west = (up = (dn = default)));
 				return;
 			}
-			float unscaledDeltaTime = Time.unscaledDeltaTime;
+			// une image qui traîne ne doit pas transformer un appui court en appui long
+			float unscaledDeltaTime = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
 			north.Update(pad.buttonNorth.isPressed || pad.buttonNorth.wasPressedThisFrame, unscaledDeltaTime, uiOpen);
 			west.Update(pad.buttonWest.isPressed || pad.buttonWest.wasPressedThisFrame, unscaledDeltaTime, uiOpen || WestTaken);
 			up.Update(pad.dpad.up.isPressed || pad.dpad.up.wasPressedThisFrame, unscaledDeltaTime, uiOpen);

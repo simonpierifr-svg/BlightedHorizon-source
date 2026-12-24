@@ -36,7 +36,7 @@ namespace BlightedHorizon
                 if (a[i] == "-codex" || a[i] == "-codex-monde")
                 {
                     var go = new GameObject("Codex");
-                    DontDestroyOnLoad(go);
+                    Cinematique.Muette = true; DontDestroyOnLoad(go);
                     var c = go.AddComponent<Codex>();
                     c.dir = a[i + 1];
                     c.monde = a[i] == "-codex-monde";
@@ -261,18 +261,19 @@ namespace BlightedHorizon
             for (int i = 0; i < 4; i++) { var c0 = GameObject.CreatePrimitive(PrimitiveType.Cube); c0.GetComponent<Renderer>().sharedMaterial = Mats.Lit(Color.gray, 0.2f); Photo("essai", "chauffe", c0); yield return null; }
 
             // créatures et personnages
-            foreach (string m in new[] { "Infecte_Rodeur", "Infecte_Hazmat", "Infecte_Ecorche", "Infecte_Soldat", "Infecte_Femme", "Soldat_Garde", "Soldat_Mercenaire" })
+            foreach (string m in new[] { "Infecte_Rodeur", "Infecte_Hazmat", "Infecte_Ecorche", "Infecte_Soldat", "Infecte_Femme", "Soldat_Garde", "Soldat_Mercenaire", "Soldat_Garde:bleu", "Soldat_Garde:ocre", "Soldat_Garde:vert", "Soldat_Mercenaire:brun", "Soldat_Mercenaire:gris", "Soldat_Mercenaire:noir" })
             {
+                string[] mt = m.Split(':');
                 var racine = new GameObject("Créature").transform;
                 racine.position = plateau.position;
-                CharacterRig r = CharacterRig.Spawn(m, racine, 1.75f);
+                CharacterRig r = CharacterRig.Spawn(mt[0], racine, 1.75f, null, mt.Length > 1 ? mt[1] : null);
                 racine.rotation = Quaternion.Euler(0f, 158f, 0f);
                 foreach (SkinnedMeshRenderer sk in racine.GetComponentsInChildren<SkinnedMeshRenderer>()) { sk.updateWhenOffscreen = false; sk.localBounds = new Bounds(Vector3.zero, Vector3.one * 1000f); }
                 for (int i = 0; i < 12; i++) yield return null;
                 if (r == null) { Log("absent creatures/" + m); continue; }
                 foreach (Renderer x in racine.GetComponentsInChildren<Renderer>()) x.enabled = true;
-                Photo("creatures", m, racine.gameObject, 158f, 6f, fige: true);
-                Photo("creatures", m + "_visage", racine.gameObject, 158f, 4f, 0.2f, r.head, true);
+                Photo("creatures", m.Replace(':', '_'), racine.gameObject, 158f, 6f, fige: true);
+                Photo("creatures", m.Replace(':', '_') + "_visage", racine.gameObject, 158f, 4f, 0.2f, r.head, true);
                 DestroyImmediate(racine.gameObject);
                 yield return null;
             }

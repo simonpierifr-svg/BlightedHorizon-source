@@ -143,9 +143,9 @@ namespace BlightedHorizon
 				}
 				else
 				{
-					tint = (Hostile ? new Action<Material>(MercTint) : null);
+					tint = null;
 				}
-				reference2 = CharacterRig.Spawn(model2, parent, height, tint);
+				reference2 = CharacterRig.Spawn(model2, parent, height, tint, Hostile ? "noir" : null);
 			}
 			if (rig == null)
 			{
@@ -171,14 +171,6 @@ namespace BlightedHorizon
 		public override void OnNetworkDespawn()
 		{
 			All.Remove(this);
-		}
-
-		private static void MercTint(Material m)
-		{
-			if (m.HasProperty("_BaseColor"))
-			{
-				m.SetColor("_BaseColor", new Color(0.62f, 0.6f, 0.58f));
-			}
 		}
 
 		private static void HeavyTint(Material m)

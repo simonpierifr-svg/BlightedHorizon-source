@@ -299,6 +299,13 @@ namespace BlightedHorizon
 
 		private Material mPlanks;
 
+		private Material mBardage, mBardageUse, mBardeaux, mTuilesMousse;
+
+		private bool Bois(Material m)
+		{
+			return m == mPlanks || (m != null && (m == mBardage || m == mBardageUse));
+		}
+
 		private Material mRoof;
 
 		// style réaliste : toitures et façades photo supplémentaires (null si absentes)
@@ -503,7 +510,7 @@ namespace BlightedHorizon
 			bool reel = kbat == null && !Kenney.On && mTuiles != null;
 			if (reel)
 			{
-				side = Variante(side, x, z);
+				side = Variante(side, x, z, use == Usage.Maison);
 				if (roof == mRoof)
 				{
 					roof = mBitume;
@@ -568,7 +575,7 @@ namespace BlightedHorizon
 			}
 			if (reel)
 			{
-				Perron(transform, x + num4, num2, z - d / 2f);
+				Perron(transform, new Vector3(x + num4, num2, z - d / 2f - 0.17f), Quaternion.identity);
 			}
 			// les murs avant et arrière vont jusqu'au bout des angles, les murs de côté s'arrêtent contre eux : ni coin manquant, ni faces confondues
 			float bout = (reel ? 0.125f : 0f);
@@ -602,7 +609,7 @@ namespace BlightedHorizon
 			}
 			if (kbat != null)
 			{
-				KUpper(x, z, w, d, num2, num3, h, flag, side == mPlanks || side == mMetal, use);
+				KUpper(x, z, w, d, num2, num3, h, flag, Bois(side) || side == mMetal, use);
 			}
 			else if (kb != null)
 			{
@@ -674,47 +681,36 @@ namespace BlightedHorizon
 			if (reel)
 			{
 				InteriorDetails(transform, x, z, w, d, num2, num3, !flag, lr);
+				batis.Add(new Bati { r = new Rect(x - w / 2f, z - d / 2f, w, d), y = num2, haut = num3, use = use, murs = new List<Vector4>[4] { t0, t1, t2, t3 } });
 			}
 			return transform.gameObject;
 		}
 
 		// Marches devant la porte quand le terrain est plus bas que le seuil. Aucun tirage au hasard : le reste de l'île ne bouge pas.
-		private void Perron(Transform root, float px, float seuil, float pz)
+		private void Perron(Transform root, Vector3 seuil, Quaternion rot)
 		{
-			float bord = pz - 0.17f;
-			float palier = 0.95f;
-			if (seuil - HeightAt(px, bord - 0.5f) < 0.24f)
+			Vector3 av = rot * Vector3.back, lat = rot * Vector3.right * 0.8f;
+			Vector3 bout = seuil + av * 0.5f;
+			if (seuil.y - HeightAt(bout.x, bout.z) < 0.24f)
 			{
 				return;
 			}
-			float haut = seuil - 0.03f, zz = bord;
-			for (int i = 0; i < 24; i++)
+			float haut = seuil.y - 0.03f, d = 0f;
+			for (int i = 0; i < 30; i++)
 			{
-				float prof = ((i == 0) ? palier : 0.3f);
-				float sol = Mathf.Min(HeightAt(px - 0.8f, zz - prof), HeightAt(px + 0.8f, zz - prof), Mathf.Min(HeightAt(px - 0.8f, zz), HeightAt(px + 0.8f, zz)));
-				if (i > 0 && haut <= HeightAt(px, zz - prof) + 0.03f)
+				float prof = ((i == 0) ? 0.95f : 0.3f);
+				Vector3 a = seuil + av * d, b = seuil + av * (d + prof);
+				if (i > 0 && haut <= HeightAt(b.x, b.z) + 0.03f)
 				{
 					break;
 				}
+				float sol = Mathf.Min(Mathf.Min(HeightAt((a - lat).x, (a - lat).z), HeightAt((a + lat).x, (a + lat).z)), Mathf.Min(HeightAt((b - lat).x, (b - lat).z), HeightAt((b + lat).x, (b + lat).z)));
 				float h = Mathf.Max(0.3f, haut - sol + 0.35f);
-				Marche(root, new Vector3(px, haut - h / 2f, zz - prof / 2f), new Vector3(1.7f, h, prof));
-				zz -= prof;
+				Vector3 c = (a + b) / 2f;
+				Piece("Perron", new Vector3(c.x, haut - h / 2f, c.z), rot, new Vector3(1.7f, h, prof), mConcrete, root, true);
+				d += prof;
 				haut -= 0.18f;
 			}
-		}
-
-		private void Marche(Transform root, Vector3 c, Vector3 s)
-		{
-			GameObject go = new GameObject("Perron")
-			{
-				hideFlags = Hide
-			};
-			go.transform.SetParent(root, worldPositionStays: false);
-			go.transform.position = c;
-			go.AddComponent<MeshFilter>().sharedMesh = MeshFactory.Box(s, 2f, 2f);
-			go.AddComponent<MeshRenderer>().sharedMaterials = new Material[2] { mConcrete, mConcrete };
-			go.AddComponent<BoxCollider>().size = s;
-			go.transform.localScale = Ecart(s);
 		}
 
 		private Rect Ruin(Transform root, float x, float z, float w, float d, float y0, float H, float h, Material side)
@@ -764,15 +760,30 @@ namespace BlightedHorizon
 				float magnitude = vector.magnitude;
 				vector /= magnitude;
 				bool flag = Mathf.Abs(vector.x) > 0.5f;
+				List<float> crete = ((!Kenney.On) ? new List<float>() : null);
 				for (float num4 = 0f; num4 < magnitude - 0.2f; num4 += 1.6f)
 				{
 					float num5 = Mathf.Min(1.6f, magnitude - num4);
 					float num6 = top * Mathf.Clamp01(0.15f + Rnd() * 1.1f);
-					if (!(Rnd() < 0.2f))
+					bool debout = !(Rnd() < 0.2f);
+					if (crete != null)
+					{
+						if (debout)
+						{
+							rng.Next(4);
+						}
+						crete.Add(debout ? num6 : 0f);
+						continue;
+					}
+					if (debout)
 					{
 						Vector3 center = a + vector * (num4 + num5 / 2f) + Vector3.up * (H + 0.24f + num6 / 2f);
 						Solid("Pan de mur", center, flag ? new Vector3(num5, num6, 0.25f) : new Vector3(0.25f, num6, num5), side, side, 8f, 8f, collider: true, root);
 					}
+				}
+				if (crete != null)
+				{
+					MurCasse(root, a + Vector3.up * (H + 0.24f), vector, magnitude, crete, top, side);
 				}
 			}
 		}
@@ -921,7 +932,7 @@ namespace BlightedHorizon
 			Seg(num, magnitude + bout, 0f, H);
 			if (((kbat != null) & exterior) && outward != Vector3.zero)
 			{
-				KGroundWall(a, b, H, outward, holes, m == mPlanks || m == mMetal);
+				KGroundWall(a, b, H, outward, holes, Bois(m) || m == mMetal);
 			}
 			void Seg(float from, float to, float bottom, float topY)
 			{
@@ -979,9 +990,14 @@ namespace BlightedHorizon
 		}
 
 		// façades : plusieurs enduits, briques et bétons photo, choisis d'après la position (sans toucher au tirage du monde)
-		private Material Variante(Material side, float x, float z)
+		private Material Variante(Material side, float x, float z, bool maison)
 		{
 			int k = Mathf.Abs((Mathf.RoundToInt(x * 3f) * 73856093) ^ (Mathf.RoundToInt(z * 3f) * 19349663) ^ seed);
+			// près d'une maison sur deux est en bois : bardage sombre ou planches usées
+			if (maison && mBardage != null && side != mPlanks && (k >> 4) % 5 < 2)
+			{
+				return ((k >> 7) % 3 == 0) ? mBardageUse : mBardage;
+			}
 			if (side == mPlaster)
 			{
 				Material[] array = new Material[3] { mPlaster, mEnduitUse, mEnduitOcre };
@@ -1014,6 +1030,20 @@ namespace BlightedHorizon
 				float rise = span / 2f * Mathf.Tan(pitch * Mathf.Deg2Rad);
 				bool slate = r.NextDouble() < 0.38;
 				Material tiles = (slate ? mArdoise : mTuiles);
+				if (mBardeaux != null)
+				{
+					// maisons de bois : bardeaux ; une toiture de tuiles sur deux est moussue
+					int kt = Mathf.Abs(Mathf.RoundToInt(x * 7f) * 31 + Mathf.RoundToInt(z * 7f) * 17 + seed);
+					if (Bois(side))
+					{
+						tiles = mBardeaux;
+						slate = false;
+					}
+					else if (!slate && kt % 2 == 0)
+					{
+						tiles = mTuilesMousse;
+					}
+				}
 				GameObject gameObject = new GameObject("Toit");
 				gameObject.hideFlags = Hide;
 				gameObject.transform.SetParent(root, worldPositionStays: false);
@@ -1234,6 +1264,7 @@ namespace BlightedHorizon
 			gameObject.transform.SetParent(parent, worldPositionStays: false);
 			gameObject.transform.position = center;
 			gameObject.AddComponent<MeshFilter>().sharedMesh = MeshFactory.Box(size, 16f, 14f);
+			gameObject.transform.localScale = Ecart(size);
 			gameObject.AddComponent<MeshRenderer>().sharedMaterials = new Material[2] { sideMat, topMat };
 			if (collider)
 			{
@@ -2169,7 +2200,7 @@ namespace BlightedHorizon
 				}
 			}
 			TrimMaterials();
-			bool flag = side == mPlanks;
+			bool flag = Bois(side);
 			bool flag2 = side == mMetal;
 			return new Dictionary<string, Material>
 			{
@@ -2197,7 +2228,7 @@ namespace BlightedHorizon
 			{
 				return;
 			}
-			bool flag = side != mPlanks && side != mMetal;
+			bool flag = !Bois(side) && side != mMetal;
 			float num = (ruined ? H : Mathf.Max(H, h));
 			float num2 = y0 + num + 0.24f;
 			(Vector3, Vector3, float)[] array = new (Vector3, Vector3, float)[4]
@@ -2729,8 +2760,7 @@ namespace BlightedHorizon
 					if (num9 % 7 != 0)
 					{
 						Vector3 vector3 = At(p, Mathf.Sin(num10 * (MathF.PI / 180f)) * p.radius, Mathf.Cos(num10 * (MathF.PI / 180f)) * p.radius);
-						Box("Clôture", vector3 + Vector3.up * 0.55f, new Vector3(p.radius * 0.46f, 0.12f, 0.1f), mPlanks, g, num10 + 90f);
-						Box("Clôture", vector3 + Vector3.up * 1f, new Vector3(p.radius * 0.46f, 0.12f, 0.1f), mPlanks, g, num10 + 90f, col: false);
+						Cloture(vector3.x, vector3.z, num10, p.radius * 0.46f, 0.55f, 1f, g);
 					}
 				}
 				for (int num11 = 0; num11 < 6; num11++)
@@ -2796,6 +2826,10 @@ namespace BlightedHorizon
 					Box("Pompe", vector + quaternion * new Vector3(x, 0.8f, 0f), new Vector3(0.8f, 1.6f, 0.5f), mRed, transform, num);
 				}
 				Box("Îlot", vector + quaternion * new Vector3(0f, 0.1f, 0f), new Vector3(7f, 0.25f, 1.4f), mConcrete, transform, num);
+				if (Reel)
+				{
+					PompesReelles(vector, quaternion, transform);
+				}
 				footprints.Add(new Rect(vector.x - 8f, vector.z - 8f, 16f, 16f));
 				Vector3 vector3 = vector + quaternion * new Vector3(0f, 0f, 11f);
 				Hollow("Boutique", vector3.x, vector3.z, 12f, 8f, 3.5f, mPlaster, mRoof, Usage.Maison, transform);
@@ -2877,6 +2911,10 @@ namespace BlightedHorizon
 					Hollow("Maison du gardien", x, z, 7f, 6f, 3.4f, mPlaster, mRoof, Usage.Maison, g);
 				}, 40, p.radius * 0.8f);
 				footprints.Add(new Rect(vector.x - 5f, vector.z - 5f, 10f, 10f));
+				if (Reel)
+				{
+					Phare(vector, g);
+				}
 				TierCrate(vector + Vector3.up * 24.27f + Vector3.right * 2.6f, LootTable.Outils, 90f, g);
 			}
 		}
@@ -2893,10 +2931,15 @@ namespace BlightedHorizon
 				gameObject.transform.SetParent(g, worldPositionStays: false);
 				gameObject.transform.position = vector + Vector3.up * 9f;
 				gameObject.transform.rotation = Quaternion.Euler(-50f, Rnd() * 360f, 0f);
-				gameObject.AddComponent<MeshFilter>().sharedMesh = MeshFactory.Cylinder(9f, 0.6f);
-				gameObject.AddComponent<MeshRenderer>().sharedMaterial = mPlaster;
+				gameObject.AddComponent<MeshFilter>().sharedMesh = (Reel ? Parabole() : MeshFactory.Cylinder(9f, 0.6f));
+				gameObject.AddComponent<MeshRenderer>().sharedMaterials = (Reel ? new Material[2] { mPeintBlanc, mTole } : new Material[1] { mPlaster });
 				gameObject.AddComponent<MeshCollider>();
 				Box("Mât", vector + Vector3.up * 6f, new Vector3(1f, 6f, 1f), mMetal, g);
+				if (Reel)
+				{
+					Cacher(g, "Mât");
+					PiedParabole(vector, gameObject.transform.rotation, g);
+				}
 				TryPlace(p, 8f, 6f, (float x, float z) =>
 				{
 					Hollow("Poste de contrôle", x, z, 8f, 6f, 3.4f, mConcrete, mRoof, Usage.Bureau, g);
@@ -3222,8 +3265,12 @@ namespace BlightedHorizon
 				gameObject.transform.SetParent(transform, worldPositionStays: false);
 				gameObject.transform.position = vector + quaternion * new Vector3(0f, 24f, 38f);
 				gameObject.transform.rotation = quaternion * Quaternion.Euler(0f, 0f, 90f);
-				gameObject.AddComponent<MeshFilter>().sharedMesh = MeshFactory.Cylinder(9f, 2.5f);
-				gameObject.AddComponent<MeshRenderer>().sharedMaterial = mRail;
+				gameObject.AddComponent<MeshFilter>().sharedMesh = Reel ? RouePelle() : MeshFactory.Cylinder(9f, 2.5f);
+				gameObject.AddComponent<MeshRenderer>().sharedMaterials = (Reel ? new Material[2] { mPeintJaune, mTole } : new Material[1] { mRail });
+				if (Reel)
+				{
+					MachineExcavatrice(vector, quaternion, transform);
+				}
 				gameObject.AddComponent<Spin>().speed = 6f;
 				gameObject.GetComponent<Spin>().axis = Vector3.up;
 				footprints.Add(new Rect(vector.x - 25f, vector.z - 25f, 50f, 50f));
@@ -3258,7 +3305,7 @@ namespace BlightedHorizon
 					gameObject.transform.SetParent(transform, worldPositionStays: false);
 					gameObject.transform.position = new Vector3(vector.x + vector2.x, -1.2f, vector.z + vector2.y);
 					gameObject.AddComponent<MeshFilter>().sharedMesh = MeshFactory.Cylinder(1f, 2.2f);
-					gameObject.AddComponent<MeshRenderer>().sharedMaterial = mRed;
+					gameObject.AddComponent<MeshRenderer>().sharedMaterial = Reel ? mPeintJaune : mRed;
 				}
 				Vector4[] array2 = new Vector4[4]
 				{
@@ -3497,7 +3544,11 @@ namespace BlightedHorizon
 					Box("Paroi de la cage", P(l4) + Vector3.up * (num9 + num8) / 2f, new Vector3(8.8f, num8 - num9, 0.5f), wall, g, yaw);
 				}
 			}
-			Box("Toit de l'édicule", new Vector3(top.x, num8 + 0.15f, top.z), new Vector3(9.4f, 0.3f, 9.4f), mRed, g, rot.eulerAngles.y);
+			Box("Toit de l'édicule", new Vector3(top.x, num8 + 0.15f, top.z), new Vector3(9.4f, 0.3f, 9.4f), Reel ? mBunker : mRed, g, rot.eulerAngles.y);
+			if (Reel)
+			{
+				Edicule(new Vector3(top.x, num8 + 0.15f, top.z), rot.eulerAngles.y, g);
+			}
 			Box("Fond de la cage", new Vector3(top.x, bottomY - 0.25f, top.z), new Vector3(8.6f, 0.5f, 8.6f), floor, g, rot.eulerAngles.y);
 			DryBoxes.Add(new Bounds(new Vector3(top.x, (bottomY + num8) / 2f, top.z), new Vector3(9f, num8 - bottomY + 1f, 9f)));
 			if (bottomY < 0.5f)
@@ -4212,6 +4263,142 @@ namespace BlightedHorizon
 			return gameObject;
 		}
 
+		// pan de clôture posé sur le terrain : poteaux plantés, traverses inclinées d'un poteau à l'autre.
+		// Deux traverses « de base » gardent le même nombre de tirages qu'avant ; les autres pièces n'en font aucun.
+		private void Cloture(float x, float z, float angle, float longueur, float bas, float haut, Transform g)
+		{
+			Vector3 dir = Quaternion.Euler(0f, angle + 90f, 0f) * Vector3.right;
+			int n = Mathf.Max(2, Mathf.RoundToInt(longueur / 2.6f));
+			rng.Next(4);
+			rng.Next(4);
+			Vector3 prec = default;
+			for (int i = 0; i <= n; i++)
+			{
+				Vector3 q = new Vector3(x, 0f, z) + dir * (((float)i / (float)n - 0.5f) * longueur);
+				q.y = HeightAt(q.x, q.z);
+				Quaternion droit = Quaternion.Euler(0f, angle + 90f, 0f);
+				Piece("Poteau de clôture", q + Vector3.up * (haut * 0.5f - 0.1f), droit, new Vector3(0.13f, haut + 0.5f, 0.13f), mPlanks, g, true);
+				if (i > 0)
+				{
+					Vector3 d = q - prec;
+					Quaternion rot = Quaternion.LookRotation(d) * Quaternion.Euler(0f, -90f, 0f);
+					Vector3 cote = Vector3.Cross(Vector3.up, d).normalized * 0.09f;
+					Piece("Clôture", (q + prec) / 2f + Vector3.up * bas + cote, rot, new Vector3(d.magnitude + 0.1f, 0.12f, 0.05f), mPlanks, g, true);
+					Piece("Clôture", (q + prec) / 2f + Vector3.up * haut + cote, rot, new Vector3(d.magnitude + 0.1f, 0.12f, 0.05f), mPlanks, g, true);
+				}
+				prec = q;
+			}
+		}
+
+		// bloc posé sans aucun tirage au hasard
+		private GameObject Piece(string nom, Vector3 c, Quaternion rot, Vector3 s, Material m, Transform parent, bool solide)
+		{
+			GameObject go = new GameObject(nom)
+			{
+				hideFlags = Hide
+			};
+			go.transform.SetParent(parent, worldPositionStays: false);
+			go.transform.SetPositionAndRotation(c, rot);
+			go.AddComponent<MeshFilter>().sharedMesh = MeshFactory.Box(s, 2f, 2f);
+			go.AddComponent<MeshRenderer>().sharedMaterials = new Material[2] { m, m };
+			if (solide)
+			{
+				go.AddComponent<BoxCollider>().size = s;
+			}
+			go.transform.localScale = Ecart(s);
+			return go;
+		}
+
+		// Tout ce qui est posé à plat sur un terrain en pente laissait un jour dessous : soubassement de béton sous les ouvrages,
+		// cales sous les conteneurs, et les petites pièces redescendent au sol.
+		private void Ancrer()
+		{
+			HashSet<string> socle = new HashSet<string> { "Mur d'enceinte", "Bloc", "Sol", "Socle", "Local technique", "Piste", "Îlot", "Pompe", "Bunker", "Pilier", "Pied", "Enceinte" };
+			HashSet<string> poser = new HashSet<string> { "Tas de ferraille", "Chariot" };
+			foreach (Poi poi in Pois)
+			{
+				Transform g = _root.Find(poi.displayName);
+				if (g == null)
+				{
+					continue;
+				}
+				List<(Transform t, Bounds b)> blocs = new List<(Transform, Bounds)>();
+				foreach (Transform t in g)
+				{
+					MeshFilter mf = t.GetComponent<MeshFilter>();
+					if (mf != null && mf.sharedMesh != null && mf.sharedMesh.name == "Bloc")
+					{
+						blocs.Add((t, t.GetComponent<MeshRenderer>().bounds));
+					}
+				}
+				foreach (var (t, b) in blocs)
+				{
+					bool cale = t.name == "Conteneur";
+					if ((!cale && !socle.Contains(t.name) && !poser.Contains(t.name)) || t.up.y < 0.999f)
+					{
+						continue;
+					}
+					bool porte = false;
+					foreach (var (u, c) in blocs)
+					{
+						if (u != t && c.min.y < b.min.y - 0.05f && c.max.y > b.min.y - 0.06f && c.min.x < b.center.x && c.max.x > b.center.x && c.min.z < b.center.z && c.max.z > b.center.z)
+						{
+							porte = true;
+							break;
+						}
+					}
+					if (porte)
+					{
+						continue;
+					}
+					Vector3 s = Vector3.Scale(t.GetComponent<MeshFilter>().sharedMesh.bounds.size, t.localScale);
+					float pied = t.position.y - s.y / 2f, sol = float.MaxValue;
+					for (int i = -2; i <= 2; i++)
+					{
+						for (int j = -2; j <= 2; j++)
+						{
+							Vector3 q = t.TransformPoint(Vector3.Scale(t.GetComponent<MeshFilter>().sharedMesh.bounds.extents, new Vector3((float)i / 2f, 0f, (float)j / 2f)));
+							sol = Mathf.Min(sol, HeightAt(q.x, q.z));
+						}
+					}
+					float vide = pied - sol;
+					if (vide < 0.04f || vide > 5f || pied < 0.3f)
+					{
+						continue;
+					}
+					if (poser.Contains(t.name))
+					{
+						foreach (var (u, c) in blocs)
+						{
+							// la pile entière descend ensemble
+							if (u != t && u.name == t.name && Mathf.Abs(u.position.x - t.position.x) < 1.2f && Mathf.Abs(u.position.z - t.position.z) < 1.2f)
+							{
+								u.position += Vector3.down * vide;
+							}
+						}
+						t.position += Vector3.down * vide;
+					}
+					else if (cale)
+					{
+						for (int i = 0; i < 4; i++)
+						{
+							Vector3 q = t.position + t.rotation * new Vector3(((i & 1) * 2 - 1) * (s.x / 2f - 0.3f), 0f, ((i & 2) - 1) * (s.z / 2f - 0.3f));
+							float h = pied - HeightAt(q.x, q.z);
+							if (h > 0.03f)
+							{
+								Piece("Cale", new Vector3(q.x, pied - h / 2f - 0.1f, q.z), t.rotation, new Vector3(0.45f, h + 0.2f, 0.45f), mConcrete, g, true);
+							}
+						}
+					}
+					else
+					{
+						Material m = (t.name == "Pilier" || t.name == "Pied" || t.name == "Enceinte") ? t.GetComponent<MeshRenderer>().sharedMaterials[0] : mConcrete;
+						Piece("Soubassement", new Vector3(t.position.x, pied - (vide + 0.3f) / 2f + 0.02f, t.position.z), t.rotation, new Vector3(s.x - 0.02f, vide + 0.34f, s.z - 0.02f), m, g, true);
+					}
+				}
+			}
+		}
+
 		private void Fence(Poi p, float r, float h, float thick, Material m, Transform g, params float[] gates)
 		{
 			int num = 18;
@@ -4344,6 +4531,10 @@ namespace BlightedHorizon
 				Box("Plafond", P(0f, h + 0.15f, 0f), new Vector3(w + 0.4f, 0.3f, d + 0.4f), m, g, yaw);
 			}
 			Box("Sol", P(0f, -0.1f, 0f), new Vector3(w, 0.25f, d), m, g, yaw);
+			if (c.y - HeightAt(c.x, c.z) < 0.5f)
+			{
+				Perron(g, P(0f, 0.03f, (0f - d) / 2f - 0.17f), rot);
+			}
 			footprints.Add(new Rect(c.x - Mathf.Max(w, d) / 2f - 1f, c.z - Mathf.Max(w, d) / 2f - 1f, Mathf.Max(w, d) + 2f, Mathf.Max(w, d) + 2f));
 			CardDoor cardDoor = Box("Porte blindée", P(0f, 1.2f, (0f - d) / 2f), new Vector3(1.6f, 2.4f, 0.2f), mMetal, g, yaw).AddComponent<CardDoor>();
 			cardDoor.level = level;
@@ -4837,8 +5028,7 @@ namespace BlightedHorizon
 				float z = p.position.z + vector.z;
 				if (num % 4 != 0)
 				{
-					Box("Clôture", new Vector3(x, HeightAt(x, z) + 0.5f, z), new Vector3(8f, 0.12f, 0.08f), mPlanks, g, num2 + 90f);
-					Box("Clôture", new Vector3(x, HeightAt(x, z) + 0.9f, z), new Vector3(8f, 0.12f, 0.08f), mPlanks, g, num2 + 90f, col: false);
+					Cloture(x, z, num2, 8f, 0.5f, 0.9f, g);
 				}
 			}
 		}
@@ -5044,6 +5234,7 @@ namespace BlightedHorizon
 			Amanitas.Clear();
 			Nettles.Clear();
 			footprints.Clear();
+			batis.Clear();
 			dalles.Clear();
 			nBloc = 0;
 		}
@@ -5089,12 +5280,14 @@ namespace BlightedHorizon
 			BuildWater();
 			BuildPlaces();
 			BuildZones();
+			Ancrer();
 			BuildVegetation(td);
 			BuildCrates();
 			BuildDressing();
 			BuildOres();
 			BuildForage(td);
 			BuildWilds(td);
+			Garnir();
 			BuildMap();
 			if (ControleMonde.On)
 			{
@@ -5760,6 +5953,22 @@ namespace BlightedHorizon
 				Mat(ProcTex.Corrugated(Palette.Hex("3F6477"), seed + 11), Color.white, 0.3f, null, 0.3f),
 				Mat(ProcTex.Corrugated(Palette.Hex("566B4B"), seed + 12), Color.white, 0.3f, null, 0.3f)
 			};
+			if (Reel)
+			{
+				Peintures();
+				if (mTuiles != null)
+				{
+					mBardage = Photo("W_bardage", null, 0.1f);
+					Mats.Tiling(mBardage, new Vector2(3.6f, 3.6f));
+					mBardageUse = Photo("W_bardage_use", null, 0.1f);
+					Mats.Tiling(mBardageUse, new Vector2(3.6f, 3.6f));
+					mBardeaux = Photo("R_bardeaux", null, 0.1f);
+					mTuilesMousse = Photo("R_tuiles_mousse", null, 0.12f);
+				}
+				mContainers[0] = Photo("M_cont_rouge", null, 0.25f);
+				mContainers[1] = Photo("M_cont_bleu", null, 0.25f);
+				mContainers[2] = Photo("M_cont_vert", null, 0.25f);
+			}
 			static Material F(string hex, float sm = 0.12f, float mt = 0f)
 			{
 				Material material = Mats.Lit(Palette.Hex(hex), sm, mt);
@@ -5811,20 +6020,21 @@ namespace BlightedHorizon
 				}
 			}
 			terrainData.SetHeights(0, 0, array);
-			terrainData.terrainLayers = new TerrainLayer[7]
+			terrainData.terrainLayers = new TerrainLayer[8]
 			{
-				Layer("forest", Palette.Forest * 1.25f, Palette.Forest * 0.95f, 0.22f, 0.18f, 11f, 9f, 2.4f),
-				Layer("prairie", Palette.Prairie * 1.15f, Palette.Hex("8C8650"), 0.2f, 0.16f, 23f, 9f, 2f),
+				Layer("forest", Palette.Forest * 1.25f, Palette.Forest * 0.95f, 0.22f, 0.18f, 11f, 5f, 2.4f),
+				Layer("prairie", Palette.Prairie * 1.15f, Palette.Hex("8C8650"), 0.2f, 0.16f, 23f, 4.6f, 2f),
 				Layer("sand", Palette.Sand, Palette.Sand * 0.86f, 0.1f, 0.08f, 37f, 7f, 1.2f),
-				Layer("rock", Palette.Rock, Palette.Rock * 0.6f, 0.34f, 0.2f, 41f, 14f, 4.5f, 0.04f),
-				Layer("snow", Palette.Snow, Palette.Snow * 0.92f, 0.04f, 0.02f, 53f, 10f, 0.5f, 0.04f),
+				Layer("rock", Palette.Rock, Palette.Rock * 0.6f, 0.34f, 0.2f, 41f, 8f, 4.5f, 0.04f),
+				Layer("snow", Palette.Snow, Palette.Snow * 0.92f, 0.04f, 0.02f, 53f, 5f, 0.5f, 0.04f),
 				Layer("mud", Palette.Mud, Palette.Mud * 0.7f, 0.25f, 0.2f, 67f, 6f, 2.6f, 0.2f),
-				Layer("asphalt", Palette.Asphalt, Palette.Asphalt * 0.75f, 0.14f, 0.3f, 79f, 5f, 1.8f, 0.12f)
+				Layer("asphalt", Palette.Asphalt, Palette.Asphalt * 0.75f, 0.14f, 0.3f, 79f, 5f, 1.8f, 0.12f),
+				Layer("leaves", Palette.Forest, Palette.Mud, 0.25f, 0.2f, 91f, 4f, 2.4f)
 			};
-			float[,,] array2 = new float[num2, num2, 7];
+			float[,,] array2 = new float[num2, num2, 8];
 			biome = new byte[num2, num2];
 			float num4 = size / (float)num2;
-			float[] w = new float[7];
+			float[] w = new float[8];
 			for (int k = 0; k < num2; k++)
 			{
 				for (int l = 0; l < num2; l++)
@@ -5841,17 +6051,23 @@ namespace BlightedHorizon
 					float num11 = Smooth(2.3f, 1f, num7);
 					float num12 = Smooth(0.5f, 0.85f, x);
 					float num13 = Smooth(0.38f, 0.56f, x3);
-					for (int m = 0; m < 7; m++)
+					for (int m = 0; m < 8; m++)
 					{
 						w[m] = 0f;
 					}
 					w[1] = 1f;
 					Mix(0, num13);
+					// taches de sol à trois échelles : feuilles mortes, terre nue, cailloux, pour casser l'aplat
+					float grand = Fbm(num5, num6, 58f, 2, 1300f), moyen = Fbm(num5, num6, 19f, 2, 1700f), petit = Fbm(num5, num6, 6.5f, 2, 2100f);
+					Mix(0, 0.75f * Smooth(0.12f, 0.42f, grand + petit * 0.5f));
+					Mix(5, 0.8f * Smooth(0.2f, 0.46f, moyen + petit * 0.55f) * (1f - num13 * 0.4f));
+					Mix(7, Mathf.Max(num13 * 0.9f, 0.35f) * Smooth(-0.02f, 0.3f, moyen * 0.8f - grand * 0.5f + petit * 0.45f));
+					Mix(3, 0.7f * Smooth(0.22f, 0.42f, x + petit * 0.25f + grand * 0.12f));
 					Mix(2, num8);
 					Mix(5, num9);
 					Mix(2, num11);
 					Mix(3, num12);
-					Mix(4, num10 * (1f - num12 * 0.6f));
+					Mix(4, num10 * (1f - num12 * 0.6f) * Mathf.Lerp(1f, 0.35f, Smooth(0.18f, 0.44f, moyen + petit * 0.6f) * (1f - Smooth(0.3f, 0.12f, x2))));
 					if (num7 < 0.2f)
 					{
 						Mix(2, Smooth(0.2f, -1.5f, num7) * 0.8f);
@@ -5878,7 +6094,7 @@ namespace BlightedHorizon
 						Mix(5, Smooth(7.5f, 3.6f, num16) * 0.75f);
 						Mix(6, Smooth(3.9f, 3f, num16));
 					}
-					for (int n = 0; n < 7; n++)
+					for (int n = 0; n < 8; n++)
 					{
 						array2[k, l, n] = w[n];
 					}
@@ -5973,7 +6189,7 @@ namespace BlightedHorizon
 			}
 			void Mix(int idx, float a)
 			{
-				for (int num17 = 0; num17 < 7; num17++)
+				for (int num17 = 0; num17 < 8; num17++)
 				{
 					w[num17] *= 1f - a;
 				}
@@ -6029,6 +6245,8 @@ namespace BlightedHorizon
 			waterSurface.caustics = true;
 			waterSurface.causticsIntensity = 0.6f;
 			waterSurface.underWater = false;
+			waterSurface.startSmoothness = 0.9f;
+			waterSurface.endSmoothness = 0.78f;
 			waterSurface.scriptInteractions = true;
 		}
 
@@ -6467,6 +6685,19 @@ namespace BlightedHorizon
 			capsuleCollider.radius = r;
 			capsuleCollider.height = h + 0.8f;
 			capsuleCollider.center = new Vector3(0f, (h + 0.8f) / 2f, 0f);
+			if (Reel && (name == "Clocher" || name == "Cheminée"))
+			{
+				gameObject.GetComponent<MeshRenderer>().enabled = false;
+				Vector3 sol = new Vector3(x, HeightAt(x, z), z);
+				if (name == "Clocher")
+				{
+					Clocher(sol, h, parent);
+				}
+				else
+				{
+					CheminUsine(sol, r, h, parent);
+				}
+			}
 		}
 
 		private GameObject TreePrefab(string name, Mesh mesh, Material[] mats, float trunkR, float trunkH, Transform holder)
@@ -7322,6 +7553,9 @@ namespace BlightedHorizon
 						}
 						num30 *= num29;
 						float num32 = Rnd();
+						// plaques d'herbe : ici vertes et rases, là sèches et hautes (pas de tirage : bruit fixe)
+						float plaque = Kenney.On ? 0.5f : Smooth(-0.2f, 0.35f, Fbm(num25, num26, 27f, 3, 311f));
+						float epars = Kenney.On ? 1f : Mathf.Lerp(0.35f, 1.25f, Smooth(-0.55f, 0.15f, Fbm(num25, num26, 9f, 2, 523f)));
 						switch (BiomeAt(num25, num26))
 						{
 						case Biome.Forest:
@@ -7329,20 +7563,29 @@ namespace BlightedHorizon
 							// réaliste : sous-bois dégagé sous les arbres (mousse, fougères, débris), herbe dans les clairières
 							float num0 = ((canopy != null) ? Mathf.Clamp01(canopy[num23, num24] / 2f) : 0f);
 							float num1 = 1f - 0.75f * num0;
-							array4[num23, num24] = D(num30 * num1 * (5f + num32 * 5f));
+							array4[num23, num24] = D(num30 * num1 * (5f + num32 * 5f) * (Kenney.On ? 1f : (epars * (1.2f - 0.8f * plaque))));
+							if (!Kenney.On)
+							{
+								array5[num23, num24] = Fixe(num30 * num1 * plaque * epars * (3f + num32 * 4f), num23, num24);
+								array6[num23, num24] = Fixe(num30 * num1 * plaque * epars * 2.2f * num32, num24, num23);
+							}
 							array7[num23, num24] = D(num30 * num1 * (2f + 3.5f * num32));
 							array8[num23, num24] = ((num32 > 0.5f - 0.3f * num0) ? D(num30 * (2f + 1.5f * num0) + 0.5f) : 0);
 							array9[num23, num24] = ((num32 > 0.93f && Rnd() < num30) ? 1 : 0);
 							break;
 						}
 						case Biome.Prairie:
-							array4[num23, num24] = D(num30 * (4.5f + num32 * 4f));
-							array5[num23, num24] = D(num30 * (4f + num32 * 5f));
+							array4[num23, num24] = D(num30 * (4.5f + num32 * 4f) * (Kenney.On ? 1f : (epars * (1.25f - 0.95f * plaque))));
+							array5[num23, num24] = D(num30 * (4f + num32 * 5f) * (Kenney.On ? 1f : (epars * (0.45f + 1.1f * plaque))));
+							if (!Kenney.On)
+							{
+								array6[num23, num24] = Fixe(num30 * plaque * epars * (1f + 3f * num32), num24, num23);
+							}
 							array7[num23, num24] = D(num30 * (3f + 3.5f * num32));
 							array9[num23, num24] = ((num32 > 0.72f && Rnd() < num30) ? ((!(num32 > 0.9f)) ? 1 : 2) : 0);
 							break;
 						case Biome.Arid:
-							array5[num23, num24] = ((num32 < 0.25f * num30) ? 1 : 0);
+							array5[num23, num24] = ((num32 < (Kenney.On ? 0.25f : (0.15f + 0.6f * plaque)) * num30) ? 1 : 0);
 							break;
 						case Biome.Marsh:
 							array6[num23, num24] = D(num30 * (4f + num32 * 6f));
@@ -7453,6 +7696,12 @@ namespace BlightedHorizon
 					into.Add(list6.Count);
 					list6.Add(gameObject4);
 				}
+			}
+			// arrondi au hasard sans toucher au tirage de l'île (les caisses et les arbres viennent après)
+			static int Fixe(float v, int i, int j)
+			{
+				float f = Mathf.Sin((float)i * 12.9898f + (float)j * 78.233f) * 43758.547f;
+				return (int)Mathf.Floor(v + (f - Mathf.Floor(f)));
 			}
 			int D(float v)
 			{
@@ -8249,7 +8498,13 @@ namespace BlightedHorizon
 				matL.DisableKeyword("_MASKMAP");
 				matL.SetFloat("_Smoothness", 0.1f);
 				matL.SetFloat("_Metallic", 0f);
-				matL.SetColor("_BaseColor", new Color(1.18f, 1.14f, 0.95f));
+				Texture2D sec = (id.Contains("large") || id.Contains("tall")) ? Resources.Load<Texture2D>("Props/grass_medium_01/grass_medium_01_sec_diff_hd") : null;
+				if (sec != null)
+				{
+					// hautes herbes sèches, couleur paille
+					Mats.Albedo(matL, sec);
+				}
+				matL.SetColor("_BaseColor", (sec != null) ? new Color(1f, 1f, 1f) : new Color(1.05f, 1f, 0.85f));
 			}
 			meshRenderer.sharedMaterial = matL;
 			meshRenderer.shadowCastingMode = ShadowCastingMode.Off; // l'occlusion ambiante et les ombres de contact suffisent pour des objets au ras du sol

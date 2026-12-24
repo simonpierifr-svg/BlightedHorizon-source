@@ -12,6 +12,9 @@ namespace BlightedHorizon
 	{
 		public class Side
 		{
+			/// <summary>Flexion ajoutée à chaque doigt, en degrés (pouce compris) : vie, détente pressée, prise qui se referme.</summary>
+			public readonly float[] extra = new float[5];
+
 			public Transform shoulder;
 			public Transform elbow;
 			public Transform wrist;
@@ -495,7 +498,7 @@ namespace BlightedHorizon
 							{
 								a = Mathf.Lerp(a, pose.bend[(i - 1) * 3 + j] * (1f - open), poseW);
 							}
-							want = Bent(s, i, j, a);
+							want = Bent(s, i, j, a + s.extra[i] * (j == 2 ? 0.6f : 1f));
 							if (i == 1 && j == 0 && poseW > 0f && pose.lift != 0f)
 							{
 								want = Quaternion.AngleAxis(-s.sign * pose.lift * poseW * (1f - open), s.lateral) * want;

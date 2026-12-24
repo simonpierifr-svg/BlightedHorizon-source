@@ -118,6 +118,19 @@ namespace BlightedHorizon
 			{ "bh_barre_cereales", "Nourriture/candy-bar@0.14" }
 		};
 
+		/// Modèle scanné importé avec son avant vers +Z.
+		public static bool Scanne(string id)
+		{
+			if (!scannes.TryGetValue(id, out bool oui))
+			{
+				oui = PropTex(id, "_vrai_mask_hd") != null;
+				scannes[id] = oui;
+			}
+			return oui;
+		}
+
+		private static readonly Dictionary<string, bool> scannes = new Dictionary<string, bool>();
+
 		public static bool Has(string id)
 		{
 			return Model(id) != null;
@@ -290,7 +303,10 @@ namespace BlightedHorizon
 			value = Mats.Lit();
 			value.name = id;
 			value.SetColor("_BaseColor", Color.white);
-			Texture2D tex = PropTex(id, "_diff_hd") ?? PropTex(id, "_diff_1k");
+			// modèles scannés importés par Outils/Blender/importer_ph.py : masque complet (métal, ombre, lissé) et découpe éventuelle
+			Texture2D decoupe = PropTex(id, "_diff_decoupe_hd");
+			Texture2D vrai = PropTex(id, "_vrai_mask_hd");
+			Texture2D tex = decoupe ?? PropTex(id, "_diff_hd") ?? PropTex(id, "_diff_1k");
 			Texture2D tex2 = PropTex(id, "_nor_gl_hd") ?? PropTex(id, "_nor_gl_1k");
 			Mats.Albedo(value, tex);
 			Mats.Normal(value, tex2);
@@ -318,10 +334,22 @@ namespace BlightedHorizon
 			{
 				smoothMax = ((id.Contains("boulder") || id.Contains("rock") || id.Contains("cliff")) ? 0.3f : 0.42f);
 			}
-			Mats.Mask(m, tex3, smoothMax, flag ? 0.6f : 0f);
-			if (id.StartsWith("shrub_") || id.StartsWith("weed_"))
+			if (vrai != null)
 			{
-				Mats.DoubleSided(value);
+				value.SetFloat("_Metallic", 1f);
+				Mats.Mask(m, vrai, 1f, 1f);
+			}
+			else
+			{
+				Mats.Mask(m, tex3, smoothMax, flag ? 0.6f : 0f);
+			}
+			if (decoupe != null)
+			{
+				Mats.Cutout(value, 0.4f);
+			}
+			if (id.StartsWith("shrub_") || id.StartsWith("weed_") || id.StartsWith("grass_medium_01"))
+			{
+				Mats.Cutout(value, 0.5f);
 			}
 			value.enableInstancing = true;
 			mats[id] = value;

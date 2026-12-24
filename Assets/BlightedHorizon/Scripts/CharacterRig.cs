@@ -80,7 +80,7 @@ namespace BlightedHorizon
 
 		public bool Fitted => fitted;
 
-		public static CharacterRig Spawn(string model, Transform parent, float height, Action<Material> tint = null)
+		public static CharacterRig Spawn(string model, Transform parent, float height, Action<Material> tint = null, string tenue = null)
 		{
 			GameObject gameObject = Resources.Load<GameObject>("Characters/" + model);
 			if (gameObject == null)
@@ -101,7 +101,7 @@ namespace BlightedHorizon
 			for (int i = 0; i < sharedMaterials.Length; i++)
 			{
 				string text = ((sharedMaterials[i] != null) ? sharedMaterials[i].name.Split(' ')[0].ToLowerInvariant() : "");
-				Texture2D texture2D = Resources.Load<Texture2D>("Characters/" + model + "_" + text + "_diff");
+				Texture2D texture2D = ((tenue != null) ? Resources.Load<Texture2D>("Characters/" + model + "_" + text + "_diff_" + tenue) : null) ?? Resources.Load<Texture2D>("Characters/" + model + "_" + text + "_diff");
 				if (!(texture2D == null))
 				{
 					Material material = Mats.Lit(Color.white, 0.22f);

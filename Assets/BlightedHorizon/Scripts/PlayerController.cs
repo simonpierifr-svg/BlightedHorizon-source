@@ -311,16 +311,22 @@ namespace BlightedHorizon
 			{
 				cc.enabled = true;
 			}
-			Vector3 v = Swim.Tick(dt, s, move, yaw, pitch, up, down, sprint, speedFactor, p);
-			CollisionFlags touched = cc.Move(v * dt);
-			if ((touched & CollisionFlags.Sides) != 0)
+			// petits pas : sur une image lente, un seul grand pas ferait rebondir le nageur hors de l'eau
+			int nPas = Mathf.Clamp(Mathf.CeilToInt(dt / 0.034f), 1, 12);
+			float pas = dt / nPas;
+			for (int k = 0; k < nPas; k++)
 			{
-				Swim.vel.x = cc.velocity.x;
-				Swim.vel.z = cc.velocity.z;
-			}
-			if (((touched & CollisionFlags.Below) != 0 && v.y < 0f) || ((touched & CollisionFlags.Above) != 0 && v.y > 0f))
-			{
-				Swim.vel.y = 0f;
+				Vector3 v = Swim.Tick(pas, s, move, yaw, pitch, up, down, sprint, speedFactor, transform.position);
+				CollisionFlags touched = cc.Move(v * pas);
+				if ((touched & CollisionFlags.Sides) != 0)
+				{
+					Swim.vel.x = cc.velocity.x;
+					Swim.vel.z = cc.velocity.z;
+				}
+				if (((touched & CollisionFlags.Below) != 0 && v.y < 0f) || ((touched & CollisionFlags.Above) != 0 && v.y > 0f))
+				{
+					Swim.vel.y = 0f;
+				}
 			}
 			vy = 0f;
 			hVel = Vector3.zero;
@@ -485,19 +491,11 @@ namespace BlightedHorizon
 			}
 		}
 
-		private static void SurvivorReal(Material m)
-		{
-			if (m.HasProperty("_BaseColor"))
-			{
-				m.SetColor("_BaseColor", new Color(0.66f, 0.6f, 0.48f));
-			}
-		}
-
 		private void BuildBody()
 		{
 			body = new GameObject("Corps").transform;
 			body.SetParent(transform, worldPositionStays: false);
-			Rig = (Kenney.On ? CharacterRig.Spawn(Kenney.Survivors[(uint)(OwnerClientId % (ulong)Kenney.Survivors.Length)], body, 1.78f) : CharacterRig.Spawn("Soldat_Mercenaire", body, 1.78f, SurvivorReal));
+			Rig = (Kenney.On ? CharacterRig.Spawn(Kenney.Survivors[(uint)(OwnerClientId % (ulong)Kenney.Survivors.Length)], body, 1.78f) : CharacterRig.Spawn("Soldat_Mercenaire", body, 1.78f, null, (OwnerClientId % 2 == 0) ? "brun" : "gris"));
 			if (Rig == null)
 			{
 				Rig = CharacterRig.Spawn("Casual2_Male", body, 1.78f, Survivor);
@@ -807,7 +805,18 @@ namespace BlightedHorizon
 			vy = Mathf.Max(vy, -45f);
 			float num = vy;
 			bool flag = grounded;
-			if ((cc.Move((move + Vector3.up * vy) * dt) & CollisionFlags.Above) != 0 && vy > 0f)
+			// chute dans l'eau profonde : on s'arrête juste sous la surface, la nage prend le relais à l'image suivante
+			Vector3 chute = Vector3.up * vy * dt;
+			if (vy < 0f && GameManager.I != null && GameManager.I.world != null)
+			{
+				Vector3 la = transform.position;
+				float seuil = 0f - GameManager.I.settings.swimDepth;
+				if (la.y >= seuil && la.y + chute.y < seuil - 0.3f && !Zones.Dry(la) && GameManager.I.world.HeightAt(la.x, la.z) < seuil - 0.6f)
+				{
+					chute.y = seuil - 0.3f - la.y;
+				}
+			}
+			if ((cc.Move(move * dt + chute) & CollisionFlags.Above) != 0 && vy > 0f)
 			{
 				vy = 0f;
 			}
@@ -991,7 +1000,7 @@ namespace BlightedHorizon
 
 		private void LateUpdate()
 		{
-			if (!IsOwner || cam == null)
+			if (!IsOwner || cam == null || Cinematique.Active)
 			{
 				return;
 			}
