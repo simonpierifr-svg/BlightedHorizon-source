@@ -7,7 +7,7 @@ namespace BlightedHorizon
 {
     /// <summary>
     /// Mobilier de la rue de Harlow : feux de baril, barrage militaire abandonné (barrières, sacs, cônes, gyrophare),
-    /// câbles entre façades, bâches, et une épave qui brûle à l'est. Purement visuel : aucun collider, aucun dégât, rien sur le réseau.
+    /// câbles entre façades, bâches, et une épave qui brûle à l'est. Barrières, sacs, caisse, barils et épave arrêtent le joueur (boîtes suivies par SolideRue, absentes d'un serveur dédié) ; aucun dégât, rien sur le réseau.
     /// La fumée des feux est faite par VapeurRue, leur son par SonsPluie, aux mêmes places.
     /// </summary>
     public sealed class MobilierRue : IElementRue
@@ -159,6 +159,8 @@ namespace BlightedHorizon
             }
             porte.transform.SetParent(racine.transform, false);
             porte.transform.localPosition = plan; porte.transform.localRotation = Quaternion.Euler(0f, lacet, roulis);
+            // une boîte simple ; la bâche au sol se franchit, la portière ouverte de l'épave ne compte pas
+            if (id != "bh_bache") { var k = porte.AddComponent<BoxCollider>(); k.center = Vector3.up * dims.y * 0.5f; k.size = id == "sf_epave_berline" ? new Vector3(dims.x * 0.72f, dims.y, dims.z) : dims; if (id == "sf_epave_berline") k.center += Vector3.left * 0.3f; }
             return porte.transform;
         }
 
