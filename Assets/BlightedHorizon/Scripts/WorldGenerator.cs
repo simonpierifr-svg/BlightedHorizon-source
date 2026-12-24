@@ -7757,6 +7757,11 @@ namespace BlightedHorizon
 							if (gameObject2 != null)
 							{
 								gameObject2.transform.position += Vector3.down * 0.18f * num38;
+								if (SlopeAt(x2, z2) > 0.95f)
+								{
+									// collé à une falaise : enfoui, et non supprimé, pour garder le même numéro dans les sauvegardes
+									gameObject2.transform.position += Vector3.down * 60f;
+								}
 								if (num38 < 1.6f)
 								{
 									Rocks.Add(gameObject2.transform);

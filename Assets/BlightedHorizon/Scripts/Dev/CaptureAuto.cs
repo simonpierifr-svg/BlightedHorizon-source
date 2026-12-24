@@ -82,6 +82,7 @@ namespace BlightedHorizon
                 else if (a[i] == "-heures" && more) heures = Array.ConvertAll(a[i + 1].Split(','), F);
                 else if (a[i] == "-qualite" && more) { var q = a[i + 1].Split(':'); forceQ = (int)F(q[0]); if (q.Length > 1) forceD = (int)F(q[1]); }
                 else if (a[i] == "-tour" && more) tour = a[i + 1];
+                else if (a[i] == "-meubles" && more) meubles = a[i + 1];
                 else if (a[i] == "-lieu" && more) { var q = a[i + 1].Split(':'); lieu = q[0]; if (q.Length > 1) lieuDist = F(q[1]); if (q.Length > 2) camHaut = F(q[2]); }
             }
             if (string.IsNullOrEmpty(d)) return;
@@ -173,13 +174,26 @@ namespace BlightedHorizon
             }
         }
 
-        static string tour;
+        static string tour, meubles;
 
         // -tour "garde@0,60,-110>0,0,0;…" : une image par point de vue, dans le repère du plan de chaque lieu (x, hauteur, z)
         IEnumerator Tour()
         {
             WorldGenerator w = GameManager.I.world; PlayerController pl = GameManager.I.LocalPlayer; int n = 0;
             Vector3 V(string t) { string[] c = t.Split(','); return new Vector3(F(c[0]), F(c[1]), F(c[2])); }
+            if (meubles != null)
+            {
+                // -meubles lieu@x,y,z : tous les meubles à poser, alignés tous les 2,6 m et face à -z, sur deux rangs
+                string[] m = meubles.Split('@'); Vector3 o = V(m[1]); string[] ks = "lit,fourneau,etabli,etabli_2,etabli_3,table_recherche,etabli_reparation,armoire_outils,coffre,grand_coffre,cache,porte_bois,porte_metal,recycleur,comptoir,caisse_verrouillee,largage,lanterne,collecteur_eau,barricade_piques,sac_couchage,piege,sacs_sable,sac,roue,table_cartes".Split(',');
+                float yaw = Quaternion.LookRotation(w.DuPlan(m[0], o) - w.DuPlan(m[0], o + Vector3.forward)).eulerAngles.y;
+                for (int i = 0; i < ks.Length; i++)
+                {
+                    Vector3 p = w.DuPlan(m[0], o + new Vector3((i % 13 - 6) * 2.6f, 0f, i / 13 * 7f)); p.y = w.HeightAt(p.x, p.z);
+                    if (Physics.Raycast(p + Vector3.up * 3f, Vector3.down, out RaycastHit h, 6f, ~0, QueryTriggerInteraction.Ignore)) p.y = h.point.y;
+                    var d = NetBoot.I.SpawnDeployable(ks[i], p, yaw, "", pl.OwnerClientId); Log("meuble " + ks[i] + " " + (d != null) + " " + p.ToString("F1"));
+                }
+                for (int f = 0; f < 30; f++) yield return null;
+            }
             foreach (string vue in tour.Split(';'))
             {
                 string[] q = vue.Split('@', '>'); if (q.Length < 3) continue;

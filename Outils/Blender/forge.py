@@ -220,6 +220,25 @@ def deplace(objs, c=(0, 0, 0), rot=(0, 0, 0)):
 def depuis(n): return PIECES[n:]
 
 # ================================================================ cuisson et écriture
+def redresse(o):
+    """retourne les morceaux dont les faces regardent vers l'intérieur : invisibles ou noirs dans le jeu"""
+    bm = bmesh.new(); bm.from_mesh(o.data); cle = {}; tri = lambda p: tuple(round(x * 2e6) for x in p); pere = {}
+    def rac(k):
+        while pere[k] != k: pere[k] = pere[pere[k]]; k = pere[k]
+        return k
+    ar = {}
+    for g in bm.faces:
+        ks = [tri(v.co) for v in g.verts]
+        for k in ks: pere.setdefault(k, k)
+        for a, b in zip(ks, ks[1:] + ks[:1]): pere[rac(a)] = rac(b); e = (min(a, b), max(a, b)); ar[e] = ar.get(e, 0) + (a != b)
+    iles = {}
+    for g in bm.faces: iles.setdefault(rac(tri(g.verts[0].co)), []).append(g)
+    bords = {rac(e[0]) for e, n in ar.items() if n == 1}; r = []
+    for k, fs in iles.items():
+        vs = [v.co for g in fs for v in g.verts]; c = sum(vs, Vector()) / len(vs); vol = sum((g.verts[0].co - c).dot((g.verts[i].co - c).cross(g.verts[i + 1].co - c)) for g in fs for i in range(1, len(g.verts) - 1)); plat = (sum((g.normal * g.calc_area() for g in fs), Vector()) / max(1e-12, sum(g.calc_area() for g in fs))).length
+        if vol < 0 and (k not in bords or plat < .45): r += fs
+    if r: bmesh.ops.reverse_faces(bm, faces=r); bm.to_mesh(o.data); print("REDRESSE", o.name, len(r))
+    bm.free()
 def ecrire(nom, dossier, tex=1024, tris=14000, lod=(.35, .12), reduire0=None):
     ob = [o for o in PIECES if o.name in bpy.data.objects]
     for o in ob:
@@ -228,6 +247,7 @@ def ecrire(nom, dossier, tex=1024, tris=14000, lod=(.35, .12), reduire0=None):
     bpy.ops.object.select_all(action="DESELECT")
     for o in ob: o.select_set(True)
     bpy.context.view_layer.objects.active = ob[0]
+    [redresse(x) for x in ob]
     if len(ob) > 1: bpy.ops.object.join()
     o = bpy.context.view_layer.objects.active; me = o.data
     uv = me.uv_layers.new(name="UVMap"); me.uv_layers.active = uv

@@ -744,7 +744,8 @@ namespace BlightedHorizon
 				{
 					gameObject.transform.SetParent(doorPivot, worldPositionStays: true);
 					gameObject.transform.localPosition = new Vector3(0.55f, 0f, 0f);
-					gameObject.transform.localRotation = Quaternion.identity;
+					// modèle refait dans Blender : poignée du côté opposé aux charnières
+					gameObject.transform.localRotation = PropLibrary.Scanne(id) ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity;
 					return;
 				}
 			}
@@ -1065,7 +1066,7 @@ namespace BlightedHorizon
 		[Rpc(SendTo.Everyone)]
 		private void SpinRpc(int k)
 		{
-			wheelTarget = wheelAngle - Mathf.Repeat(wheelAngle, 360f) - 1800f - (float)k * (360f / (float)Wheel.Length);
+			wheelTarget = wheelAngle - Mathf.Repeat(wheelAngle, 360f) - 1800f + (float)k * (360f / (float)Wheel.Length); // la case k est posée à -k crans : +k la ramène sous le repère
 			if (GameAudio.I != null)
 			{
 				GameAudio.I.Play("Hammer", transform.position + Vector3.up * 2f, 0.6f, 20f, 0.1f, 2f);
@@ -1100,6 +1101,16 @@ namespace BlightedHorizon
 			gameObject.transform.SetParent(parent, worldPositionStays: false);
 			gameObject.transform.position = pos;
 			gameObject.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+			if (PropLibrary.Has("bh_table_cartes") && PropLibrary.SpawnNative("bh_table_cartes", pos, yaw, gameObject.transform, false) != null)
+			{
+				if (colliders)
+				{
+					BoxCollider bloc = gameObject.AddComponent<BoxCollider>();
+					bloc.size = new Vector3(1.9f, 0.9f, 1.3f);
+					bloc.center = new Vector3(0f, 0.45f, 0f);
+				}
+				return gameObject;
+			}
 			Material mat = Prim.Mat(Palette.Hex("5A4030"), 0.2f);
 			Material mat2 = Prim.Mat(Palette.Hex("1F5A34"), 0.05f);
 			Prim.Part(PrimitiveType.Cylinder, "Plateau", new Vector3(0f, 0.82f, 0f), new Vector3(1.8f, 0.04f, 1.2f), mat, gameObject.transform);
@@ -1135,6 +1146,27 @@ namespace BlightedHorizon
 			gameObject.transform.SetParent(parent, worldPositionStays: false);
 			gameObject.transform.position = pos;
 			gameObject.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+			if (PropLibrary.Has("bh_roue_pied") && PropLibrary.Has("bh_roue_disque"))
+			{
+				// l'avant de la roue regarde -z ; le disque tourne autour de son moyeu, à 2,05 m
+				PropLibrary.SpawnNative("bh_roue_pied", pos, yaw + 180f, gameObject.transform, false);
+				if (colliders)
+				{
+					BoxCollider bloc = gameObject.AddComponent<BoxCollider>();
+					bloc.size = new Vector3(1.6f, 3.2f, 0.8f);
+					bloc.center = new Vector3(0f, 1.6f, 0f);
+				}
+				Transform axe = new GameObject("Disque").transform;
+				axe.SetParent(gameObject.transform, worldPositionStays: false);
+				axe.localPosition = new Vector3(0f, 2.05f, -0.13f);
+				GameObject disque = PropLibrary.SpawnNative("bh_roue_disque", axe.position, yaw + 180f, axe, false);
+				if (disque != null)
+				{
+					Renderer rd = disque.GetComponentInChildren<Renderer>();
+					disque.transform.position += axe.position - rd.bounds.center;
+				}
+				return gameObject;
+			}
 			Material material = Prim.Mat(Palette.Hex("6E5638"), 0.1f);
 			Mats.Albedo(material, Resources.Load<Texture2D>("Textures/M_bark"));
 			Prim.Part(PrimitiveType.Cube, "Pied", new Vector3(0f, 1.2f, 0.1f), new Vector3(0.25f, 2.4f, 0.25f), material, gameObject.transform);

@@ -2,6 +2,7 @@
 import sys, os, math, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from forge import *
+from forge import _pose
 P, VUES, NOMS = sys.argv[1], sys.argv[2], sys.argv[3:]
 os.makedirs(VUES, exist_ok=True); TOUT = {}
 def modele(**k):
@@ -434,7 +435,7 @@ def bh_metal():
 @modele(tex=1024, tris=6000)
 def bh_poudre():
     b = acier("fer", "82807a", .4, rayon=.002, rouille=.35, usure=.5); po = M("poudre", "1c1b1a", col2="34322e", rug=.95, ech=600, var=.9, relief=1.4, ech_relief=900, sale=0, rayon=.002)
-    def et(d, w, h, P): d.rectangle((0, 0, w, h), fill="#b9a06a"); d.rectangle((0, h * .12, w, h * .2), fill="#6d1f16"); d.rectangle((0, h * .8, w, h * .88), fill="#6d1f16"); [d.text((w * q, h * .5), "POUDRE NOIRE", font=P(66), fill="#2a1a10", anchor="mm") for q in (.25, .75)]
+    def et(d, w, h, P): d.rectangle((0, 0, w, h), fill="#b9a06a"); d.rectangle((0, h * .12, w, h * .2), fill="#6d1f16"); d.rectangle((0, h * .8, w, h * .88), fill="#6d1f16"); [d.text((w * q, h * .5), "POUDRE NOIRE", font=P(50), fill="#2a1a10", anchor="mm") for q in (.25, .75)]
     e = image("etiq", 1024, 200, et, rayon=.002, usure=.7, sale=.6, rouille=.1); bm = nappe(lambda u, v: (.0465 * cos(2 * pi * u), .0465 * sin(2 * pi * u), .02 + v * .07), 40, 1, e); u = bm.data.uv_layers.new(name="img")
     for p in bm.data.polygons:
         for l in p.loop_indices: c = bm.data.vertices[bm.data.loops[l].vertex_index].co; q = (math.atan2(c.y, c.x) / (2 * pi) + .75) % 1; u.data[l].uv = (q if not (q < .01 and p.center.y * 0 + (math.atan2(p.center.y, p.center.x) / (2 * pi) + .75) % 1 > .5) else 1, (c.z - .02) / .07)
@@ -519,7 +520,7 @@ def bh_conserve():
     tour([(0, .0015), (.034, .0015), (.0352, 0), (.0383, 0), (.0388, .002), (.0378, .004), (.0366, .006), (.0366, .094), (.0378, .096), (.0388, .0985), (.0378, .1005), (.0362, .1), (.0355, .097), (.0355, .078), (0, .078)], f, 48)
     ra = M("ragout", "5a2a12", col2="381607", rug=.22, ech=70, var=.8, relief=.6, ech_relief=140, sale=0, usure=0, rayon=.003); nappe(lambda a, b: (.0352 * a * cos(2 * pi * b), .0352 * a * sin(2 * pi * b), .081 + .0035 * noise.fractal(Vector((a * cos(2 * pi * b) * 5, a * sin(2 * pi * b) * 5, 1)), 1., 2., 4)), 12, 40, ra); hr = M("haricot", "8c4a28", rug=.3, sale=.2, usure=0, rayon=.002)
     for i in range(9): t = i * 2.4; r = .007 + .0026 * i; k = len(PIECES); nappe(lambda a, b: ((a - .5) * .013, .0036 * sin(pi * a) ** .5 * cos(2 * pi * b) + .003 * (2 * a - 1) ** 2, .0032 * sin(pi * a) ** .5 * sin(2 * pi * b)), 8, 8, hr); deplace(depuis(k), (r * cos(t), r * sin(t), .0835), (0, 0, i * 77))
-    k = len(PIECES); tour([(0, -.0004), (.03, -.0004), (.031, .0008), (.033, .0006), (.034, .0012), (.0335, .002), (.03, .0012), (.024, .0004), (.022, .0012), (0, .0012)], f, 40); deplace(depuis(k), (0, .0345, 0)); deplace(depuis(k), (0, .0355, .1), (68, 0, 0))
+    k = len(PIECES); tour([(0, -.0004), (.03, -.0004), (.031, .0008), (.033, .0006), (.034, .0012), (.0335, .002), (.03, .0012), (.024, .0004), (.022, .0012), (0, .0012)], f, 40); deplace(depuis(k), (0, .0345, 0)); deplace(depuis(k), (0, .037, .0985), (68, 0, 0)); boite((.016, .0012, .02), (0, .0383, .0995), f, .0004, rot=(-12, 0, 0))
     nappe(lambda a, b: (.014 * (b * 2 - 1) * math.sin(pi * min(1, .06 + a)) ** .5, .0, 0) if 0 else ((b * 2 - 1) * (.0032 + .0022 * a ** 3 + (0)), -.004 - .03 * a, .083 + .098 * a + .004 * sin(pi * a)), 14, 6, c, .0016)
 @modele(tex=1024, tris=5000)
 def bh_seringue():
@@ -528,7 +529,7 @@ def bh_seringue():
     tour([(0, -.066), (.0085, -.066), (.0105, -.064), (.0112, -.06), (.0112, .036), (.0105, .04), (.0085, .044), (.0085, .05), (0, .05)], g, 32); [cyl(.0116, .0022, (0, 0, z), g, seg=32, b=.0007) for z in (-.056, -.0515, -.047, .03, .0345)]; tour([(.0089, .044), (.0092, .046), (.0082, .058), (.006, .062), (.0022, .063), (0, .063)], o, 28); cyl(.0004, .016, (0, 0, .07), a, seg=8, b=0, r2=.0002); tour([(0, -.074), (.006, -.074), (.0072, -.072), (.0072, -.064)], o, 24)
     def et(d, w, h, P): d.rectangle((0, 0, w, h), fill="#d3cdb8"); d.rectangle((0, 0, 60, h), fill="#a32a1c"); d.rectangle((14, h / 2 - 8, 46, h / 2 + 8), fill="#efe9d6"); d.rectangle((22, h / 2 - 16, 38, h / 2 + 16), fill="#efe9d6"); d.text((82, h * .3), "SOIN D'URGENCE", font=P(40), fill="#22221e", anchor="lm"); d.text((82, h * .66), "PLANTER DANS LE BRAS · 5 s", font=P(26), fill="#a32a1c", anchor="lm")
     e = image("notice", 512, 160, et, rayon=.001, rug=.6); nu = 14; bm = nappe(lambda u, v: (.0115 * cos(-pi / 2 + (v - .5) * 1.9), .0115 * sin(-pi / 2 + (v - .5) * 1.9), -.04 + u * .064), 1, nu, e); uv = bm.data.uv_layers.new(name="img")
-    for l in bm.data.loops: v = bm.data.vertices[l.vertex_index].co; t = (math.atan2(v.y, v.x) + pi / 2) / 1.9 + .5; uv.data[l.index].uv = ((v.z + .04) / .064, t)
+    for l in bm.data.loops: v = bm.data.vertices[l.vertex_index].co; t = (math.atan2(v.y, v.x) + pi / 2) / 1.9 + .5; uv.data[l.index].uv = ((v.z + .04) / .064, 1 - t)
     boite((.004, .003, .05), (.0125, 0, -.03), n, .001); deplace(depuis(k), (0, 0, 0), (-90, 0, 0))
 
 # ---------------------------------------------------------------- porte, protections, vivres
@@ -573,7 +574,7 @@ def bh_panneau():
     def f(q): return lambda u, v: (R * u * cos(2 * pi * v), q - .006 * noise.noise(Vector((u * cos(2 * pi * v) * 2, u * sin(2 * pi * v) * 2, 3))) * 2 + .03 * max(0, u * cos(2 * pi * v) - .55) ** 1.5, Z + R * u * sin(2 * pi * v))
     o = nappe(f(-.03), 12, 48, e); uv = o.data.uv_layers.new(name="img")
     for l in o.data.loops: c = o.data.vertices[l.vertex_index].co; uv.data[l.index].uv = (.5 + c.x / R / 2, .5 + (c.z - Z) / R / 2)
-    nappe(f(-.0275), 12, 48, a); nappe(lambda u, v: (R * 1.004 * cos(2 * pi * v), f(-.032)(1, v)[1] + u * .012, Z + R * 1.004 * sin(2 * pi * v)), 1, 48, a, .002); cyl(.028, 1.16, (0, .0, .58), a, seg=20); [boite((.1, .03, .03), (0, -.01, Z + z), a, .004) for z in (-.14, .14)]; [boulon((x, -.036, Z + z), .009, a, "-y") for x in (-.04, .04) for z in (-.14, .14)]
+    dos = nappe(f(-.0275), 12, 48, a); dos.data.flip_normals() if dos.data.polygons[0].normal.y < 0 else None; nappe(lambda u, v: (R * 1.004 * cos(2 * pi * v), f(-.032)(1, v)[1] + u * .012, Z + R * 1.004 * sin(2 * pi * v)), 1, 48, a, .002); cyl(.026, 1.16, (0, .016, .58), a, seg=20); [boite((.1, .03, .03), (0, -.01, Z + z), a, .004) for z in (-.14, .14)]; [boulon((x, -.036, Z + z), .009, a, "-y") for x in (-.04, .04) for z in (-.14, .14)]
     if o.data.polygons[0].normal.y > 0: o.data.flip_normals()
 @modele(tex=1024, tris=8000)
 def bh_kilt_panneau():
@@ -581,24 +582,25 @@ def bh_kilt_panneau():
     tube([(.15 * cos(t), .115 * sin(t), .3) for t in [2 * pi * i / 28 for i in range(28)]], .02, c, 8, 0, True, plat=.35); boite((.06, .012, .055), (0, -.127, .3), b, .003)
     for i in range(n):
         t = 2 * pi * (i + .5) / n - pi / 2; k = len(PIECES); L = .25 + .03 * sin(i * 2.7); nappe(lambda u, v, i=i, L=L: ((u - .5) * (.1 + .035 * v), .012 * cos((u - .5) * 3) + .003 * noise.noise(Vector((u * 4, v * 6, i))), -v * L), 6, 10, e[(i * 3) % 4], .0025); [rivet((x, -.0, -.02), .005, b, "-y") for x in (-.03, .03)]; deplace(depuis(k), (0, 0, 0), (-13, 0, 0)); deplace(depuis(k), (.152 * cos(t), .118 * sin(t), .295), (0, 0, math.degrees(t) + 90))
-@modele(tex=1024, tris=9000)
+@modele(tex=1024, tris=13000)
 def bh_casque_os():
-    m = mat_os(); no = M("ombre", "0d0a07", rug=.95, sale=0, usure=0, rayon=.004); cu = tissu("cuir", "4a2f1c", 900., .4, col2="2f1d11", rayon=.002, rug=.6, sale=.6)
-    def crane(u, v):
-        th = pi * u; ph = 2 * pi * v; d = Vector((sin(th) * cos(ph), sin(th) * sin(ph), cos(th))); x, y, z = d.x * .078, d.y * .1 + .004, d.z * .085; av = max(0, -d.y)
-        if z < 0: x *= 1 - .3 * (-z / .085) ** 1.2; y = y * (1 - .22 * (-z / .085)) - .012 * av * (-z / .085)
-        for s in (-1, 1): q = ((x - s * .032) ** 2 / .019 ** 2 + (z + .014) ** 2 / .0165 ** 2); y += .036 * math.exp(-q ** 1.6) * (d.y < -.2); y -= .008 * math.exp(-(((x - s * .034) / .026) ** 2 + ((z - .009) / .008) ** 2)) * (d.y < 0); x += s * .009 * math.exp(-(((x - s * .062) / .02) ** 2 + ((y + .055) / .025) ** 2 + ((z + .032) / .011) ** 2))
-        y += .022 * math.exp(-((x / .0085) ** 2 + ((z + .043) / .012) ** 2)) * (d.y < 0); y += .004 * math.exp(-((abs(x - .02 * sin(z * 60)) / .0012) ** 2)) * (d.y < 0 and z > .035); g = noise.fractal(Vector((x * 40, y * 40, z * 40)), 1., 2., 4) * .0011; return (x + g, y + g, z + .15 + g)
-    nappe(crane, 60, 84, m)
-    for i in range(12): t = -.95 + 1.9 * i / 11; r = .043; boite((.0066 if 2 < i < 9 else .008, .008, .0135), (r * sin(t), -.036 - r * cos(t) + .008, .0745), m, .0025, 2, (6, 0, math.degrees(t)), effile=(.75, .8))
-    def mach(u, v): t = (u - .5) * 3.5; r = .049 + .006 * abs(sin(t)); c = 2 * pi * v; h = .0125 + .006 * abs(t) / 1.7; e = max(0, abs(t) - 1.3) / .45; return ((r + .0065 * cos(c)) * sin(t), -.028 - (r + .0065 * cos(c)) * cos(t) + .012 * abs(t), .05 + h * sin(c) + .055 * e ** 1.3)
-    nappe(mach, 44, 14, m)
-    for i in range(10): t = -.85 + 1.7 * i / 9; r = .043; boite((.006, .007, .0115), (r * sin(t), -.036 - r * cos(t) + .009, .0635), m, .0022, 2, (-4, 0, math.degrees(t)))
-    tube([(.08 * cos(t), .1 * sin(t) + .004, .165) for t in [2 * pi * i / 30 for i in range(30)]], .009, cu, 8, 0, True, plat=.4)
+    """calotte de cuir bardée de côtes, os frontal et crocs, le tout ligaturé"""
+    m = mat_os(); cu = M("cuir", "50351f", col2="352213", rug=.7, rayon=.002, usure=.6, sous=("8d6a45", 0, .8), relief=.4, ech_relief=500, sale=.6); li = tissu("lien", "6e5a3a", 1500., 1.2, rayon=.001, sale=.6); A, B, C = .088, .104, .125
+    D = lambda th, ph, e=0.: ((A + e) * sin(th) * cos(ph), (B + e) * sin(th) * sin(ph), .02 + (C + e) * cos(th))
+    nappe(lambda u, v: tuple(Vector(D(u * pi / 2 * 1.04, 2 * pi * v)) * (1 + .012 * noise.noise(Vector((u * 5, cos(2 * pi * v) * 3, sin(2 * pi * v) * 3))))), 22, 48, cu, .003)
+    for i in range(9):                                                                     # côtes d'avant en arrière
+        x = (i - 4) / 4 * .92; a = math.asin(x) ; q = cos(a); P = [(A * x * 1.03, (B * q + .005) * -cos(t), .022 + (C * q + .005) * sin(t)) for t in np.linspace(.06, pi - .06, 22)]
+        tube(P, [.0062 + .0022 * abs(cos(t)) ** 3 + .0007 * sin(i * 3 + k) for k, t in enumerate(np.linspace(0, pi, 22))], m, 10, plat=.72)
+    for e in (.55, .98, 1.3):                                                              # ligatures en travers
+        tube([(A * 1.09 * cos(t) if 0 else (A + .0115) * -cos(t), -B * cos(e + .28) * .98, .022 + ((C * sin(e + .28)) * sin(t) + .0095)) for t in np.linspace(.32, pi - .32, 26)], .0022, li, 6)
+    front = [((A + .010) * sin(t), -(B + .011) * cos(t), .026 + .007 * cos(t * 2) + .006 * abs(sin(t * 3))) for t in np.linspace(-1.25, 1.25, 26)]; tube(front, [.009 + .005 * math.exp(-((t / .5) ** 2)) + .003 * math.exp(-(((abs(t) - 1.1) / .15) ** 2)) for t in np.linspace(-1.25, 1.25, 26)], m, 14, plat=.75)
+    tube([((A + .006) * cos(t), (B + .006) * sin(t), .014) for t in [2 * pi * k / 40 for k in range(40)]], .009, cu, 8, 0, True, plat=.4)
+    for t in np.linspace(-.95, .95, 8): x, y = (A + .016) * sin(t), -(B + .017) * cos(t); L = .026 + .012 * abs(t); tube([(x, y, .026), (x * 1.03, y * 1.045, .026 - L * .5), (x * 1.0, y * 1.02, .026 - L)], [.0056, .0044, .0008], m, 9)
+    for s_ in (-1, 1): tube([(s_ * (A + .008), .0, .03), (s_ * (A + .03), -.012, .046), (s_ * (A + .044), -.045, .074), (s_ * (A + .038), -.08, .108)], [.0125, .0105, .007, .0012], m, 14); nappe(lambda u, v, s_=s_: (s_ * (A + .003 - .02 * u * u), .0 + (v - .5) * (.075 - .035 * u), .016 - .085 * u), 10, 6, cu, .003); [tube([(s_ * (A + .0085) + .0135 * cos(t) * 0, .0135 * cos(t), .032 + .0135 * sin(t)) for t in [2 * pi * k / 14 for k in range(14)]], .002, li, 6, 0, True)]
 def drape(mat, f, nu=40, nv=40, ep=.002): return nappe(f, nu, nv, mat, ep)
 @modele(tex=1024, tris=8000)
 def bh_bandana():
-    def mot(s, co, c, r, me, h): v = s.voronoi(co, 42.); q = s.math("MULTIPLY", s.rampe(v, .3, .24), .75); w = s.rampe(s.voronoi(co, 95., "DISTANCE_TO_EDGE"), .03, .07); return s.mix(q, s.mix(s.math("MULTIPLY", s.math("SUBTRACT", 1., w), .35), c, _lin2("c9beab")), _lin2("c9beab")), .92, 0., s.math("ADD", h, s.math("MULTIPLY", s.bruit(co, 900., 3), .5))
+    def mot(s, co, c, r, me, h): v = s.voronoi(co, 42.); q = s.math("MULTIPLY", s.rampe(v, .3, .24), .75); w = s.rampe(s.voronoi(co, 95., "DISTANCE_TO_EDGE"), .03, .07); return s.mix(q, c, _lin2("c9beab")), .92, 0., s.math("ADD", h, s.math("MULTIPLY", s.bruit(co, 900., 3), .5))
     m = M("coton", "6a1f1a", col2="4b1613", motif=mot, rug=.92, ech=20, var=.5, usure=.4, sous=("a5655c", 0, .95), rayon=.002, sale=.4)
     def f(u, v): x = (u - .5) * 2; w = (1 - abs(x)); y = -.085 * cos(x * 1.5) + .05; z = .16 - (.19 * w ** .85 + .02) * v + .01 * (1 - x * x); pl = .006 * sin(v * 11 + x * 6) * w + .004 * noise.noise(Vector((x * 5, v * 5, 1))); return (.105 * sin(x * 1.5) * (1 + .1 * v * w), y - pl - .02 * v * w, z)
     drape(m, f, 60, 26, .0015); tube([(.1, .042, .155), (.05, .078, .16), (0, .088, .157), (-.05, .078, .16), (-.1, .042, .155)], [.007, .01, .008, .01, .007], m, 10, plat=.7); boite((.03, .024, .026), (0, .096, .157), m, .009, 3); [nappe(lambda u, v, s=s: (s * (.012 + .055 * u) + (v - .5) * .022 * (1 - .6 * u), .1 + .012 * sin(u * 4), .155 - .075 * u + .004 * sin(v * 6)), 12, 5, m, .0015) for s in (-1, 1)]
@@ -643,13 +645,79 @@ def poisson(cuit):
         nappe(co_, 60, 32, m)
         def nag(p, n=14, k=4):                                                             # nageoire rayonnée
             return nappe(lambda u, v: tuple(Vector(p(u, v)) + Vector((.0009 * sin(u * 60) * v, 0, 0))), n, k, na, .0008)
-        nag(lambda u, v: (.006 * sin(5), L * .345 + .052 * v * (1 - .38 * (1 - abs(2 * u - 1)) ), (u - .5) * (.016 + .066 * v)), 24, 8); nag(lambda u, v: (.0, -.02 + .062 * u + .016 * v, .029 - .006 * u + .021 * v * (1 - .55 * u)), 20, 5); nag(lambda u, v: (.002, .055 + .028 * u + .012 * v, -.0195 + .006 * u - .015 * v * (1 - .6 * u)), 12, 4); nag(lambda u, v: (.001, .078 + .011 * u + .008 * v, .016 - .002 * u + .009 * v), 6, 3)
+        nag(lambda u, v: (.006 * sin(5), L * .345 + .052 * v * (1 - .38 * (1 - abs(2 * u - 1)) ), (u - .5) * (.016 + .066 * v)), 24, 8); nag(lambda u, v: (.0, -.02 + .062 * u + .016 * v, .028 - .0145 * u + .0245 * v * (1 - .55 * u)), 20, 5); nag(lambda u, v: (.002, .03 + .028 * u + .012 * v, -.0165 + .005 * u - .0195 * v * (1 - .6 * u)), 12, 4); nag(lambda u, v: (.001, .058 + .011 * u + .008 * v, .011 - .002 * u + .0125 * v), 6, 3)
         for s in (-1, 1):
-            nag(lambda u, v, s=s: (s * (.0155 + .012 * v), -.066 + .03 * v, -.006 - .013 * u - .006 * v), 8, 5); nag(lambda u, v, s=s: (s * (.006 + .006 * v), -.012 + .022 * v, -.034 - .002 * u * 0 - .008 * v * u), 6, 3)
+            nag(lambda u, v, s=s: (s * (.0125 + .015 * v), -.066 + .03 * v, -.006 - .013 * u - .006 * v), 8, 5); nag(lambda u, v, s=s: (s * (.006 + .006 * v), -.012 + .022 * v, -.028 - .014 * v), 6, 3)
             k = len(PIECES); tour([(0, 0), (.0052, 0), (.005, .0012), (.0034, .0018), (0, .0019)], ir, 18); tour([(0, .0017), (.0029, .0018), (.0022, .0027), (0, .003)], oe, 16, lisse=80); deplace(depuis(k), (s * .0084, -L / 2 + .026, .0055), (0, s * 90, 0)); tube([(s * (.0128 - .0025 * abs(q)), -L / 2 + .052 - .008 * q * q, .019 * q) for q in np.linspace(-1, .9, 9)], .0008, oe if not cuit else na, 6, 2)
         tube([(s_ * .0045, -L / 2 + .004 + .008 * abs(s_), -.0035) for s_ in np.linspace(-1, 1, 7)], .0006, oe if not cuit else na, 5, 2); deplace(PIECES, (0, 0, 0), (0, 86, 0))
     return f
 for n, c in (("bh_poisson_cru", False), ("bh_poisson_cuit", True)): TOUT[n] = (poisson(c), dict(tex=1024, tris=7000))
+
+# ---------------------------------------------------------------- jeux du camp des nomades
+def disque_image(r, c, mat, rot=(90, 0, 0), seg=96):
+    """rond portant une image ; rot par défaut : face vers -Y"""
+    bm = bmesh.new(); uv = bm.loops.layers.uv.new("img"); V = [bm.verts.new((r * cos(2 * pi * i / seg), r * sin(2 * pi * i / seg), 0)) for i in range(seg)]; f = bm.faces.new(V)
+    for l in f.loops: l[uv].uv = (.5 + l.vert.co.x / r / 2, .5 + l.vert.co.y / r / 2)
+    m = Matrix.Translation(Vector(c)) @ Euler([math.radians(a) for a in rot]).to_matrix().to_4x4(); bmesh.ops.transform(bm, matrix=m, verts=bm.verts); return _pose(bm, mat, "disque")
+CASES = [0, 2, 0, 0, 3, 0, 0, 2, 0, 0, 10, 0, 0, 0, 0, 0, 2, 0, 0, 0]      # même ordre que Deployable.Wheel
+@modele(tex=2048, tris=9000)
+def bh_roue_disque():
+    from PIL import Image as Im, ImageDraw as Dr
+    w = bois("bois", "6d5336", "3a2a1a", .8, "Z", rayon=.006, usure=.7); a = acier("fer", "5d5a55", .45, rouille=.5, rayon=.004); la = acier("laiton", "a5824a", .34, usure=.4, sous=("d9b56a", 1, .2), rayon=.003); R = .93
+    def et(d, W, H, P):
+        c = W / 2; T = {0: ("#3b3a36", "#2c2b28"), 2: ("#3f6b46",) * 2, 3: ("#34587f",) * 2, 10: ("#b98a25",) * 2}; im = d._image
+        for i, n in enumerate(CASES): m = -90 + i * 18; d.pieslice((0, 0, W, H), m - 9, m + 9, fill=T[n][i % 2])
+        for i in range(20): t = math.radians(-90 + i * 18 + 9); d.line((c, c, c + c * cos(t), c + c * sin(t)), fill="#c8b48a", width=9)
+        for k in (.985, .60): d.ellipse((c - c * k, c - c * k, c + c * k, c + c * k), outline="#c8b48a", width=10)
+        d.ellipse((c - c * .33, c - c * .33, c + c * .33, c + c * .33), fill="#6e2f24", outline="#c8b48a", width=12)
+        for i, n in enumerate(CASES):
+            t = Im.new("L", (420, 420), 0); q = Dr.Draw(t); q.text((210, 210), "x%d" % n if n else "0", font=P(150 if n else 110), fill=255, anchor="mm"); t = t.rotate(-i * 18, resample=Im.BICUBIC); an = math.radians(-90 + i * 18); x, y = c + c * .79 * cos(an), c + c * .79 * sin(an); im.paste(Im.new("RGB", (420, 420), "#e6d8b2" if n else "#8f8570"), (int(x - 210), int(y - 210)), t)
+    face = image("face", 2048, 2048, et, rayon=.006, usure=.75, sale=.6, rug=.62, sous=("6d5336", 0, .85))
+    cyl(R, .04, (0, 0, 0), w, "y", 96, .004); disque_image(R - .004, (0, -.0206, 0), face); cyl(R, .012, (0, .03, 0), w, "y", 64, .003)
+    tube([(R * cos(t), 0, R * sin(t)) for t in [2 * pi * k / 80 for k in range(80)]], .026, a, 10, 0, True, plat=.55)
+    for i in range(20): t = pi / 2 - (i + .5) * pi / 10; cyl(.0085, .075, (R * .955 * cos(t), -.045, R * .955 * sin(t)), la, "y", 12, .003)
+    tour([(0, .075), (.03, .072), (.05, .058), (.055, .04), (.12, .032), (.125, .02), (.125, 0)][::-1], la, 40, (0, -.02, 0), (90, 0, 0)); [boulon((.095 * cos(t), -.053, .095 * sin(t)), .009, a, "-y") for t in [pi / 3 * k for k in range(6)]]
+    [cyl(.017, .55, (.3 * cos(t), .042, .3 * sin(t)), a, (90, 0, 0) if 0 else (0, 90 - math.degrees(t), 0), 10, .003) for t in (pi / 4, 3 * pi / 4, 5 * pi / 4, 7 * pi / 4)]
+@modele(tex=2048, tris=9000)
+def bh_roue_pied():
+    w = bois("bois", "7a5f3f", "3f2d1c", .8, "Z", rayon=.007, usure=.7); wx = bois("boisx", "6d5336", "3a2a1a", .8, "X", rayon=.007, usure=.7); a = acier("fer", "5d5a55", .45, rouille=.6, rayon=.004); cu = M("cuir", "6a2a1e", rug=.7, rayon=.002, usure=.5, sale=.5); am = [M("ampoule%d" % k, c, rug=.2, usure=0, sale=.5) for k, c in enumerate(("c9b98a", "8a5a3a"))]
+    for y in (-.33, .33): boite((1.5, .12, .1), (0, y, .05), wx, .01)
+    for x in (-.55, .55): boite((.12, .78, .09), (x, 0, .135), bois("boisy", "6d5336", "3a2a1a", .8, "Y", rayon=.007, usure=.7) if x < 0 else MATS["boisy"], .01)
+    for s_ in (-1, 1): boite((.12, .11, 3.0), (s_ * .13, .13, 1.62), w, .01); tube([(s_ * .6, .13, .16), (s_ * .19, .13, 1.15)], .042, w, 10, 0); boite((.09, .4, .05), (s_ * .13, .17, .2), MATS["boisy"], .008)
+    [boite((.42, .035, .13), (0, .06, z), wx, .006) for z in (.75, 1.35)]; boite((.4, .1, .16), (0, .13, 2.05), wx, .008); cyl(.028, .3, (0, .02, 2.05), a, "y", 20, .003); [cyl(.06, .02, (0, y, 2.05), a, "y", 24, .003) for y in (.075, .19)]
+    boite((.5, .12, .1), (0, .12, 3.12), wx, .008); boite((.07, .3, .07), (0, -.02, 3.12), wx, .006); nappe(lambda u, v: ((v - .5) * (.075 - .05 * u), -.165 + .006 * sin(u * 5), 3.12 - .17 * u), 10, 4, cu, .007); [boulon((x, -.173, 3.1), .008, a, "-y") for x in (-.018, .018)]
+    def et(d, W, H, P): d.rectangle((0, 0, W, H), fill="#6e2f24"); d.rectangle((16, 16, W - 16, H - 16), outline="#d8c594", width=8); d.text((W / 2, H * .3), "TENTE TA CHANCE", font=P(92), fill="#e6d8b2", anchor="mm"); d.text((W / 2, H * .7), "x2   x3   x10", font=P(110), fill="#e0b545", anchor="mm")
+    boite((1.02, .03, .36), (0, .035, .72), w, .006); decal(.98, .32, (0, .0185, .72), image("affiche", 1200, 392, et, rayon=.006, usure=.8, sale=.55, sous=("7a5f3f", 0, .85)))
+    for s_ in (-1, 1):
+        for i in range(5): z = 1.0 + i * .42; tour([(0, -.032), (.012, -.03), (.019, -.012), (.014, .012), (.012, .03), (0, .03)], am[i % 2], 12, (s_ * .205, .06, z), (0, s_ * 90, 0)); tube([(s_ * .195, .13, z), (s_ * .197, .1, z), (s_ * .2, .075, z)], .006, a, 6, 2)
+        tube([(s_ * .197, .1, .95 + k * .1) for k in range(20)], .004, a, 6, 2)
+@modele(tex=2048, tris=14000)
+def bh_table_cartes():
+    w = bois("bois", "5f422a", "2f2015", .8, "X", rayon=.006, usure=.6); wz = bois("boisz", "5a3f29", "2d1f14", .8, "Z", rayon=.006, usure=.6); cu = M("cuir", "3d241a", col2="2a1811", rug=.55, rayon=.004, usure=.55, sous=("8a6242", 0, .8), ech_relief=300, relief=.35, sale=.5); a = acier("fer", "5d5a55", .45, rouille=.4, rayon=.003)
+    X, Y, H = .86, .56, .8; E = lambda t, k=0.: ((X + k) * abs(cos(t)) ** .72 * (1 if cos(t) >= 0 else -1), (Y + k) * abs(sin(t)) ** .72 * (1 if sin(t) >= 0 else -1))
+    def et(d, W, HH, P):
+        for i in range(9000): x, y = random.random() * W, random.random() * HH; g = random.randint(-9, 9); d.line((x, y, x + 5, y + 2), fill=(34 + g, 78 + g, 52 + g))
+        d.arc((W * .1, -HH * .55, W * .9, HH * .72), 18, 162, fill="#c9b56e", width=8); d.arc((W * .13, -HH * .55, W * .87, HH * .66), 18, 162, fill="#c9b56e", width=4); d.text((W / 2, HH * .5), "VINGT-ET-UN PAIE 3 POUR 2", font=P(66), fill="#d8c987", anchor="mm")
+        for k in range(5): x = W * (.2 + .15 * k); y = HH * (.80 + .05 * (1 - abs(k - 2))); d.rounded_rectangle((x - 62, y - 82, x + 62, y + 82), 14, outline="#d8c987", width=6)
+    tap = image("tapis", 1720, 1120, et, fond="#224e34", rug=.95, usure=.3, sous=("5d7a5f", 0, .95), relief=.2)
+    plaque([E(2 * pi * k / 64) for k in range(64)], .035, w, (0, 0, H - .02), b=.006); tube([(*E(2 * pi * k / 48, .035), H + .012) for k in range(48)], .052, cu, 14, 2, True, plat=.62); plaque([E(2 * pi * k / 64, .03) for k in range(64)], .07, w, (0, 0, H - .065), b=.01)
+    bm = bmesh.new(); uv = bm.loops.layers.uv.new("img"); f = bm.faces.new([bm.verts.new((*E(2 * pi * k / 64, -.004), H + .0006)) for k in range(64)])
+    for l in f.loops: l[uv].uv = (.5 + l.vert.co.x / X / 2, .5 + l.vert.co.y / Y / 2)
+    _pose(bm, tap, "tapis")
+    tour([(.26, 0), (.27, .02), (.25, .05), (.1, .1), (.07, .2), (.085, .4), (.07, .55), (.12, .68), (.24, .73)], wz, 28); [boite((.36, .1, .06), (.24 * cos(t), .24 * sin(t), .03), w, .012, rot=(0, 0, math.degrees(t))) for t in (pi / 4, 3 * pi / 4, 5 * pi / 4, 7 * pi / 4)]
+    def carte(v, r):
+        def g(d, W, HH, P): c = "#a02a22" if r else "#1c1b1a"; d.rectangle((4, 4, W - 4, HH - 4), outline="#a89c80", width=3); d.text((W * .2, HH * .15), v, font=P(56), fill=c, anchor="mm"); d.text((W * .8, HH * .85), v, font=P(56), fill=c, anchor="mm"); (d.polygon([(W / 2, HH * .32), (W * .7, HH / 2), (W / 2, HH * .68), (W * .3, HH / 2)], fill=c) if r else (d.ellipse((W * .28, HH * .42, W * .52, HH * .62), fill=c), d.ellipse((W * .48, HH * .42, W * .72, HH * .62), fill=c), d.ellipse((W * .38, HH * .3, W * .62, HH * .5), fill=c), d.polygon([(W / 2, HH * .5), (W * .6, HH * .7), (W * .4, HH * .7)], fill=c)))
+        return image("carte" + v + "nr"[r], 220, 308, g, fond="#e7dfca", rayon=.002, sale=.35, usure=.3)
+    def dos(d, W, HH, P): d.rectangle((14, 14, W - 14, HH - 14), fill="#7a2a24"); [d.line((x, 14, x + 130, HH - 14), fill="#b7736a", width=4) for x in range(-110, W, 26)]; d.rectangle((14, 14, W - 14, HH - 14), outline="#e7dfca", width=5); d.rectangle((0, 0, 13, HH), fill="#e7dfca"); d.rectangle((W - 13, 0, W, HH), fill="#e7dfca")
+    D = image("dos", 220, 308, dos, fond="#e7dfca", rayon=.002, sale=.35); pa = M("tranche", "d9d0b8", rug=.8, usure=0, sale=.4); CX = lambda x, y, r, m, z=0.: (boite((.064, .09, .0008), (x, y, H + .0014 + z), pa, 0, 1, (0, 0, r)), decal(.063, .089, (x, y, H + .0021 + z), m, (0, 0, r)))
+    K = [carte("A", False), carte("R", True), carte("9", True), carte("7", False), carte("10", False)]; CX(-.27, -.33, 6, K[0]); CX(-.235, -.315, -4, K[1], .001); CX(.02, -.39, 2, K[2]); CX(.055, -.37, -7, K[3], .001); CX(-.03, .2, 3, K[4]); CX(.05, .2, -2, D); boite((.064, .09, .018), (.42, .22, H + .0095), pa, .001, 1, (0, 0, 12)); decal(.063, .089, (.42, .22, H + .019), D, (0, 0, 12)); boite((.11, .15, .07), (.6, .2, H + .035), w, .006, rot=(0, 0, 12))
+    J = [plastique("jeton%d" % i, k, rayon=.0012) for i, k in enumerate(("9a2f26", "2f4f77", "2f6a45", "1f1f1f", "cfc6ae"))]
+    for x, y, n, c in ((-.42, -.3, 7, 0), (-.375, -.27, 4, 1), (-.41, -.25, 5, 4), (.2, -.33, 6, 2), (.25, -.31, 3, 3), (-.4, .24, 10, 0), (-.355, .24, 9, 1), (-.31, .24, 11, 2), (-.265, .24, 8, 3), (0, -.2, 2, 1)):
+        for k in range(n): cyl(.0195, .0034, (x + random.uniform(-.0012, .0012), y + random.uniform(-.0012, .0012), H + .003 + k * .0036), J[c], "z", 18, .0006)
+    v = M("verre", "5a4322", rug=.12, usure=0, sale=.4); tour([(0, .002), (.034, .002), (.036, .01), (.036, .13), (.03, .155), (.013, .18), (.0125, .22), (.015, .222), (.015, .236), (0, .236)], v, 20, (-.68, .02, H)); tour([(0, .003), (.026, .003), (.03, .08), (.027, .08), (.024, .012), (0, .012)], M("gobelet", "8f8d86", metal=1, rug=.4, sale=.6), 20, (.62, -.15, H))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            n0 = len(PIECES); cyl(.17, .035, (0, 0, .46), w, "z", 28, .008); tour([(0, .02), (.1, .018), (.155, .005), (.165, -.012)][::-1], cu, 28, (0, 0, .495)); [tube([(.11 * cos(t), .11 * sin(t), .45), (.165 * cos(t), .165 * sin(t), .0)], [.018, .015], wz, 10, 0) for t in [pi / 4 + pi / 2 * k for k in range(4)]]; tube([(.142 * cos(t), .142 * sin(t), .19) for t in [2 * pi * k / 24 for k in range(24)]], .008, a, 8, 0, True); deplace(depuis(n0), (sx * .62, sy * .88, 0), (0, 0, random.uniform(0, 90)))
 
 if __name__ == "__main__":
     for nom in NOMS or TOUT:

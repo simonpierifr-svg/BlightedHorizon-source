@@ -1030,11 +1030,11 @@ namespace BlightedHorizon
 			float a = Mathf.Max(sz.x, Mathf.Max(sz.y, sz.z));
 			float cmin = Mathf.Min(sz.x, Mathf.Min(sz.y, sz.z));
 			float b = sz.x + sz.y + sz.z - a - cmin;
-			if (id == "seringue" && sz.z >= a * 0.95f)
+			if ((id == "seringue" || id == "grenade") && sz.z >= a * 0.95f)
 			{
-				// auto-injecteur : serré dans le poing, l'aiguille en bas
+				// auto-injecteur, grenade : serrés dans le poing
 				gripPoint = c;
-				gripRadius = Mathf.Clamp(b * 0.5f, 0.01f, 0.018f);
+				gripRadius = Mathf.Clamp(b * 0.5f, 0.01f, 0.03f);
 				return 1;
 			}
 			if (id != "bandage" && a < 0.17f && (cmin < 0.03f || b < 0.07f || id == "serrure_code"))
@@ -1088,6 +1088,12 @@ namespace BlightedHorizon
 			Vector3 palm = Quaternion.Inverse(RotRound) * new Vector3(0f, 0.6f, 0.8f);
 			gripRadius = Mathf.Clamp((Mathf.Abs(palm.x) * sz.x + Mathf.Abs(palm.y) * sz.y + Mathf.Abs(palm.z) * sz.z) * 0.5f, 0.02f, 0.15f);
 			gripRadius = Mathf.Max(0.02f, Mathf.Lerp(Mathf.Min(gripRadius, b * 0.5f), gripRadius, Mathf.InverseLerp(0.05f, 0.09f, gripRadius)));
+			if (id == "conserve" && sz.y > 0.13f)
+			{
+				// la main entoure la boîte, pas le couvercle relevé
+				gripPoint = new Vector3(c.x, itemBounds.min.y + 0.05f, itemBounds.max.z - 0.039f);
+				gripRadius = 0.039f;
+			}
 			return 5;
 		}
 
@@ -1454,6 +1460,7 @@ namespace BlightedHorizon
 				HandGrip.Curl(r, kBuf, w, poseR, 1f);
 				Epauler(r, Vector3.zero);
 				HandGrip.Hold(r, item.TransformPoint(gripPoint), geste * rig.TransformDirection(Ess("pa", RoundAxis).normalized), geste * rig.TransformDirection(Ess("pb", RoundBack)), gripRadius + Palm(poseR), w, rig.TransformDirection(Ess("pp", new Vector3(0.6f, -0.8f, 0f))), Ess("pw", 0f));
+				Recaler(r, gripRadius + Palm(poseR), w);
 			}
 			else if (gripKind == 9)
 			{
@@ -1482,6 +1489,7 @@ namespace BlightedHorizon
 				HandGrip.Curl(r, kBuf, w, poseR, 1f);
 				Epauler(r, rig.TransformVector(Ess("hs", MancheEpaule) * w));
 				HandGrip.Hold(r, item.TransformPoint(gripPoint), geste * rig.TransformDirection(AxeManche.normalized), geste * rig.TransformDirection(DeuxMains ? Ess("tb", DeuxDos) : Ess("hb", GripBack)), gripRadius + Palm(poseR), w, rig.TransformDirection(Ess("hp", MancheCoude)), Ess("hw", 1f));
+				Recaler(r, gripRadius + Palm(poseR), w);
 				if (DeuxMains)
 				{
 					// main gauche au bout du manche, pouce vers la tête de l'outil
@@ -1549,6 +1557,17 @@ namespace BlightedHorizon
 			{
 				HandGrip.Shift(s, monde + v.normalized * trop);
 			}
+		}
+
+		// bras tendu à fond : la main s'arrête avant la cible ; l'objet reste dans son creux au lieu de continuer sans elle
+		private void Recaler(HandGrip.Side s, float rayon, float w)
+		{
+			if (w < 0.99f || item == null || !s.ok || acte == null)
+			{
+				return;
+			}
+			Vector3 creux = s.wrist.position + s.wrist.rotation * (s.center - s.back * (rayon - 0.015f));
+			item.position += Vector3.ClampMagnitude(creux - item.TransformPoint(gripPoint), 0.15f);
 		}
 
 		// main gauche libre : bandage, piqûre, lancer, bousculade
