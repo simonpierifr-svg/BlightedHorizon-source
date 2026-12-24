@@ -1,1 +1,0 @@
-volutes_lin.png : fabriquée pour le jeu (simulation de fluide 2D, numpy, trois couches superposées). Aucune source extérieure. Donnée linéaire : R, V = écart d'éclairage droite/gauche et haut/bas ; B = lumière moyenne ; A = opacité (pas une transparence d'image).

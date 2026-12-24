@@ -1,9 +1,0 @@
-Modèles Kenney (www.kenney.nl), licence CC0 (domaine public) :
-- Nature Kit (Nature), Building Kit (Batiment), City Kit Suburban 2.0 (Banlieue)
-- City Kit Roads (Routes), Graveyard Kit 5.0 (Cimetiere), City Kit Industrial 2.0 (Industriel)
-- Blaster Kit 2.1 (Armes), Food Kit (Nourriture), Fantasy Town Kit 2.0 (Ville), Modular Cave Kit 1.0 (Grotte)
-- Blocky Characters 2.0 (Characters/Perso_a … Perso_r, convertis en personnages à squelette par Outils/Blender/kenney_persos.py)
-
-Quaternius (https://quaternius.com) — CC0 1.0 : Ultimate Gun Pack, Survival Pack, Ultimate Food Pack, Ultimate Nature Pack,
-Ultimate Stylized Nature, Ultimate Textured Building Pack, Downtown City MegaKit (version gratuite). Dossiers Q_*.
-Kenney Mini Forest (CC0) : dossier Q_MiniForet.
