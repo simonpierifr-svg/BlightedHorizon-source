@@ -1,0 +1,72 @@
+Objets et rochers : Poly Haven (polyhaven.com), licence CC0 1.0.
+barrel_03, covered_car, concrete_road_barrier, ammo_box, metal_jerrycan, medical_box, cardboard_box_01, crowbar_01, tree_stump_01, dead_tree_trunk, boulder_01, rock_moss_set_01
+hatchet, picke_dirty_01, cross_pein_hammer, wooden_crate_02, wooden_military_crate, barrel_stove, stone_fire_pit, WoodenTable_01, old_bed_frame, trashbag, russian_food_cans_01, plastic_bottle_gallon
+
+Mobilier, intérieurs et armes de mêlée (Poly Haven, CC0) :
+Sofa_01, sofa_02, coffee_table_round_01, side_table_01, Television_01, painted_wooden_cabinet, Shelf_01, wall_clock, GreenChair_01,
+dining_table, painted_wooden_chair_01, painted_wooden_chair_02, wooden_display_shelves_01, plastic_monobloc_chair_01, ClassicNightstand_01,
+GothicCommode_01, painted_wooden_nightstand, SchoolDesk_01, steel_frame_shelves_01, steel_frame_shelves_02, WetFloorSign_01, plastic_container,
+old_tyre, cement_bag, oil_tin, machete, baseball_bat, sledgehammer_01, wooden_axe, vintage_day_bed, Ottoman_01, painted_wooden_table
+— https://polyhaven.com/a/<nom>
+
+Sol forestier (Poly Haven, CC0 1.0, allégés dans Blender avec 3 niveaux de détail) :
+pine_roots, tree_stump_02, dry_branches_medium_01, bark_debris_01, root_cluster_01, root_cluster_02, single_root, rock_moss_set_02,
+rock_07, stone_01, rock_face_01, rock_face_02, shrub_02, shrub_03, shrub_04, weed_plant_02 — https://polyhaven.com/a/<nom>
+
+Véhicules et tentes (dossiers sf_*) — Sketchfab, licence CC Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/), convertis en FBX, textures 1K :
+- sf_epave_suv : « Crashed Abandoned Car - Game Ready » par rashad-brahimli — https://sketchfab.com/3d-models/66ef51a84c9843dda53bf0b4b9020011
+- sf_epave_berline : « Abandoned Generic Sedan 1 - Game Ready » par rashad-brahimli — https://sketchfab.com/3d-models/6a2169dafc254f399387a679305bb1bf
+- sf_epave_berline2 : « Abandoned Generic Sedan 2 - Game Ready » par rashad-brahimli — https://sketchfab.com/3d-models/db2df46c49f9441286c84c66208ef7ac
+- sf_epave_pickup : « Rusty Abandoned Truck with Interior - Game Ready » par rashad-brahimli — https://sketchfab.com/3d-models/68f715c39c07464db59e099bb8dc2d4e
+- sf_epave_pickup2 : « Crashed Abandoned Truck - Game Ready » par rashad-brahimli — https://sketchfab.com/3d-models/1e9afcb999814bcfa2ea27b22df14059
+- sf_camion_ural : « Ural 4320 » par davidbroutian — https://sketchfab.com/3d-models/f953c51a5dbc4a15949f4dcc0905c4e8
+- sf_tente_militaire : « Tent_Military » par ahmagh2e — https://sketchfab.com/3d-models/e06d68ead08a4c44bfd5f826ecca4987
+- sf_tente_bache : « Large militery tent » par challe3d — https://sketchfab.com/3d-models/bd3d3d8afa3c4a5097d3d22911d6a921
+
+Falaises et blocs photographiés — Poly Haven (CC0), allégés dans Blender :
+namaqualand_cliff_01, namaqualand_cliff_02, coastal_cliff_01, namaqualand_boulder_02, namaqualand_boulder_04, namaqualand_boulder_05 — https://polyhaven.com/models
+- sf_tronc_tombe : « Pine Tree Fallen Trunk Scan 01 » par perz_scans — https://sketchfab.com/3d-models/eca72dd7e85941eb8ecb9907df8aa560 (CC BY 4.0, allégé)
+
+Mobilier urbain — Poly Haven (CC0), allégé : street_lamp_01, street_lamp_02, fire_hydrant (variante vieillie), metal_trash_can (variante rouillée),
+water_manhole_cover, rollershutter_door (variante tags) — https://polyhaven.com/models
+Installations — Poly Haven (CC0) : bench_vice_01, tool_cart, portable_welding_cart, vintage_oil_lamp — https://polyhaven.com/models
+Champignons — Sketchfab, CC Attribution (CC BY 4.0), allégés et mis à la taille réelle :
+- sf_cepe : « Mushroom Scan » par dratha — https://sketchfab.com/3d-models/mushroom-scan-764371055e5b444485af9fa07961a890
+- sf_amanite : « Amanita muscaria mushroom » par JevinJ — https://sketchfab.com/3d-models/amanita-muscaria-mushroom-e5964d20519f41afba07e01cf1aa96a4
+
+Objets du jeu (bh_*) d'après les planches de référence — Sketchfab, CC Attribution (CC BY 4.0), allégés, mis à la taille réelle et retexturés ;
+les autres objets bh_* sont modélisés dans Blender pour le jeu, avec des textures Poly Haven (CC0) :
+- bh_casque_chantier : « Hard hat » par naira001 — https://sketchfab.com/3d-models/hard-hat-a1328e74b0f44b4284af05eb2aa5cfb6
+- bh_masque_gaz : « Russian GP-5  Gas Mask - (Filter Damaged) » par frankthefish — https://sketchfab.com/3d-models/russian-gp-5-gas-mask-filter-damaged-a4cea22eddbf4e3fa7dd8d622642e635
+- bh_bottes : « combat boots » par Marko1937 — https://sketchfab.com/3d-models/combat-boots-0b7c0b20382a4343933f7de5699af79e
+- bh_bottes_peau : « Kirza Boots » par unwave — https://sketchfab.com/3d-models/kirza-boots-fac9f2745c0f47f5b4e63e2aaf8228f8
+- bh_gants_cuir : « glove » par Rouker — https://sketchfab.com/3d-models/glove-01a9d2dd3c184268abc76693458bd5e5
+- bh_gants_toile : « Work Gloves (leather) » par abdillaamy — https://sketchfab.com/3d-models/work-gloves-leather-7f77c9de776b450480d3226903f10b48
+- bh_doudoune : « Puffer Scan MEDPOLY » par evan4129 — https://sketchfab.com/3d-models/puffer-scan-medpoly-77d793c0c9a340f79947cfb291b9bd03
+- bh_chemise_toile : « Cool Shirt Scan MEDPOLY » par evan4129 — https://sketchfab.com/3d-models/cool-shirt-scan-medpoly-b8cf4da8f33340078e7da0773b68740a
+- bh_pantalon_toile : « Futuristic apocalypse female cargo pants » par kurmanin — https://sketchfab.com/3d-models/futuristic-apocalypse-female-cargo-pants-d06a6332d2394043ae343ea052c40007
+- bh_antibiotiques : « Prescription Pill Bottle » par 3Dexter3D — https://sketchfab.com/3d-models/prescription-pill-bottle-b06f10f8b7b64973ba8ecca08e28ee8a
+- bh_inhibiteur : « Simple Pain Pills » par Blender3D — https://sketchfab.com/3d-models/simple-pain-pills-e8ff733b5a184335aac1e59d4c0820e0
+- bh_seringue : « Medical Syringe » par AlexOlTroi — https://sketchfab.com/3d-models/medical-syringe-22e711221a094a48a6ffe826d3fd6185
+- bh_bandage : « a Roll of Gauze » par c.m.a — https://sketchfab.com/3d-models/a-roll-of-gauze-021ffab4dc8849fc9f7f880ad1f56aa7
+- bh_chocolat : « Candy Bars » par topazdragon117 — https://sketchfab.com/3d-models/candy-bars-e46b661ab1744b03b9f89d38d186d5d9
+- bh_viande_crue : « Meat raw Rib  game ready model » par Eunsung.Kim — https://sketchfab.com/3d-models/meat-raw-rib-game-ready-model-7239ceff0bbf4510afe08656553978e0
+- bh_conserve_thon : « Tuna Can » par stfuaahil — https://sketchfab.com/3d-models/tuna-can-931bdabb33224dbb900d48e466699940
+- bh_eau : « Plastic Water Bottle » par JeremyGrayson — https://sketchfab.com/3d-models/plastic-water-bottle-efa1c4c1f2a947659ded2e61e20eff31
+- bh_barre_cereales : « Granola Bar » par andrewfrueh — https://sketchfab.com/3d-models/granola-bar-da29d9dc70354e9f9d1686db357a9779
+- bh_piege : « Bear Trap » par dillonbarba — https://sketchfab.com/3d-models/bear-trap-31a9de49370648cf999dac24962d7c81
+- bh_sac_couchage : « Camping sleeping bag » par bazyaev08 — https://sketchfab.com/3d-models/camping-sleeping-bag-d2ab6e8a8ffc472e9fca8b920662dafe
+- bh_sacs_sable : « Sandbag Barrier (Ready for Unreal Engine) » par G4AGamingLabs — https://sketchfab.com/3d-models/sandbag-barrier-ready-for-unreal-engine-593800671c8e45eca93b8b7c765c0f77
+- bh_armoire_outils : « Locker » par Zambur — https://sketchfab.com/3d-models/locker-3ebc5746b7784253bb0ebd151022757b
+- bh_etabli : « Workbench » par jjchalupnik — https://sketchfab.com/3d-models/workbench-9634d6a81a494925a909512c8048f446
+- bh_etabli_2 : « Old Work Bench » par OliverTriplett — https://sketchfab.com/3d-models/old-work-bench-9fbc30ba31a546fe9370e6de2dcc0707
+- bh_etabli_3 : « DAE 5 Finished props - Rustborn » par advladim — https://sketchfab.com/3d-models/dae-5-finished-props-rustborn-47b4b9f3e258483fb5f31be035f5b8af
+- bh_coffre : « Chest_ Box_ Wooden_26_MB » par ahmagh2e — https://sketchfab.com/3d-models/chest--box--wooden-26-mb-0a863f5790a44303b2d78d7d8b8b3646
+- bh_grand_coffre : « Medieval Era Chest » par Geeky_kek — https://sketchfab.com/3d-models/medieval-era-chest-f688f86a0fd346c18a66f582fe0629d8
+- bh_cache : « Chest » par MikhailKadilnikov — https://sketchfab.com/3d-models/chest-fa807eea4f154481bf729483eb545d8f
+- bh_porte_bois : « Door (wood) » par diggendigga — https://sketchfab.com/3d-models/door-wood-afed9756ba974d1395a336124ff326fd
+- bh_fourneau : « Moroccan Tafarnout Traditional Bread Baking » par zeroual.elmehdi — https://sketchfab.com/3d-models/moroccan-tafarnout-traditional-bread-baking-02d94bc9ec5b45898b8a1db4af4c07ed
+- bh_lit : « Cot » par zanella.3dartist — https://sketchfab.com/3d-models/cot-ae40f7c3ef0c457daed7009e26ba5ec8
+- bh_collecteur_eau : « Blue Rain Barrel » par Walor — https://sketchfab.com/3d-models/blue-rain-barrel-cb1d88b0b3b548f6a1726351c3c43c19
+- bh_cadenas : « Padlock & Key » par tediuminteractive — https://sketchfab.com/3d-models/padlock-key-745c1c723d26498e9681cc0d7d065b3c
+Meubles d'intérieur — Poly Haven (CC0) : ArmChair_01, Rockingchair_01, SchoolChair_01, drawer_cabinet, metal_office_desk, round_wooden_table_01, vintage_wooden_drawer_01, wicker_basket_01, wooden_bookshelf_worn, worn_metal_rack — https://polyhaven.com/a/<nom> (LOD réduits, masques HDRP).
