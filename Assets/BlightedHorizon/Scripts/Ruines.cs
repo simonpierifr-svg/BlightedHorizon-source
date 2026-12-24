@@ -31,20 +31,29 @@ namespace BlightedHorizon
                 if (Mathf.Abs(b) < 0.55f && y > 1.1f) y = 0.9f;
                 h[i] = Mathf.Round(Mathf.Clamp(y, Rang, haut) / Rang) * Rang;
             }
+            // un pan isolé plus étroit que 1,1 m ne tient pas debout : on l'arase à la hauteur de ses voisins
+            const int L = 4;
+            var bas = new float[n];
+            for (int i = 0; i < n; i++) { bas[i] = haut; for (int k = i; k < i + L; k++) bas[i] = Mathf.Min(bas[i], h[Mathf.Min(k, n - 1)]); }
+            for (int i = 0; i < n; i++) { float m = Rang; for (int k = i - L + 1; k <= i; k++) m = Mathf.Max(m, bas[Mathf.Max(k, 0)]); h[i] = m; }
+            // sous le mur : l'épaisseur de la dalle, absente là où le plafond est tombé. Aux angles, un des deux murs ferme le coin
+            const float Pied = 0.27f;
+            bool coins = Mathf.Abs(u.x) > 0.5f;
             var mb = new MeshBuilder(2);
             Vector3 v = Vector3.Cross(Vector3.up, u);
             for (int i = 0; i < n; i++)
             {
                 if (h[i] <= 0f) continue;
-                float t0 = i * pas, t1 = t0 + pas, y = h[i];
-                Vector3 p0 = u * t0, p1 = u * t1, m = Vector3.up * y;
-                Vector2 q0 = new Vector2(t0 / 8f, 0f), q1 = new Vector2(t1 / 8f, 0f), dy = new Vector2(0f, y / 8f);
-                mb.Quad(0, p0 - v * E, p1 - v * E, p1 - v * E + m, p0 - v * E + m, -v, q0, q1, q1 + dy, q0 + dy);
-                mb.Quad(0, p1 + v * E, p0 + v * E, p0 + v * E + m, p1 + v * E + m, v, q1, q0, q0 + dy, q1 + dy);
+                float t0 = i * pas - (coins && i == 0 ? E : 0f), t1 = (i + 1) * pas + (coins && i == n - 1 ? E : 0f), y = h[i];
+                Vector3 p0 = u * t0, p1 = u * t1, m = Vector3.up * y, z = Vector3.down * Pied;
+                Vector2 q0 = new Vector2(t0 / 8f, 0f), q1 = new Vector2(t1 / 8f, 0f), dy = new Vector2(0f, y / 8f), dz = new Vector2(0f, -Pied / 8f);
+                mb.Quad(0, p0 - v * E + z, p1 - v * E + z, p1 - v * E + m, p0 - v * E + m, -v, q0 + dz, q1 + dz, q1 + dy, q0 + dy);
+                mb.Quad(0, p1 + v * E + z, p0 + v * E + z, p0 + v * E + m, p1 + v * E + m, v, q1 + dz, q0 + dz, q0 + dy, q1 + dy);
+                mb.Quad(1, p0 + v * E + z, p1 + v * E + z, p1 - v * E + z, p0 - v * E + z, Vector3.down, Vector2.zero, new Vector2(pas, 0f), new Vector2(pas, E * 2f), new Vector2(0f, E * 2f));
                 // cassure : dessus et tranches montrent le cœur du mur
                 mb.Quad(1, p0 - v * E + m, p1 - v * E + m, p1 + v * E + m, p0 + v * E + m, Vector3.up, Vector2.zero, new Vector2(pas, 0f), new Vector2(pas, E * 2f), new Vector2(0f, E * 2f));
-                Tranche(i > 0 ? h[i - 1] : 0f, p0, -u, y);
-                Tranche(i < n - 1 ? h[i + 1] : 0f, p1, u, y);
+                Tranche(i > 0 ? h[i - 1] : -Pied, p0, -u, y);
+                Tranche(i < n - 1 ? h[i + 1] : -Pied, p1, u, y);
             }
             if (mb.V.Count == 0) return;
             var go = new GameObject("Mur cassé") { hideFlags = Hide };
@@ -55,11 +64,11 @@ namespace BlightedHorizon
             go.AddComponent<MeshRenderer>().sharedMaterials = new[] { mat, mRubble };
             go.AddComponent<MeshCollider>().sharedMesh = mesh;
 
-            void Tranche(float bas, Vector3 p, Vector3 normale, float y)
+            void Tranche(float pied, Vector3 p, Vector3 normale, float y)
             {
-                if (bas >= y) return;
-                Vector3 b0 = p - v * E + Vector3.up * bas, b1 = p + v * E + Vector3.up * bas, m = Vector3.up * (y - bas);
-                mb.Quad(1, b0, b1, b1 + m, b0 + m, normale, Vector2.zero, new Vector2(E * 2f, 0f), new Vector2(E * 2f, y - bas), new Vector2(0f, y - bas));
+                if (pied >= y) return;
+                Vector3 b0 = p - v * E + Vector3.up * pied, b1 = p + v * E + Vector3.up * pied, m = Vector3.up * (y - pied);
+                mb.Quad(1, b0, b1, b1 + m, b0 + m, normale, Vector2.zero, new Vector2(E * 2f, 0f), new Vector2(E * 2f, y - pied), new Vector2(0f, y - pied));
             }
         }
     }

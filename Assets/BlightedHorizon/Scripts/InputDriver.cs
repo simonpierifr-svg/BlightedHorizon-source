@@ -289,7 +289,8 @@ namespace BlightedHorizon
 						Snap(dir);
 						padNext = ((padHeld == 0f) ? 0.35f : (padNext + 0.12f));
 					}
-					padHeld += Time.unscaledDeltaTime;
+					// une image lente ne doit pas compter pour un appui long
+					padHeld += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
 				}
 			}
 			if (GameInput.UsingPad && !flag && Cursor.lockState != CursorLockMode.Locked)

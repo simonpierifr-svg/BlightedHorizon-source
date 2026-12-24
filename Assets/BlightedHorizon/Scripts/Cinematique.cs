@@ -212,10 +212,11 @@ namespace BlightedHorizon
                 Vector3 d = Quaternion.Euler(0f, an, 0f) * Vector3.forward, o = Point(w, centre, d, p.dist, p.haut);
                 Vector3 c = centre + Vector3.up * p.vise;
                 if (Physics.CheckSphere(o, 0.9f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                float gene = Arbres(o, c);
                 float libre = 1f;
                 if (Physics.SphereCast(o, 0.35f, (c - o).normalized, out RaycastHit k, (c - o).magnitude, ~0, QueryTriggerInteraction.Ignore)) libre = k.distance / (c - o).magnitude;
                 // lumière de trois quarts : relief sur le sujet, jamais face au soleil
-                float note = Mathf.Min(libre, foule ? 1f : 0.62f) * 4f + 0.6f * Vector3.Dot(-d, soleil) - 0.5f * Mathf.Abs(Vector3.Dot(-d, soleil) - 0.5f) + 0.13f * ((i * 7 + n * 5) % 5);
+                float note = Mathf.Min(libre, foule ? 1f : 0.62f) * 4f + 0.6f * Vector3.Dot(-d, soleil) - 0.5f * Mathf.Abs(Vector3.Dot(-d, soleil) - 0.5f) + 0.13f * ((i * 7 + n * 5) % 5) - gene;
                 if (note > mieux) { mieux = note; angle = an; }
             }
             if (float.IsNegativeInfinity(mieux)) return false;
@@ -234,6 +235,29 @@ namespace BlightedHorizon
             if (m.magnitude > 0.01f && Physics.SphereCast(a, 0.6f, m.normalized, out RaycastHit mur, m.magnitude, ~0, QueryTriggerInteraction.Ignore)) b = a + m.normalized * Mathf.Max(0f, mur.distance - 0.5f);
             return true;
         }
+
+        /// Les arbres du terrain n'ont pas de collision détaillée : on compte ceux qui boucheraient l'objectif.
+        static float Arbres(Vector3 o, Vector3 c)
+        {
+            Terrain t = Terrain.activeTerrain;
+            if (t == null) return 0f;
+            if (terrainVu != t) { terrainVu = t; arbres = t.terrainData.treeInstances; }
+            Vector3 taille = t.terrainData.size, org = t.transform.position;
+            Vector2 d = new Vector2(c.x - o.x, c.z - o.z).normalized;
+            float g = 0f;
+            foreach (TreeInstance a in arbres)
+            {
+                Vector2 e = new Vector2(a.position.x * taille.x + org.x - o.x, a.position.z * taille.z + org.z - o.z);
+                if (Mathf.Abs(e.x) > 18f || Mathf.Abs(e.y) > 18f || o.y > a.position.y * taille.y + org.y + 14f) continue;
+                float devant = Vector2.Dot(e, d), ecart = Mathf.Abs(e.x * d.y - e.y * d.x);
+                if (e.magnitude < 4f) g += 2.5f;
+                else if (devant > 0f && ecart < 2.5f + devant * 0.12f) g += 1.6f * (1f - devant / 26f);
+            }
+            return Mathf.Min(g, 6f);
+        }
+
+        static Terrain terrainVu;
+        static TreeInstance[] arbres;
 
         static Vector3 Point(WorldGenerator w, Vector3 c, Vector3 d, float r, float h)
         {
@@ -320,7 +344,7 @@ namespace BlightedHorizon
             noir.interactable = noir.blocksRaycasts = false;
             haut = UI.Panel(go.transform, "Haut", new Vector2(0f, 1f), Vector2.one, Vector2.zero, Vector2.zero, Color.black); haut.pivot = new Vector2(0.5f, 1f); haut.anchoredPosition = Vector2.zero;
             bas = UI.Panel(go.transform, "Bas", Vector2.zero, new Vector2(1f, 0f), Vector2.zero, Vector2.zero, Color.black); bas.pivot = new Vector2(0.5f, 0f); bas.anchoredPosition = Vector2.zero;
-            texte = Ligne(go.transform, new Vector2(0.5f, 0f), new Vector2(0f, 150f), new Vector2(1240f, 110f), 31f, UI.Ink, false);
+            texte = Ligne(go.transform, new Vector2(0.5f, 0f), new Vector2(0f, 64f), new Vector2(1240f, 110f), 31f, UI.Ink, false);
             titre = Ligne(go.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1600f, 200f), 104f, UI.Ink, true);
             titre.characterSpacing = 14f;
             passer = Ligne(go.transform, new Vector2(1f, 0f), new Vector2(-150f, 62f), new Vector2(260f, 40f), 20f, UI.Mute, false);

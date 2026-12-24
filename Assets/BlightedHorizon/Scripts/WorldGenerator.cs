@@ -6026,7 +6026,7 @@ namespace BlightedHorizon
 				Layer("prairie", Palette.Prairie * 1.15f, Palette.Hex("8C8650"), 0.2f, 0.16f, 23f, 4.6f, 2f),
 				Layer("sand", Palette.Sand, Palette.Sand * 0.86f, 0.1f, 0.08f, 37f, 7f, 1.2f),
 				Layer("rock", Palette.Rock, Palette.Rock * 0.6f, 0.34f, 0.2f, 41f, 8f, 4.5f, 0.04f),
-				Layer("snow", Palette.Snow, Palette.Snow * 0.92f, 0.04f, 0.02f, 53f, 5f, 0.5f, 0.04f),
+				Layer("snow", Palette.Snow, Palette.Snow * 0.92f, 0.04f, 0.02f, 53f, 9f, 0.5f, 0.04f),
 				Layer("mud", Palette.Mud, Palette.Mud * 0.7f, 0.25f, 0.2f, 67f, 6f, 2.6f, 0.2f),
 				Layer("asphalt", Palette.Asphalt, Palette.Asphalt * 0.75f, 0.14f, 0.3f, 79f, 5f, 1.8f, 0.12f),
 				Layer("leaves", Palette.Forest, Palette.Mud, 0.25f, 0.2f, 91f, 4f, 2.4f)
@@ -6067,7 +6067,10 @@ namespace BlightedHorizon
 					Mix(5, num9);
 					Mix(2, num11);
 					Mix(3, num12);
-					Mix(4, num10 * (1f - num12 * 0.6f) * Mathf.Lerp(1f, 0.35f, Smooth(0.18f, 0.44f, moyen + petit * 0.6f) * (1f - Smooth(0.3f, 0.12f, x2))));
+					// hors du grand froid, la neige des hauteurs ne tient que par plaques : la roche reste visible
+					float neige = Mathf.Max(Smooth(0.3f, 0.22f, x2) * Mathf.Lerp(0.15f, 1f, Smooth(-0.28f, 0.06f, moyen + petit * 0.5f + grand * 0.4f)), Smooth(40f, 50f, num7) * 0.7f * Smooth(0.0f, 0.3f, moyen + petit * 0.6f));
+					Mix(3, 0.75f * num10);
+					Mix(4, neige * (1f - num12 * 0.6f) * Mathf.Lerp(1f, 0.35f, Smooth(0.18f, 0.44f, moyen + petit * 0.6f) * (1f - Smooth(0.3f, 0.12f, x2))));
 					if (num7 < 0.2f)
 					{
 						Mix(2, Smooth(0.2f, -1.5f, num7) * 0.8f);

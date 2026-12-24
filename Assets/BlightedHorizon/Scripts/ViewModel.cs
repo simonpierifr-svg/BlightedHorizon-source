@@ -159,7 +159,7 @@ namespace BlightedHorizon
 
 		private static readonly Vector3 GripHang = new Vector3(0.17f, -0.17f, 0.42f);
 		private static readonly Vector3 GripRound = new Vector3(0.13f, -0.14f, 0.37f);
-		private static readonly Vector3 GripPistol = new Vector3(0.083f, -0.187f, 0.372f);
+		private static readonly Vector3 GripPistol = new Vector3(0.068f, -0.155f, 0.268f);
 		private static readonly float[] KPistolR = new float[8] { 0.4f, 0.5f, 0.85f, 0.85f, 0.85f, 0.35f, 0.5f, 0.4f };
 		private static readonly float[] KPistolL = new float[5] { 0.25f, 0.75f, 0.75f, 0.75f, 0.8f };
 		private static readonly Vector3 GripRifle = new Vector3(0.10f, -0.15f, 0.17f);
@@ -1416,7 +1416,7 @@ namespace BlightedHorizon
 			else if (gripKind == 5)
 			{
 				// objet rond dans la paume, doigts refermés dessus : plus il est petit, plus ils se ferment
-				float e = 0.3f + Mathf.Clamp((0.05f - gripRadius) * 4f, -0.1f, 0.15f);
+				float e = 0.3f + Mathf.Clamp((0.05f - gripRadius) * ((gripRadius < 0.05f) ? 8f : 4f), -0.1f, 0.24f);
 				float flat = Mathf.InverseLerp(0.05f, 0.085f, gripRadius);
 				kBuf[0] = Mathf.Lerp(0.35f + e, 0.1f, flat);
 				kBuf[1] = Mathf.Lerp(0.45f + e, 0.14f, flat);

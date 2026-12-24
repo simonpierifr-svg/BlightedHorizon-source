@@ -372,7 +372,7 @@ namespace BlightedHorizon
             Envoyer((pad.leftStick, new Vector2(0f, 1f)));
             t0 = Time.time; while (Time.time - t0 < 3f) yield return Attendre(0.05f);
             prof = pc.Swim.water - Camera.main.transform.position.y;
-            Note("nager en regardant vers le bas fait descendre", prof > 1.2f, prof.ToString("F1") + " m");
+            Note("nager en regardant vers le bas fait descendre", prof > 1.2f, prof.ToString("F1") + " m, nage " + pc.Swimming + " plongée " + pc.Swim.diving + " pieds " + pc.transform.position.y.ToString("F2") + " eau " + pc.Swim.water.ToString("F2") + " sol " + w.HeightAt(pc.transform.position.x, pc.transform.position.z).ToString("F2") + " vitesse " + pc.Swim.vel.ToString("F2") + " vue " + Camera.main.transform.eulerAngles.ToString("F0"));
             pc.SetLook(cap, -55f);
             t0 = Time.time; while (pc.HeadUnderwater && Time.time - t0 < 8f) yield return Attendre(0.05f);
             Note("nager en regardant vers le haut fait remonter", !pc.HeadUnderwater, (Time.time - t0).ToString("F1") + " s");

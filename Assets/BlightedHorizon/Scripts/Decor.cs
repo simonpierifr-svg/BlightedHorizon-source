@@ -26,10 +26,13 @@ namespace BlightedHorizon
             var h = new System.Random(seed * 48271 + 11);
             Transform g = Group("Décors scannés");
             Physics.SyncTransforms();
+            HabillerHelix();
+            Physics.SyncTransforms();
             foreach (Bati b in batis) { ContreLesMurs(b, h, g); Cour(b, h, g); }
             foreach (Poi p in Pois)
                 if (p.id == "usine" || p.id == "centrale" || p.id == "epuration" || p.id == "garde") Enceinte(p, h, g);
             foreach (List<Vector3> route in Roads) { Ligne(route, h, g); BordDeRoute(route, h, g); }
+            Chantiers(new System.Random(seed * 6151 + 29));
             Souches(h, g);
         }
 

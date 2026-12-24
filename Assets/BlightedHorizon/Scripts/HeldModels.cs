@@ -94,6 +94,28 @@ namespace BlightedHorizon
 				{
 					num = Mathf.Min(num, 0.3f);
 				}
+				if (id == "bandage")
+				{
+					// la bande déroulée du modèle posé au sol traverserait la paume : en main, le rouleau seul
+					num = 0.066f;
+					foreach (MeshFilter mf in gameObject.GetComponentsInChildren<MeshFilter>())
+					{
+						if (mf.sharedMesh != null && mf.sharedMesh.subMeshCount > 1)
+						{
+							Mesh roll = Object.Instantiate(mf.sharedMesh);
+							roll.SetTriangles(System.Array.Empty<int>(), 0);
+							int[] used = roll.triangles;
+							Vector3[] v = roll.vertices;
+							Bounds tight = new Bounds(v[used[0]], Vector3.zero);
+							foreach (int k in used)
+							{
+								tight.Encapsulate(v[k]);
+							}
+							roll.bounds = tight;
+							mf.sharedMesh = roll;
+						}
+					}
+				}
 				if (id == "molotov")
 				{
 					ParticleSystem particleSystem = Gore.Fire(gameObject.transform, new Vector3(0f, vector.y * 0.97f, 0f));

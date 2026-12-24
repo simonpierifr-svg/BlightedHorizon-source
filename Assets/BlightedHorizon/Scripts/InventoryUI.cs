@@ -599,13 +599,13 @@ namespace BlightedHorizon
 			infoName = UI.Label(infoRoot, "Nom", "", 26f, UI.Ink, new Vector2(16f, -12f), new Vector2(num - 32f, 34f));
 			RectTransform rectTransform2 = UI.Rect(panel, "Équipement", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(92f, 540f));
 			rectTransform2.pivot = TL;
-			rectTransform2.anchoredPosition = new Vector2(-136f, 380f);
+			rectTransform2.anchoredPosition = new Vector2(-90f, 380f);
 			UI.Label(rectTransform2, "Titre", "<b>PORTÉ</b>", 22f, UI.Ink, new Vector2(0f, 0f), new Vector2(132f, 40f));
 			for (int k = 0; k < 5; k++)
 			{
 				playerSlots[30 + k] = SlotView.Make(this, rectTransform2, new Vector2(0f, -48f - (float)k * 100f), 92f, Owner.Player, 30 + k, Items.WearSlots[k]);
 			}
-			protectionLabel = UI.Label(rectTransform2, "Protection", "", 16f, UI.Mute, new Vector2(-20f, -548f), new Vector2(152f, 90f));
+			protectionLabel = UI.Label(rectTransform2, "Protection", "", 16f, UI.Mute, new Vector2(0f, -548f), new Vector2(110f, 90f));
 			infoDesc = UI.Label(infoRoot, "Texte", "", 19f, UI.Mute, new Vector2(16f, -50f), new Vector2(num - 32f, 76f));
 			padHelp = UI.Label(infoRoot, "Aide manette", "", 20f, UI.Ink, new Vector2(0f, -142f), new Vector2(num, 60f));
 			BuildCrafting();
