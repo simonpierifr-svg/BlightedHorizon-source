@@ -845,7 +845,7 @@ namespace BlightedHorizon
         /// Balcons de fer forgé sur une façade d'immeuble.
         void Balcons(Vector3 p, float dehors, float l, float h, Transform g)
         {
-            var mb = Dessin(); int cols = Mathf.Max(1, Mathf.RoundToInt(l / 4.6f)); for (float y = 3.55f; y < h - 2.4f; y += 3.3f) for (int k = 0; k < cols; k++) { float x = l * ((k + 0.5f) / cols - 0.5f); B(mb, BE, x, y, 0.5f, 2.5f, 0.14f, 1.05f); B(mb, AC, x, y + 1f, 0.98f, 2.5f, 0.05f, 0.05f); foreach (float s in new[] { -1f, 1f }) B(mb, AC, x + s * 1.23f, y + 1f, 0.5f, 0.05f, 0.05f, 1f); for (int i = 0; i <= 14; i++) B(mb, AC, x - 1.23f + i * 2.46f / 14f, y + 0.52f, 0.98f, 0.022f, 0.95f, 0.022f); }
+            var mb = Dessin(); int cols = Mathf.Max(1, Mathf.RoundToInt(l / 4.6f)); for (float y = 3.55f; y < h - 2.4f; y += 3.3f) for (int k = 0; k < cols; k++) { float x = l * ((k + 0.5f) / cols - 0.5f); if (!MurDebout(p + Quaternion.Euler(0f, dehors, 0f) * new Vector3(x, y + 1f, 0f), 1.25f)) continue; B(mb, BE, x, y, 0.5f, 2.5f, 0.14f, 1.05f); B(mb, AC, x, y + 1f, 0.98f, 2.5f, 0.05f, 0.05f); foreach (float s in new[] { -1f, 1f }) B(mb, AC, x + s * 1.23f, y + 1f, 0.5f, 0.05f, 0.05f, 1f); for (int i = 0; i <= 14; i++) B(mb, AC, x - 1.23f + i * 2.46f / 14f, y + 0.52f, 0.98f, 0.022f, 0.95f, 0.022f); }
             if (mb.V.Count > 0) Fin("Balcons", mb, g, p, Quaternion.Euler(0f, dehors, 0f));
         }
     }

@@ -8,6 +8,26 @@ namespace BlightedHorizon
     {
         const float Rang = 0.21f;       // hauteur d'un rang de maçonnerie
 
+        /// Façade avant (côté porte) d'un bâtiment effondré : hauteur de mur restante, tranche par tranche.
+        struct Ruine { public Transform racine; public float w, d, pied; public float[] crete; }
+        readonly List<Ruine> ruines = new List<Ruine>();
+        float[] profil;
+
+        /// Vrai s'il reste du mur derrière ce point d'une façade avant (toujours vrai pour un bâtiment entier). `demi` : demi-largeur à soutenir.
+        public bool MurDebout(Vector3 monde, float demi = 0.3f)
+        {
+            foreach (Ruine r in ruines)
+            {
+                if (r.racine == null) continue;
+                Vector3 l = r.racine.InverseTransformPoint(monde);
+                if (Mathf.Abs(l.x) > r.w / 2f + 0.2f || Mathf.Abs(l.z + r.d / 2f) > 1.6f) continue;
+                int n = r.crete.Length;
+                int a = Mathf.Clamp(Mathf.FloorToInt((l.x - demi + r.w / 2f) / r.w * n), 0, n - 1), b = Mathf.Clamp(Mathf.FloorToInt((l.x + demi + r.w / 2f) / r.w * n), 0, n - 1);
+                for (int i = a; i <= b; i++) if (l.y > r.pied + r.crete[i]) return false;
+            }
+            return true;
+        }
+
         void MurCasse(Transform root, Vector3 a, Vector3 u, float long_, List<float> crete, float haut, Material mat)
         {
             const float Pas = 0.27f, E = 0.125f;
@@ -36,6 +56,7 @@ namespace BlightedHorizon
             var bas = new float[n];
             for (int i = 0; i < n; i++) { bas[i] = haut; for (int k = i; k < i + L; k++) bas[i] = Mathf.Min(bas[i], h[Mathf.Min(k, n - 1)]); }
             for (int i = 0; i < n; i++) { float m = Rang; for (int k = i - L + 1; k <= i; k++) m = Mathf.Max(m, bas[Mathf.Max(k, 0)]); h[i] = m; }
+            profil = h;
             // sous le mur : l'épaisseur de la dalle, absente là où le plafond est tombé. Aux angles, un des deux murs ferme le coin
             const float Pied = 0.27f;
             bool coins = Mathf.Abs(u.x) > 0.5f;

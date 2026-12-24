@@ -42,6 +42,7 @@ namespace BlightedHorizon.EditorTools
 				wi.importTangents = ModelImporterTangents.CalculateMikk;
 				return;
 			}
+			if (RueImport.Concerne(assetPath)) { RueImport.Modele((ModelImporter)assetImporter); return; }
 			if (!InProps(assetPath) || !assetPath.EndsWith(".fbx")) return;
 			var mi = (ModelImporter)assetImporter;
 			mi.materialImportMode = ModelImporterMaterialImportMode.None;
@@ -61,6 +62,7 @@ namespace BlightedHorizon.EditorTools
 
 		void OnPreprocessTexture()
 		{
+			if (RueImport.Concerne(assetPath)) { RueImport.Texture((TextureImporter)assetImporter, assetPath); return; }
 			if (!(InProps(assetPath) && FbxFolder(assetPath)) && !InWeapons(assetPath) && !NewFacade(assetPath) && !assetPath.Contains("/Resources/Characters/civil_")) return;
 			var ti = (TextureImporter)assetImporter;
 			string n = System.IO.Path.GetFileNameWithoutExtension(assetPath);

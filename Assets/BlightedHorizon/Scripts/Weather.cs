@@ -32,6 +32,22 @@ namespace BlightedHorizon
 
 		public static Weather I { get; private set; }
 
+		/// Part de la pluie et du bruit de pluie d'origine encore jouée : la rue de Harlow (RuePluie) a les siens.
+		public static float FacteurPluie = 1f, FacteurSon = 1f;
+
+		private bool imposee, sauter;
+
+		/// Captures : météo fixée, sans transition.
+		public void Imposer(WeatherKind k)
+		{
+			if (NetGame.I == null || !GameManager.IsServer)
+			{
+				return;
+			}
+			imposee = sauter = true;
+			NetGame.I.weather.Value = (byte)k;
+		}
+
 		public float Rain { get; private set; }
 
 		public WeatherKind Current
@@ -51,6 +67,7 @@ namespace BlightedHorizon
 		private void Awake()
 		{
 			I = this;
+			FacteurPluie = FacteurSon = 1f;
 		}
 
 		private void Start()
@@ -105,6 +122,10 @@ namespace BlightedHorizon
 
 		private void ServerTick(float dt)
 		{
+			if (imposee)
+			{
+				return;
+			}
 			changeT -= dt;
 			if (!(changeT > 0f))
 			{
@@ -156,7 +177,8 @@ namespace BlightedHorizon
 					WeatherKind.Orage => 1f, 
 					_ => 0f, 
 				};
-				float maxDelta = deltaTime / 25f;
+				float maxDelta = (sauter ? 1f : (deltaTime / 25f));
+				sauter = false;
 				fog = Mathf.MoveTowards(fog, target, maxDelta);
 				cloud = Mathf.MoveTowards(cloud, target2, maxDelta);
 				dark = Mathf.MoveTowards(dark, target3, maxDelta);
@@ -180,7 +202,7 @@ namespace BlightedHorizon
 				{
 					rain.transform.position = main.transform.position + Vector3.up * 14f + main.transform.forward * 6f;
 					ParticleSystem.EmissionModule emission = rain.emission;
-					emission.rateOverTime = (Zones.Underground(main.transform.position) ? 0f : (Rain * 7000f));
+					emission.rateOverTime = (Zones.Underground(main.transform.position) ? 0f : (Rain * 7000f * FacteurPluie));
 				}
 				Sounds(deltaTime);
 				Lightning(deltaTime, current);
@@ -199,7 +221,7 @@ namespace BlightedHorizon
 				{
 					PlayerController playerController = ((GameManager.I != null) ? GameManager.I.LocalPlayer : null);
 					bool flag = playerController != null && (GameManager.I.InShelter(playerController.transform.position) || playerController.Stats.NearFire());
-					rainLoop.volume = Rain * (flag ? 0.45f : 0.9f) * GameAudio.I.AmbienceGain;
+					rainLoop.volume = Rain * (flag ? 0.45f : 0.9f) * FacteurSon * GameAudio.I.AmbienceGain;
 				}
 			}
 		}

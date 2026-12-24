@@ -750,7 +750,12 @@ namespace BlightedHorizon
 				}
 			}
 			float top = Mathf.Max(0.8f, h - H);
+			profil = null;
 			Ragged(new Vector3(x - num2, y0, z - num3), new Vector3(x + num2, y0, z - num3));
+			if (profil != null)
+			{
+				ruines.Add(new Ruine { racine = root, w = w, d = d, pied = H + 0.24f, crete = profil });
+			}
 			Ragged(new Vector3(x - num2, y0, z + num3), new Vector3(x + num2, y0, z + num3));
 			Ragged(new Vector3(x - num2, y0, z - num3), new Vector3(x - num2, y0, z + num3));
 			Ragged(new Vector3(x + num2, y0, z - num3), new Vector3(x + num2, y0, z + num3));
@@ -5311,6 +5316,7 @@ namespace BlightedHorizon
 			Nettles.Clear();
 			footprints.Clear();
 			batis.Clear();
+			ruines.Clear();
 			dalles.Clear();
 			nBloc = 0;
 		}
@@ -5374,6 +5380,7 @@ namespace BlightedHorizon
 			MergeAll();
 			GeneratedSeed = seed;
 			generatedMonde = monde;
+			RuePluie.Creer(this, _root);
 		}
 
 		private void BuildHeights()

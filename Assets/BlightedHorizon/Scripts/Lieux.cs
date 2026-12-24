@@ -34,6 +34,14 @@ namespace BlightedHorizon
             Poi p = Get(id); return (p != null ? p.position : Vector3.zero) + v;
         }
 
+        /// Position et rotation du plan d'un lieu ; faux si le lieu garde son ancien dessin (vieille sauvegarde) ou n'existe pas.
+        public bool PlanDe(string id, out Vector3 position, out Quaternion rotation)
+        {
+            bool ok = plans.TryGetValue(id, out Plan q);
+            position = ok ? q.p.position : Vector3.zero; rotation = ok ? q.R : Quaternion.identity;
+            return ok;
+        }
+
         static Vector2 v2(float x, float z) => new Vector2(x, z);
 
         Plan plan(string id, float hx, float hz, Vector2[] portes, params (Vector2, Vector2)[] rues)

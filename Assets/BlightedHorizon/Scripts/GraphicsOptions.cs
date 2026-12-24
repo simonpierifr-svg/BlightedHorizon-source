@@ -48,6 +48,9 @@ namespace BlightedHorizon
 
 		public bool motionBlur;
 
+		// gouttes de pluie sur l'image (rue de Harlow)
+		public bool lensDrops = true;
+
 		public bool headBob = true;
 
 		// ray tracing (voir RayTracingBoot) : 0 non, 1 reflets, 2 reflets et lumière indirecte
@@ -64,6 +67,8 @@ namespace BlightedHorizon
 		private TMP_Text briLabel;
 
 		private TMP_Text mbLabel;
+
+		private TMP_Text gouLabel;
 
 		private TMP_Text hbLabel;
 
@@ -145,6 +150,7 @@ namespace BlightedHorizon
 			volume = PlayerPrefs.GetFloat("audio.volume", 1f);
 			brightness = PlayerPrefs.GetFloat("gfx.luminosite", 0f);
 			motionBlur = PlayerPrefs.GetInt("gfx.flou", 0) == 1;
+			lensDrops = PlayerPrefs.GetInt("gfx.gouttes", 1) == 1;
 			headBob = PlayerPrefs.GetInt("jeu.balancement", 1) == 1;
 			// désactivé par défaut : à activer dans le menu, jamais imposé
 			rayTracing = Mathf.Clamp(PlayerPrefs.GetInt(RayTracingBoot.Pref, 0), 0, 2);
@@ -163,6 +169,7 @@ namespace BlightedHorizon
 			PlayerPrefs.SetFloat("audio.volume", volume);
 			PlayerPrefs.SetFloat("gfx.luminosite", brightness);
 			PlayerPrefs.SetInt("gfx.flou", motionBlur ? 1 : 0);
+			PlayerPrefs.SetInt("gfx.gouttes", lensDrops ? 1 : 0);
 			PlayerPrefs.SetInt("jeu.balancement", headBob ? 1 : 0);
 			PlayerPrefs.SetInt(RayTracingBoot.Pref, rayTracing);
 			PlayerPrefs.SetInt("manette.inverser", GameInput.InvertY ? 1 : 0);
@@ -498,6 +505,16 @@ namespace BlightedHorizon
 			{
 				motionBlur = !motionBlur;
 			});
+			if (!Kenney.On)
+			{
+				gouLabel = Row("Gouttes sur l'écran (pluie)", () =>
+				{
+					lensDrops = !lensDrops;
+				}, () =>
+				{
+					lensDrops = !lensDrops;
+				});
+			}
 			hbLabel = Row("Balancement de la tête", () =>
 			{
 				headBob = !headBob;
@@ -584,7 +601,7 @@ namespace BlightedHorizon
 					Apply();
 					Save();
 				});
-				y -= 66f;
+				y -= 59f; // dix rangées au plus au-dessus des boutons du bas
 				return result;
 			}
 			void WipeButton(string label, Vector2 pos, bool full)
@@ -650,6 +667,10 @@ namespace BlightedHorizon
 				volLabel.text = "<b>" + Mathf.RoundToInt(volume * 100f) + " %</b>";
 				briLabel.text = "<b>" + ((brightness >= 0f) ? "+" : "") + Mathf.RoundToInt(brightness * 10f) + "</b>";
 				mbLabel.text = (motionBlur ? "<b>ACTIVÉ</b>" : "<b>DÉSACTIVÉ</b>");
+				if (gouLabel != null)
+				{
+					gouLabel.text = (lensDrops ? "<b>ACTIVÉES</b>" : "<b>DÉSACTIVÉES</b>");
+				}
 				hbLabel.text = (headBob ? "<b>ACTIVÉ</b>" : "<b>DÉSACTIVÉ</b>");
 				fsLabel.text = (Screen.fullScreen ? "<b>PLEIN ÉCRAN</b>" : "<b>FENÊTRE</b>");
 				invLabel.text = (GameInput.InvertY ? "<b>INVERSÉ</b>" : "<b>NORMAL</b>");

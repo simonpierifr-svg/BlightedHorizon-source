@@ -82,6 +82,7 @@ namespace BlightedHorizon
                 else if (a[i] == "-heures" && more) heures = Array.ConvertAll(a[i + 1].Split(','), F);
                 else if (a[i] == "-qualite" && more) { var q = a[i + 1].Split(':'); forceQ = (int)F(q[0]); if (q.Length > 1) forceD = (int)F(q[1]); }
                 else if (a[i] == "-tour" && more) tour = a[i + 1];
+                else if (a[i] == "-meteo" && more) { if (Enum.TryParse(a[i + 1], true, out WeatherKind mk)) meteo = (int)mk; else Debug.LogError("-meteo inconnue : " + a[i + 1]); }
                 else if (a[i] == "-meubles" && more) meubles = a[i + 1];
                 else if (a[i] == "-lieu" && more) { var q = a[i + 1].Split(':'); lieu = q[0]; if (q.Length > 1) lieuDist = F(q[1]); if (q.Length > 2) camHaut = F(q[2]); }
             }
@@ -175,6 +176,24 @@ namespace BlightedHorizon
         }
 
         static string tour, meubles;
+        static int meteo = -1;
+        bool tenirHeure;
+
+        // attente d'une image nette : l'œil est déjà habitué, il reste à laisser converger lumière indirecte, brume et réflexions
+        IEnumerator Poser(bool premiere)
+        {
+            for (int f = 0; f < 3; f++) yield return null;      // la caméra est en place, la rue sait si elle est concernée
+            RuePluie rue = RuePluie.I;
+            for (int f = 0; f < 200 && rue != null && !rue.Prete; f++) yield return null;
+            if (rue != null) rue.Mouiller();
+            yield return null;
+            if (time >= 0f && DayNightCycle.Instance != null) DayNightCycle.Instance.OeilNeuf(premiere ? 24 : 14);
+            string e = Environment.GetEnvironmentVariable("BH_RUE_ATTENTE");
+            int n = !string.IsNullOrEmpty(e) ? (int)F(e) : time < 0f && !(rue != null && rue.Active) ? 5 : premiere ? 36 : 22;
+            for (int f = 0; f < n; f++) yield return null;
+        }
+
+        static bool DejaPrise(string f) { var i = new FileInfo(f); return i.Exists && i.Length > 10000; }
 
         // -tour "garde@0,60,-110>0,0,0;…" : une image par point de vue, dans le repère du plan de chaque lieu (x, hauteur, z)
         IEnumerator Tour()
@@ -194,17 +213,22 @@ namespace BlightedHorizon
                 }
                 for (int f = 0; f < 30; f++) yield return null;
             }
+            if (time >= 0f && pl.Stats != null) pl.Stats.invincible = true;    // de nuit, les infectés tueraient le joueur pendant la pose
+            bool premiere = true;
             foreach (string vue in tour.Split(';'))
             {
                 string[] q = vue.Split('@', '>'); if (q.Length < 3) continue;
-                string f0 = System.IO.Path.Combine(dir, "capture_0" + n.ToString("00") + "_" + q[0] + ".png"); if (System.IO.File.Exists(f0)) { n++; continue; }
+                string f0 = System.IO.Path.Combine(dir, "capture_0" + n.ToString("00") + "_" + q[0] + ".png"); if (DejaPrise(f0)) { n++; continue; } File.Delete(f0);
                 camPos = w.DuPlan(q[0], V(q[1])); camRot = Quaternion.LookRotation(w.DuPlan(q[0], V(q[2])) - camPos); camLibre = false;
                 Vector3 s = new Vector3(camPos.x, Mathf.Max(w.HeightAt(camPos.x, camPos.z), 1.4f) + 0.3f, camPos.z);
                 if (sansHud) foreach (var cv in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) cv.enabled = false;
                 pl.Teleport(s); camLibre = true; pl.SetLook(camRot.eulerAngles.y, 0f);
-                for (int f = 0; f < 8; f++) yield return null;
-                ScreenCapture.CaptureScreenshot(f0); Log("vue " + n++ + " " + vue + " caméra " + camPos.ToString("F1"));
-                for (int f = 0; f < 3; f++) yield return null;
+                yield return Poser(premiere); premiere = false;
+                if (sansHud) foreach (var cv in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) cv.enabled = false;
+                RuePluie rue = RuePluie.I; DayNightCycle cy = DayNightCycle.Instance;
+                ScreenCapture.CaptureScreenshot(f0); Log("vue " + n++ + " " + vue + " caméra " + camPos.ToString("F1") + (cy != null ? " heure " + cy.time.ToString("F1") + " nuit " + cy.Night01.ToString("F2") : "") + (Weather.I != null ? " météo " + Weather.I.Current + " pluie " + Weather.I.Rain.ToString("F2") : "")
+                    + (rue == null ? " rue absente" : " rue " + (rue.Active ? "active" : "endormie") + " force " + rue.Contexte.Force.ToString("F2") + " mouillé " + rue.Contexte.Mouille.ToString("F2") + (rue.Contexte.Abri ? " abri" : "")));
+                for (int f = 0; f < 3 || f < 60 && !DejaPrise(f0); f++) yield return null;
             }
             Application.Quit();
         }
@@ -546,6 +570,7 @@ namespace BlightedHorizon
 
         void LateUpdate()
         {
+            if (tenirHeure && GameManager.I != null && GameManager.I.LocalPlayer != null && DayNightCycle.Instance != null) DayNightCycle.Instance.time = time;
             if (noShadows && RenderSettings.sun != null) RenderSettings.sun.shadows = LightShadows.None;
             if (camLibre && Camera.main != null) Camera.main.transform.SetPositionAndRotation(camPos, camRot);
         }
@@ -755,8 +780,11 @@ namespace BlightedHorizon
                 if (noClouds) prof.Add<VolumetricClouds>(true).enable.Override(false);
                 v.sharedProfile = prof;
             }
+            // en mode -tour, la nuit s'installe dès l'entrée en partie : la lumière a toute l'attente pour se poser
+            tenirHeure = tour != null && time >= 0f;
             float t0 = Time.realtimeSinceStartup;
-            while (Time.realtimeSinceStartup - t0 < wait) yield return null;
+            while (Time.realtimeSinceStartup - t0 < wait || tour != null && (GameManager.I == null || GameManager.I.LocalPlayer == null) && Time.realtimeSinceStartup - t0 < 600f) yield return null;
+            if (meteo >= 0 && Weather.I != null) { Weather.I.Imposer((WeatherKind)meteo); Log("météo imposée : " + (WeatherKind)meteo); yield return null; yield return null; }
             if (essaiMenu) { yield return EssaiManette.Menu(Log, dir); Application.Quit(); yield break; }
             if (forceQ >= 0 && GraphicsOptions.I != null)
             {
