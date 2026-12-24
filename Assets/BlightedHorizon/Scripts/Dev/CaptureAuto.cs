@@ -13,6 +13,7 @@ namespace BlightedHorizon
     /// Lancement : -solo -marche-auto -captures &lt;dossier&gt; [-captures-n 8] [-captures-dt 6] [-captures-attente 30]
     ///             [-heure &lt;temps du cycle&gt;] [-sans-arcade] [-sans-nuages] [-regard-soleil] [-inventaire] [-expo-fixe &lt;EV&gt;]
     /// </summary>
+    [DefaultExecutionOrder(32000)]
     public class CaptureAuto : MonoBehaviour
     {
         string dir; int count = 8; float dt = 6f, wait = 30f, time = -1f, fixedEv = float.NaN; bool noArcade, noClouds, lookSun, inventory;
@@ -54,6 +55,7 @@ namespace BlightedHorizon
                 else if (a[i] == "-etapes-arc") etapesArc = true;
                 else if (a[i] == "-planche-mains" && more) mains = a[i + 1];
                 else if (a[i] == "-essais-mains" && more) essais = File.ReadAllLines(a[i + 1]);
+                else if (a[i] == "-planche-mouvements" && more) { gestes = a[i + 1]; mains = "aucun"; }
                 else if (a[i] == "-essais-visee") essaisVisee = true;
                 else if (a[i] == "-vues-mains") vuesMains = true;
                 else if (a[i] == "-regler-doigts") reglerDoigts = true;
@@ -79,6 +81,9 @@ namespace BlightedHorizon
                 else if (a[i] == "-mesure" && more) { var q = a[i + 1].Split(':'); MesuresAudit.Quoi = q[0]; if (q.Length > 1) MesuresAudit.Dossier = q[1]; }
                 else if (a[i] == "-heures" && more) heures = Array.ConvertAll(a[i + 1].Split(','), F);
                 else if (a[i] == "-qualite" && more) { var q = a[i + 1].Split(':'); forceQ = (int)F(q[0]); if (q.Length > 1) forceD = (int)F(q[1]); }
+                else if (a[i] == "-tour" && more) tour = a[i + 1];
+                else if (a[i] == "-meteo" && more) { if (Enum.TryParse(a[i + 1], true, out WeatherKind mk)) meteo = (int)mk; else Debug.LogError("-meteo inconnue : " + a[i + 1]); }
+                else if (a[i] == "-meubles" && more) meubles = a[i + 1];
                 else if (a[i] == "-lieu" && more) { var q = a[i + 1].Split(':'); lieu = q[0]; if (q.Length > 1) lieuDist = F(q[1]); if (q.Length > 2) camHaut = F(q[2]); }
             }
             if (string.IsNullOrEmpty(d)) return;
@@ -170,6 +175,64 @@ namespace BlightedHorizon
             }
         }
 
+        static string tour, meubles;
+        static int meteo = -1;
+        bool tenirHeure;
+
+        // attente d'une image nette : l'œil est déjà habitué, il reste à laisser converger lumière indirecte, brume et réflexions
+        IEnumerator Poser(bool premiere)
+        {
+            for (int f = 0; f < 3; f++) yield return null;      // la caméra est en place, la rue sait si elle est concernée
+            RuePluie rue = RuePluie.I;
+            for (int f = 0; f < 200 && rue != null && !rue.Prete; f++) yield return null;
+            if (rue != null) rue.Mouiller();
+            yield return null;
+            if (time >= 0f && DayNightCycle.Instance != null) DayNightCycle.Instance.OeilNeuf(premiere ? 24 : 14);
+            string e = Environment.GetEnvironmentVariable("BH_RUE_ATTENTE");
+            int n = !string.IsNullOrEmpty(e) ? (int)F(e) : time < 0f && !(rue != null && rue.Active) ? 5 : premiere ? 36 : 22;
+            for (int f = 0; f < n; f++) yield return null;
+        }
+
+        static bool DejaPrise(string f) { var i = new FileInfo(f); return i.Exists && i.Length > 10000; }
+
+        // -tour "garde@0,60,-110>0,0,0;…" : une image par point de vue, dans le repère du plan de chaque lieu (x, hauteur, z)
+        IEnumerator Tour()
+        {
+            WorldGenerator w = GameManager.I.world; PlayerController pl = GameManager.I.LocalPlayer; int n = 0;
+            Vector3 V(string t) { string[] c = t.Split(','); return new Vector3(F(c[0]), F(c[1]), F(c[2])); }
+            if (meubles != null)
+            {
+                // -meubles lieu@x,y,z : tous les meubles à poser, alignés tous les 2,6 m et face à -z, sur deux rangs
+                string[] m = meubles.Split('@'); Vector3 o = V(m[1]); string[] ks = "lit,fourneau,etabli,etabli_2,etabli_3,table_recherche,etabli_reparation,armoire_outils,coffre,grand_coffre,cache,porte_bois,porte_metal,recycleur,comptoir,caisse_verrouillee,largage,lanterne,collecteur_eau,barricade_piques,sac_couchage,piege,sacs_sable,sac,roue,table_cartes".Split(',');
+                float yaw = Quaternion.LookRotation(w.DuPlan(m[0], o) - w.DuPlan(m[0], o + Vector3.forward)).eulerAngles.y;
+                for (int i = 0; i < ks.Length; i++)
+                {
+                    Vector3 p = w.DuPlan(m[0], o + new Vector3((i % 13 - 6) * 2.6f, 0f, i / 13 * 7f)); p.y = w.HeightAt(p.x, p.z);
+                    if (Physics.Raycast(p + Vector3.up * 3f, Vector3.down, out RaycastHit h, 6f, ~0, QueryTriggerInteraction.Ignore)) p.y = h.point.y;
+                    var d = NetBoot.I.SpawnDeployable(ks[i], p, yaw, "", pl.OwnerClientId); Log("meuble " + ks[i] + " " + (d != null) + " " + p.ToString("F1"));
+                }
+                for (int f = 0; f < 30; f++) yield return null;
+            }
+            if (time >= 0f && pl.Stats != null) pl.Stats.invincible = true;    // de nuit, les infectés tueraient le joueur pendant la pose
+            bool premiere = true;
+            foreach (string vue in tour.Split(';'))
+            {
+                string[] q = vue.Split('@', '>'); if (q.Length < 3) continue;
+                string f0 = System.IO.Path.Combine(dir, "capture_0" + n.ToString("00") + "_" + q[0] + ".png"); if (DejaPrise(f0)) { n++; continue; } File.Delete(f0);
+                camPos = w.DuPlan(q[0], V(q[1])); camRot = Quaternion.LookRotation(w.DuPlan(q[0], V(q[2])) - camPos); camLibre = false;
+                Vector3 s = new Vector3(camPos.x, Mathf.Max(w.HeightAt(camPos.x, camPos.z), 1.4f) + 0.3f, camPos.z);
+                if (sansHud) foreach (var cv in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) cv.enabled = false;
+                pl.Teleport(s); camLibre = true; pl.SetLook(camRot.eulerAngles.y, 0f);
+                yield return Poser(premiere); premiere = false;
+                if (sansHud) foreach (var cv in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) cv.enabled = false;
+                RuePluie rue = RuePluie.I; DayNightCycle cy = DayNightCycle.Instance;
+                ScreenCapture.CaptureScreenshot(f0); Log("vue " + n++ + " " + vue + " caméra " + camPos.ToString("F1") + (cy != null ? " heure " + cy.time.ToString("F1") + " nuit " + cy.Night01.ToString("F2") : "") + (Weather.I != null ? " météo " + Weather.I.Current + " pluie " + Weather.I.Rain.ToString("F2") : "")
+                    + (rue == null ? " rue absente" : " rue " + (rue.Active ? "active" : "endormie") + " force " + rue.Contexte.Force.ToString("F2") + " mouillé " + rue.Contexte.Mouille.ToString("F2") + (rue.Contexte.Abri ? " abri" : "")));
+                for (int f = 0; f < 3 || f < 60 && !DejaPrise(f0); f++) yield return null;
+            }
+            Application.Quit();
+        }
+
         // -cinema a,b : joue les scènes et prend une image au milieu de chaque plan
         IEnumerator Cinema()
         {
@@ -184,6 +247,8 @@ namespace BlightedHorizon
             }
             Cinematique.Muette = true;
         }
+
+        static string gestes;
 
         IEnumerator PlancheMains()
         {
@@ -210,6 +275,16 @@ namespace BlightedHorizon
                         foreach (string at in steps.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)) ids.Add(d.id + "~" + at);
                     }
                 }
+            if (gestes != null)
+            {
+                // -planche-mouvements objet:mouvement,… : 8 images réparties sur chaque mouvement animé
+                ids.Clear();
+                foreach (string g in gestes.Split(','))
+                {
+                    string[] gm = g.Split(':'); ids.Add(gm[0] + "%" + gm[1] + "%" + gm[2].Split(' ')[0]);
+                    foreach (string at in gm[2].Split(' ')) if (at != gm[2].Split(' ')[0]) ids.Add(gm[0] + "%%" + gm[1] + "%" + at);
+                }
+            }
             var pl = GameManager.I != null ? GameManager.I.LocalPlayer : null;
             if (pl == null) yield break;
             var inv = pl.Inventory;
@@ -229,14 +304,21 @@ namespace BlightedHorizon
                 string[] cut = ids[k].Split('~');
                 string id = cut[0].TrimEnd('+');
                 bool aim = ids[k].EndsWith("+");
+                bool suite = id.Contains("%%");
+                ViewModel.TestGeste = null;
+                if (id.Contains("%"))
+                {
+                    string[] gm = id.Split(new[] { '%' }, StringSplitOptions.RemoveEmptyEntries); id = gm[0]; ViewModel.TestGeste = gm[1]; ViewModel.TestInstant = float.Parse(gm[2], System.Globalization.CultureInfo.InvariantCulture);
+                    if (gm[1].StartsWith("rech_")) ViewModel.TestReload = ViewModel.TestInstant;
+                }
                 int variant = 0;
                 if (id.Contains("!")) { variant = int.Parse(id.Substring(id.IndexOf('!') + 1)); id = id.Substring(0, id.IndexOf('!')); }
                 bool essai = id.Contains("@");
                 ViewModel.Essai = null;
                 if (essai) { ViewModel.Essai = LireEssai(essais[int.Parse(id.Substring(id.IndexOf('@') + 1))]); id = id.Substring(0, id.IndexOf('@')); }
-                bool same = aim || cut.Length > 1 || variant > 0 || essai;
+                bool same = suite || aim || cut.Length > 1 || variant > 0 || essai;
                 if (diagFlamme) VarianteFlamme(variant);
-                ViewModel.TestReload = cut.Length > 1 ? float.Parse(cut[1], System.Globalization.CultureInfo.InvariantCulture) : -1f;
+                ViewModel.TestReload = cut.Length > 1 ? float.Parse(cut[1], System.Globalization.CultureInfo.InvariantCulture) : (ViewModel.TestGeste != null && ViewModel.TestGeste.StartsWith("rech_") ? ViewModel.TestInstant : -1f);
                 ItemDef d = Items.Get(id);
                 if (!same)
                 {
@@ -284,6 +366,7 @@ namespace BlightedHorizon
                 }
             }
             ViewModel.TestReload = -1f;
+            ViewModel.TestGeste = null;
             PlayerTools.ForceAim = false;
             if (Camera.main != null) Camera.main.farClipPlane = 3000f;
         }
@@ -487,6 +570,7 @@ namespace BlightedHorizon
 
         void LateUpdate()
         {
+            if (tenirHeure && GameManager.I != null && GameManager.I.LocalPlayer != null && DayNightCycle.Instance != null) DayNightCycle.Instance.time = time;
             if (noShadows && RenderSettings.sun != null) RenderSettings.sun.shadows = LightShadows.None;
             if (camLibre && Camera.main != null) Camera.main.transform.SetPositionAndRotation(camPos, camRot);
         }
@@ -696,8 +780,11 @@ namespace BlightedHorizon
                 if (noClouds) prof.Add<VolumetricClouds>(true).enable.Override(false);
                 v.sharedProfile = prof;
             }
+            // en mode -tour, la nuit s'installe dès l'entrée en partie : la lumière a toute l'attente pour se poser
+            tenirHeure = tour != null && time >= 0f;
             float t0 = Time.realtimeSinceStartup;
-            while (Time.realtimeSinceStartup - t0 < wait) yield return null;
+            while (Time.realtimeSinceStartup - t0 < wait || tour != null && (GameManager.I == null || GameManager.I.LocalPlayer == null) && Time.realtimeSinceStartup - t0 < 600f) yield return null;
+            if (meteo >= 0 && Weather.I != null) { Weather.I.Imposer((WeatherKind)meteo); Log("météo imposée : " + (WeatherKind)meteo); yield return null; yield return null; }
             if (essaiMenu) { yield return EssaiManette.Menu(Log, dir); Application.Quit(); yield break; }
             if (forceQ >= 0 && GraphicsOptions.I != null)
             {
@@ -706,6 +793,7 @@ namespace BlightedHorizon
                 GraphicsOptions.I.Apply();
                 Log("qualité imposée : " + GraphicsOptions.QualityNames[GraphicsOptions.I.quality] + " distance " + GraphicsOptions.I.distance);
             }
+            if (tour != null) { yield return Tour(); yield break; }
             Vector3 cible = Vector3.zero;
             if (foret)
             {

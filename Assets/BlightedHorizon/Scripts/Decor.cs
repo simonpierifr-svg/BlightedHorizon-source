@@ -30,7 +30,7 @@ namespace BlightedHorizon
             Physics.SyncTransforms();
             foreach (Bati b in batis) { ContreLesMurs(b, h, g); Cour(b, h, g); }
             foreach (Poi p in Pois)
-                if (p.id == "usine" || p.id == "centrale" || p.id == "epuration" || p.id == "garde") Enceinte(p, h, g);
+                if (p.id == "usine" || p.id == "centrale" || p.id == "epuration" || (p.id == "garde" && !plans.ContainsKey("garde"))) Enceinte(p, h, g);
             foreach (List<Vector3> route in Roads) { Ligne(route, h, g); BordDeRoute(route, h, g); }
             Chantiers(new System.Random(seed * 6151 + 29));
             Souches(h, g);
@@ -265,6 +265,9 @@ namespace BlightedHorizon
                 Vector3 f = route[i + 1] - route[i - 1]; f.y = 0f; f.Normalize();
                 Vector3 p = route[i] + new Vector3(-f.z, 0f, f.x) * (cote * 4.9f);
                 p.y = HeightAt(p.x, p.z);
+                // jamais dans l'enceinte ni devant la porte d'un avant-poste : le câble passe au-dessus
+                Poi lieu = PoiAt(p, 10f);
+                if (lieu != null && lieu.id.StartsWith("avant_poste")) { if (parcouru > 74f) avant = null; continue; }
                 // place prise ou eau : on essaie un peu plus loin, et la ligne s'interrompt si l'écart devient trop grand
                 if (p.y < 0.9f || RoadDistAt(p.x, p.z) < 3.4f || !Vide(p, new Vector3(0.6f, 5f, 0.6f), 0f)) { if (parcouru > 62f) { avant = null; } continue; }
                 float lacet = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;

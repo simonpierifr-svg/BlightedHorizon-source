@@ -89,6 +89,8 @@ namespace BlightedHorizon
 				gameObject = Prop("bh_" + id);
 				Vector3 vector = PropLibrary.NativeDims("bh_" + id);
 				num = Mathf.Max(vector.x, Mathf.Max(vector.y, vector.z));
+				float seule = PieceEnMain.Isoler(id, gameObject, Mathf.Max(vector.x, vector.z));
+				num = (seule > 0f) ? seule : num;
 				flag = true;
 				if (itemDef.kind != ItemKind.Melee && itemDef.kind != ItemKind.Tool)
 				{
@@ -422,6 +424,16 @@ namespace BlightedHorizon
 			bool flag4 = (byte)num2 != 0;
 			bool flag5 = id == "pistolet" || id == "revolver";
 			Quaternion quaternion = ((!NoOrient && HeldOrient.Table.TryGetValue(id, out (bool, float) value2)) ? (Quaternion.AngleAxis(value2.Item2, Vector3.forward) * (value2.Item1 ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity)) : Quaternion.identity);
+			if (flag && id == "plan")
+			{
+				// la face dessinée vers l'œil
+				quaternion = Quaternion.Euler(0f, 0f, 180f);
+			}
+			else if (flag && (id == "conserve" || id == "poudre"))
+			{
+				// boîte ouverte : tenue droite, elle ne se vide pas
+				quaternion = Quaternion.Euler(-90f, 0f, 0f);
+			}
 			if (flag3)
 			{
 				bool flag6 = itemDef.kind == ItemKind.Gun;

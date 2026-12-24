@@ -203,7 +203,12 @@ namespace BlightedHorizon
 				{
 					return null;
 				}
-				return JsonUtility.FromJson<Data>(File.ReadAllText(path));
+				Data d = JsonUtility.FromJson<Data>(File.ReadAllText(path));
+				if (d != null && d.monde < 2)
+				{
+					Migrer(d, path);
+				}
+				return d;
 			}
 			catch (Exception ex)
 			{
@@ -212,8 +217,48 @@ namespace BlightedHorizon
 			}
 		}
 
+		/// Passe une ancienne partie aux nouveaux lieux : copie de sécurité, puis arbres et caisses remis à neuf (leur numérotation change).
+		/// Les constructions du joueur sont signalées au générateur, qui garde l'ancien dessin des lieux où il a bâti.
+		private static void Migrer(Data d, string path)
+		{
+			string copie = Path.Combine(Path.GetDirectoryName(path), "world_save_avant_refonte.json");
+			if (!File.Exists(copie))
+			{
+				File.Copy(path, copie);
+			}
+			WorldGenerator.Proteger.Clear();
+			WorldGenerator.ProtegerGraine = d.seed;
+			foreach (WorldSave.Block b in d.blocks)
+			{
+				WorldGenerator.Proteger.Add(b.origin);
+			}
+			foreach (WorldSave.Placed p in d.placed)
+			{
+				WorldGenerator.Proteger.Add(p.pos);
+			}
+			d.depleted.Clear();
+			d.searched.Clear();
+			d.monde = 2;
+			d.migre = true;
+		}
+
 		public static void ApplyWorld(Data d)
 		{
+			if (d.migre)
+			{
+				d.migre = false;
+				WorldGenerator w = GameManager.I.world;
+				w.Degager(ref d.position);
+				foreach (WorldSave.Survivor s in d.survivors)
+				{
+					w.Degager(ref s.position);
+				}
+				foreach (WorldSave.Ride v in d.vehicles)
+				{
+					w.Degager(ref v.pos);
+				}
+				d.depleted.AddRange(Harvest.Autour(WorldGenerator.Proteger, 5f));
+			}
 			NetGame i = NetGame.I;
 			GameManager i2 = GameManager.I;
 			NetBoot i3 = NetBoot.I;

@@ -1,0 +1,3 @@
+flaques_lin.png : carte des creux de la chaussée, calculée pour ce jeu (Python, numpy). R = creux, V = part qui reste sèche.
+160 x 32 m centrés sur la rue, coordonnées du plan (x vers la droite, z vers le haut).
+Le goudron lui-même est la texture déjà utilisée par le terrain du jeu (T_asphalt).
