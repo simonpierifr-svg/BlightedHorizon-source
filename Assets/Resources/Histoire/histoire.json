@@ -1,0 +1,62 @@
+{
+ "scenes": [
+  {"id": "ouverture", "musique": "theme_ouverture", "plans": [
+    {"lieu": "phare", "dist": 95, "haut": 26, "vise": 10, "fov": 42, "mouvement": "avance", "texte": "Vauclair. Quatre mille habitants, un port, un phare. Quand nous sommes arrivés, ils nous ont accueillis comme des sauveurs."},
+    {"lieu": "helix", "dist": 62, "haut": 17, "vise": 8, "fov": 38, "mouvement": "orbite", "texte": "Helix Biotech promettait de guérir l'incurable. J'y ai cru. C'est moi qui dirigeais les essais."},
+    {"lieu": "hopital", "dist": 40, "haut": 3, "vise": 6, "fov": 40, "mouvement": "avance", "texte": "À Sainte-Agnès, trente et un volontaires ont reçu le traitement. Trente en sont morts. Et la nuit suivante, ils se sont relevés."},
+    {"lieu": "harlow", "dist": 24, "haut": 1.5, "vise": 1.6, "fov": 32, "mouvement": "travelling", "acteurs": "horde", "texte": "L'eau a porté le virus jusqu'à Harlow. Au matin, il n'y avait plus de ville. Seulement des bruits de pas."},
+    {"lieu": "garde", "dist": 26, "haut": 1.4, "vise": 1.7, "fov": 34, "mouvement": "avance", "acteurs": "noirs", "texte": "La Garde a coulé les bateaux. Helix a envoyé ses hommes en noir. Pas pour soigner. Pour effacer."},
+    {"lieu": "camp", "dist": 34, "haut": 10, "vise": 2, "fov": 42, "mouvement": "monte", "texte": "Il reste quelqu'un qu'ils n'ont jamais retrouvé. Le numéro trente et un. Si tu entends cette bande, c'est que tu respires encore."},
+    {"lieu": "joueur", "mouvement": "reveil", "texte": "Réveille-toi."}
+  ]},
+  {"id": "nuit", "musique": "", "plans": [
+    {"lieu": "harlow", "dist": 20, "haut": 1.3, "vise": 1.6, "fov": 30, "mouvement": "travelling", "acteurs": "horde", "texte": "Le jour, ils dorment debout. La nuit, ils se souviennent qu'ils ont faim."},
+    {"lieu": "camp", "dist": 30, "haut": 7, "vise": 2, "fov": 40, "mouvement": "avance", "texte": "Ferme ta porte. Baisse ta lumière. Et ne cours que si tu es sûr d'arriver."}
+  ]},
+  {"id": "hopital", "musique": "theme_ouverture", "plans": [
+    {"lieu": "hopital", "dist": 36, "haut": 5, "vise": 5, "fov": 38, "mouvement": "orbite", "texte": "Chambre douze. Ton nom est encore écrit sur la porte."},
+    {"lieu": "hopital", "dist": 22, "haut": 1.6, "vise": 3, "fov": 34, "mouvement": "avance", "texte": "Tu as reçu la même dose que les autres. Tu as été mordu deux fois. Et tu ne t'es pas transformé."},
+    {"lieu": "camp", "dist": 26, "haut": 5, "vise": 1.6, "fov": 36, "mouvement": "avance", "texte": "Marthe t'a porté dehors la nuit où tout a brûlé. Elle ne te l'a pas dit, n'est-ce pas ?"}
+  ]},
+  {"id": "radio", "musique": "", "plans": [
+    {"lieu": "radio", "dist": 44, "haut": 14, "vise": 10, "fov": 40, "mouvement": "monte", "texte": "Ici Élise Varenne, d'Helix Biotech. Ce message tourne en boucle. Si quelqu'un l'entend : ne buvez pas l'eau."},
+    {"lieu": "epuration", "dist": 42, "haut": 9, "vise": 3, "fov": 40, "mouvement": "orbite", "texte": "Je descends au laboratoire. Je ne remonterai pas avant d'avoir fini."},
+    {"lieu": "radio", "dist": 24, "haut": 4, "vise": 8, "fov": 36, "mouvement": "avance", "texte": "Cherchez le trente et un. Son sang est le seul remède."}
+  ]},
+  {"id": "cargo", "musique": "", "plans": [
+    {"lieu": "cargo", "dist": 70, "haut": 16, "vise": 6, "fov": 42, "mouvement": "orbite", "texte": "Le Perséphone emportait nos cuves vers le continent. Il devait partir à l'aube."},
+    {"lieu": "phare", "dist": 50, "haut": 12, "vise": 12, "fov": 38, "mouvement": "monte", "texte": "Alors j'ai fait éteindre le phare. Il y avait deux cents personnes à bord."},
+    {"lieu": "cargo", "dist": 40, "haut": 4, "vise": 5, "fov": 34, "mouvement": "avance", "texte": "De tous mes crimes, c'est le seul que je referais."}
+  ]},
+  {"id": "helix", "musique": "theme_ouverture", "plans": [
+    {"lieu": "helix", "dist": 48, "haut": 8, "vise": 7, "fov": 38, "mouvement": "avance", "acteurs": "noirs", "texte": "Tu es donc venu jusqu'ici. Je ne suis plus là pour te le dire en face."},
+    {"lieu": "helix", "dist": 30, "haut": 3, "vise": 5, "fov": 34, "mouvement": "orbite", "texte": "Mes formules sont sur la dernière bande. Avec ton sang, n'importe quel hôpital du continent saura quoi faire."},
+    {"lieu": "antenne", "dist": 46, "haut": 12, "vise": 8, "fov": 40, "mouvement": "monte", "texte": "Il faut une antenne assez puissante pour que personne ne puisse l'étouffer. Il n'y en a qu'une sur l'île."}
+  ]},
+  {"id": "antenne", "musique": "theme_fin", "titre": "BLIGHTED HORIZON", "plans": [
+    {"lieu": "antenne", "dist": 40, "haut": 5, "vise": 9, "fov": 36, "mouvement": "monte", "texte": "Signal établi. Transmission des formules. Ne coupez pas."},
+    {"lieu": "nomades", "dist": 24, "haut": 2.2, "vise": 1.6, "fov": 34, "mouvement": "travelling", "texte": "À tous ceux qui ont tenu une nuit de plus : quelqu'un, de l'autre côté de l'eau, vient de l'apprendre."},
+    {"lieu": "pecheurs", "dist": 30, "haut": 5, "vise": 2, "fov": 38, "mouvement": "orbite", "texte": "Ils viendront. Pas demain. Peut-être pas cet hiver."},
+    {"lieu": "phare", "dist": 80, "haut": 18, "vise": 12, "fov": 42, "mouvement": "avance", "texte": "Tiens bon jusque-là, trente et un. Et quand ils te demanderont ton nom… reprends-le."}
+  ]}
+ ],
+ "documents": [
+  {"id": "d_camp", "lieu": "camp", "titre": "Registre de quarantaine", "auteur": "Abri 4, page 112", "texte": "Entrée n° 31. Sans papiers, sans souvenirs. Deux morsures au bras gauche, vieilles de neuf jours. Aucune fièvre.\n\nLe médecin militaire a demandé un transfert immédiat vers Helix. J'ai répondu que le patient était mort dans la nuit.\n\nQue Dieu me pardonne, il dort dans la réserve.\n— Marthe"},
+  {"id": "d_harlow", "lieu": "harlow", "titre": "Avis à la population", "auteur": "Mairie de Harlow", "texte": "L'eau du robinet présente depuis mardi un léger goût métallique. Elle reste PARFAITEMENT POTABLE.\n\nLe partenariat avec Helix Biotech garantit un contrôle quotidien. Merci de ne pas céder à la rumeur.\n\n(au feutre, en travers) ILS SAVAIENT"},
+  {"id": "d_hopital", "lieu": "hopital", "titre": "Dossier patient 31", "auteur": "Sainte-Agnès, chambre 12", "texte": "Protocole HX-9, jour 1 : dose complète.\nJour 3 : arrêt cardiaque, quatre minutes. Reprise spontanée.\nJour 4 : les trente autres sujets sont décédés.\nJour 5 : les trente autres sujets sont debout.\nJour 5, soir : le sujet 31 demande de l'eau et le nom de sa rue.\n\nNE PAS TRANSFÉRER. NE PAS INFORMER LE SIÈGE. — É. V."},
+  {"id": "d_village", "lieu": "village", "titre": "Cahier d'écolier", "auteur": "Léo, 8 ans, Hameau de Morvan", "texte": "Maman dit que papa est malade et qu'il ne faut pas ouvrir la porte de la cave.\n\nLa nuit il tape. Je lui ai répondu en tapant aussi et il a tapé plus fort.\n\nDemain on part chez Solène au ranch. J'ai pris le chien et mes billes."},
+  {"id": "d_ferme", "lieu": "ferme", "titre": "Carnet de la ferme", "auteur": "Ferme des Aulnes", "texte": "Les vaches refusent l'abreuvoir. Même assoiffées. Elles me regardent comme si c'était moi le problème.\n\nLe vétérinaire a fait un prélèvement. Deux hommes en noir sont venus chercher le vétérinaire.\n\nJ'ai creusé le vieux puits de mon père. Celles qui boivent là vivent encore."},
+  {"id": "d_port", "lieu": "port", "titre": "Main courante du port", "auteur": "Capitainerie", "texte": "22 h 10. Le Perséphone demande à avancer son départ. Refusé, brouillard.\n23 h 40. Coupure générale.\n23 h 52. Une femme en blouse au bureau. Elle demande combien de temps un navire peut tenir le chenal sans le phare.\n23 h 58. Je lui ai dit. Je ne savais pas pourquoi elle demandait."},
+  {"id": "d_phare", "lieu": "phare", "titre": "Journal du gardien", "auteur": "Phare de la Pointe", "texte": "Quarante et un ans sans une nuit d'extinction.\n\nElle m'a montré les photos de l'hôpital. Puis le manifeste du cargo. Elle n'a rien demandé. Elle a seulement posé la main sur l'interrupteur et attendu que je hoche la tête.\n\nJ'ai entendu la coque s'ouvrir sur les rochers. Je l'entends encore."},
+  {"id": "d_cargo", "lieu": "cargo", "titre": "Manifeste du Perséphone", "auteur": "Compagnie Helix Maritime", "texte": "Cale 1 : matériel agricole.\nCale 2 : matériel agricole.\nCale 3 : 48 cuves HX-9, température constante, DESTINATION QUATRE CAPITALES.\nPassagers : 212 (personnel et familles).\n\nNote : en cas d'avarie, la cale 3 est prioritaire sur les passagers."},
+  {"id": "d_garde", "lieu": "garde", "titre": "Ordre n° 7", "auteur": "Commandement de la Garde", "texte": "Aucune embarcation ne quitte Vauclair. Toute barque en mer sera coulée, occupée ou non.\n\nLes habitants sains peuvent commercer à nos comptoirs. Les bons font foi.\n\nLes unités noires d'Helix ne dépendent plus de nous. Si elles pointent une arme sur un civil, vous savez ce que j'en pense. — Col. Renaud"},
+  {"id": "d_bunker", "lieu": "bunker", "titre": "Note personnelle", "auteur": "Colonel Renaud, bunker de Vauclair", "texte": "Le continent ne répond plus à mes demandes. Il répond à celles d'Helix.\n\nOn m'ordonne de tenir la quarantaine « jusqu'à résolution naturelle ». J'ai mis du temps à comprendre la phrase. Ils attendent que nous soyons tous morts.\n\nMa fille est à Harlow. Était."},
+  {"id": "d_epuration", "lieu": "epuration", "titre": "Relevé de station", "auteur": "Station d'épuration", "texte": "23 h 40 : pompes à l'arrêt.\n23 h 46 : la cuve de rejet d'Helix déborde dans le bassin 2. Ce tuyau n'est sur aucun plan.\n23 h 51 : le courant revient. Le bassin 2 repart vers la ville.\n\nJ'ai fermé la vanne à la main. Trop tard de cinq minutes. Cinq minutes, c'est Harlow."},
+  {"id": "d_centrale", "lieu": "centrale", "titre": "Rapport d'incident", "auteur": "Centrale électrique", "texte": "Ce n'était pas une panne. Quelqu'un avec un badge Helix a ouvert le disjoncteur principal à 23 h 40, onze minutes, puis l'a refermé.\n\nOnze minutes sans verrous au laboratoire. On a voulu faire sortir quelque chose. Ou quelqu'un.\n\nLe badge est au nom de VARENNE."},
+  {"id": "d_lancement", "lieu": "lancement", "titre": "Mémo Orion", "auteur": "Site de lancement Orion", "texte": "Rappel : le satellite Orion est présenté à la presse comme un relais météo.\n\nEn pratique, il écoute et brouille toute émission partant de l'île, SAUF la grande antenne satellite, trop puissante, dont Helix a simplement volé les fusibles.\n\nDétruire ce mémo."},
+  {"id": "d_aerodrome", "lieu": "aerodrome", "titre": "Instructions de vol", "auteur": "Unité noire, Valmont", "texte": "Priorité 1 : le sujet 31, vivant.\nPriorité 2 : les bandes du docteur Varenne.\nPriorité 3 : les témoins.\n\nAucun survivant ne monte à bord. J'ai bien dit aucun. Le dernier pilote qui a posé la question est resté sur la piste."},
+  {"id": "d_gare", "lieu": "gare", "titre": "Lettre jamais envoyée", "auteur": "Karim, conducteur, gare de triage", "texte": "Idris,\nj'ai fait trois allers-retours avant que la voie soit coupée. Cent quarante personnes. Tu aurais été fier, et tu m'aurais quand même engueulé.\n\nJ'y retourne. Il reste une classe entière au hameau.\n\nSi je ne reviens pas, garde ma place au feu. J'aime pas arriver quand c'est froid.\n— K."},
+  {"id": "d_supermarche", "lieu": "supermarche", "titre": "Au dos d'un ticket", "auteur": "Supermarché", "texte": "On est onze dans la réserve. On a de quoi tenir deux mois.\n\nJour 9 : on est dix. Personne ne dit pourquoi.\nJour 15 : l'eau du robinet a repris. Paul a dit qu'elle était bonne.\nJour 16 : je suis seule dans la réserve. Ils tapent. Ils connaissent mon prénom."},
+  {"id": "d_helix", "lieu": "helix", "titre": "Dernière page", "auteur": "Dr Élise Varenne", "texte": "J'ai ouvert les verrous pour laisser sortir une personne. J'en ai condamné quatre mille.\n\nSi c'était à refaire, je chercherais une autre porte. J'ai cherché. Il n'y en avait pas.\n\nTrente et un, tu avais un nom. Il est dans ta poche depuis le début, cousu dans la doublure. Je n'ai pas voulu que tu l'oublies."}
+ ]
+}
