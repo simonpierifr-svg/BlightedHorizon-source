@@ -102,6 +102,43 @@ namespace BlightedHorizon
 			Vent.SetGlobal(Mathf.Max(weatherCloud * 0.8f, weatherDark), Time.time);
 		}
 
+		// L'illumination globale mélange chaque image avec les précédentes. La lumière du ciel perd cinq ordres de
+		// grandeur au crépuscule : le reste du jour l'emporte alors sur la nuit et éclaire les façades sous un ciel noir.
+		// On vide cette mémoire (deux images sans illumination globale) à chaque forte baisse, ou après un saut d'heure.
+		private const float BaisseMax = 25f;
+		private Volume oubli;
+		private float cielRetenu;
+		private int oubliImages, sautImages;
+
+		private void OublierLeJour(float ciel)
+		{
+			if (!Application.isPlaying) return;
+			if (cielRetenu <= 0f || ciel > cielRetenu) cielRetenu = ciel;
+			else if (ciel < cielRetenu / BaisseMax || (ciel < cielRetenu * 0.98f && Night01 >= 1f)) 
+			{
+				// partie chargée de nuit, réveil : l'œil part déjà habitué au lieu de rester quinze secondes dans le noir
+				if (ciel < cielRetenu / 1000f) sautImages = 12;
+				cielRetenu = ciel; oubliImages = 2;
+			}
+			if (expo != null)
+			{
+				expo.adaptationMode.Override(sautImages > 0 ? AdaptationMode.Fixed : AdaptationMode.Progressive);
+				if (sautImages > 0) sautImages--;
+			}
+			if (oubli == null)
+			{
+				if (oubliImages <= 0) return;
+				oubli = new GameObject("Mémoire de la lumière").AddComponent<Volume>();
+				oubli.transform.SetParent(transform, false);
+				oubli.isGlobal = true;
+				oubli.priority = 3000f;
+				oubli.sharedProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+				oubli.sharedProfile.Add<GlobalIllumination>().enable.Override(false);
+			}
+			oubli.enabled = oubliImages > 0;
+			if (oubliImages > 0) oubliImages--;
+		}
+
 		private static float Smooth(float a, float b, float x)
 		{
 			float num = Mathf.Clamp01((x - a) / (b - a));
@@ -265,6 +302,7 @@ namespace BlightedHorizon
 					ReglagesLumiere l = ReglagesLumiere.Valeurs;
 					float bas = Mathf.Lerp(0.18f, 1f, Smooth(0f, 0.45f, num5));
 					grad.desiredLuxValue.Override(Mathf.Exp(Mathf.Lerp(Mathf.Log(l.cielJour * bas), Mathf.Log(l.cielNuit), Smooth(0f, 1f, num3))) * (1f + 0.8f * weatherDark * (1f - num3)));
+					OublierLeJour(grad.desiredLuxValue.value);
 					if (expo != null)
 					{
 						expo.limitMin.Override(Mathf.Lerp(l.expositionMinJour, l.expositionMinNuit, num3));

@@ -18,7 +18,7 @@ MonoBehaviour:
   cielNuit: 0.06
   etoiles: 0.12
   expositionMinJour: 3
-  expositionMinNuit: 1.6
+  expositionMinNuit: -2.5
   expositionMax: 15.5
   compensation: 1.3
   contraste: 24
