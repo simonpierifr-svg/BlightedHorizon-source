@@ -7,8 +7,6 @@ namespace BlightedHorizon
 	{
 		private static Transform marker;
 
-		private static Light glow;
-
 		private static int nodeId = -1;
 
 		private static Vector3 spot;
@@ -22,16 +20,13 @@ namespace BlightedHorizon
 				GameObject gameObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
 				Object.Destroy(gameObject.GetComponent<Collider>());
 				gameObject.name = "Point faible";
-				Material material = Mats.Lit(new Color(1f, 0.55f, 0.15f), 0.6f);
-				Mats.Emissive(material, new Color(1f, 0.6f, 0.2f), 4000f);
+				// une entaille de bois frais (ou un éclat de pierre), pas un repère lumineux : de nuit il embrasait tout le tronc
+				Material material = Mats.Lit(new Color(0.72f, 0.55f, 0.34f), 0.15f);
 				MeshRenderer component = gameObject.GetComponent<MeshRenderer>();
 				component.sharedMaterial = material;
 				component.shadowCastingMode = ShadowCastingMode.Off;
 				marker = gameObject.transform;
 				marker.localScale = Vector3.one * 0.09f;
-				GameObject gameObject2 = new GameObject("Lueur");
-				gameObject2.transform.SetParent(marker, worldPositionStays: false);
-				glow = Lights.Point(gameObject2, new Color(1f, 0.6f, 0.25f), 60f, 1.6f, shadows: false);
 				gameObject.SetActive(value: false);
 			}
 		}
@@ -68,12 +63,7 @@ namespace BlightedHorizon
 					}
 					marker.gameObject.SetActive(value: true);
 					marker.position = spot;
-					float num2 = 0.8f + 0.35f * Mathf.Sin(Time.time * 7f);
-					marker.localScale = Vector3.one * 0.085f * num2;
-					if (glow != null)
-					{
-						glow.intensity = 40f * num2;
-					}
+					marker.localScale = Vector3.one * 0.075f;
 					return;
 				}
 			}

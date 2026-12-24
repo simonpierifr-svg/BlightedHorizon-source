@@ -106,7 +106,9 @@ namespace BlightedHorizon
 
 		private RectTransform compassStrip;
 
-		private RectTransform baseMarker;
+		private TMP_Text questText;
+
+		private string kQuest;
 
 		private RectTransform noiseFill;
 
@@ -152,7 +154,6 @@ namespace BlightedHorizon
 
 		private int kHead = int.MinValue;
 
-		private int kBase = int.MinValue;
 
 		private int kNoise = int.MinValue;
 
@@ -399,8 +400,6 @@ namespace BlightedHorizon
 				compassMarks[k] = Text("Cap" + k, compassStrip, vector4, vector4, vector4, Vector2.zero, new Vector2(60f, 34f), flag ? 26 : 15, flag ? Ink : Mute, TextAlignmentOptions.Center, display: true);
 				compassMarks[k].text = (flag ? array2[k / 3] : Mathf.RoundToInt(num).ToString());
 			}
-			baseMarker = Text("MarqueurBase", compassStrip, vector4, vector4, vector4, new Vector2(0f, -2f), new Vector2(80f, 30f), 16f, UI.Accent, TextAlignmentOptions.Center, display: true).rectTransform;
-			baseMarker.GetComponent<TMP_Text>().text = "▲\nBASE";
 			Box("Repere", parent3, vector5, vector5, vector5, new Vector2(0f, 6f), new Vector2(2f, 14f), UI.Accent);
 			headingText = Text("Cap", parent3, vector6, vector6, vector5, new Vector2(0f, -2f), new Vector2(120f, 24f), 17f, Mute, TextAlignmentOptions.Top, display: true);
 			RectTransform rectTransform = Rect("Bruit", parent2, vector5, vector5, vector5, new Vector2(0f, -92f), new Vector2(220f, 26f));
@@ -419,6 +418,8 @@ namespace BlightedHorizon
 			placeText = Text("Lieu", parent5, vector, vector, vector, new Vector2(0f, -92f), new Vector2(500f, 28f), 21f, Ink, TextAlignmentOptions.TopLeft);
 			hordeText = Text("Horde", parent5, vector, vector, vector, new Vector2(0f, -122f), new Vector2(500f, 28f), 19f, Mute, TextAlignmentOptions.TopLeft, display: true);
 			hordeText.characterSpacing = 3f;
+			questText = Text("Quêtes", parent5, vector, vector, vector, new Vector2(0f, -166f), new Vector2(560f, 160f), 19f, Ink, TextAlignmentOptions.TopLeft);
+			questText.lineSpacing = 8f;
 			statsText = Text("Bilan", parent2, vector2, vector2, vector2, new Vector2(-40f, -34f), new Vector2(460f, 90f), 18f, Mute, TextAlignmentOptions.TopRight, display: true);
 			statsText.characterSpacing = 3f;
 			statsText.lineSpacing = 10f;
@@ -706,7 +707,7 @@ namespace BlightedHorizon
 			{
 				return "<font-weight=700><size=170%>COMMANDES · MANETTE</size></font-weight>\n<color=#9AA6A2>Récolte, fabrique (▼), bâtis ta base, protège-la avec une armoire à outils. Toutes les 3 nuits, une horde marche sur toi.</color>\n" + K("STICK G") + "  se déplacer     " + K("L3") + "  courir     " + K(GameInput.East) + "  s'accroupir     " + K(GameInput.South) + "  sauter, grimper     " + K("STICK D") + "  regarder\n" + K(GameInput.RT) + "  utiliser, tirer, frapper     " + K(GameInput.LT) + "  viser, pousser     " + K(GameInput.LB + " " + GameInput.RB) + "  changer d'objet     " + K(GameInput.West) + "  utiliser, fouiller, recharger · maintenir : munition\n" + K(GameInput.North) + "  ramasser, démolir · maintenir : lampe     " + K("▲") + "  sac (ou pavé tactile) · maintenir : carte     " + K("▼") + "  fabrication     " + K("R3") + "  vue     " + K(GameInput.Start) + "  pause     " + K(GameInput.Select) + "  cette aide     " + K(GameInput.East) + "  fermer un menu\n<color=#C9D2CE>Corps à corps : " + GameInput.RT + " coup rapide (enchaîne) · maintenir " + GameInput.RT + " coup chargé · " + GameInput.LT + " pousser</color>\n<color=#9AA6A2><size=85%>Dans les menus, la croix saute de case en case et le stick gauche déplace le curseur librement : " + GameInput.South + " clique, " + GameInput.West + " envoie un objet d'un coup, stick droit fait défiler.</size></color>";
 			}
-			return "<font-weight=700><size=170%>COMMANDES</size></font-weight>\n<color=#9AA6A2>Récolte, fabrique (Tab), bâtis ta base, protège-la avec une armoire à outils. Toutes les 3 nuits, une horde marche sur toi.</color>\n" + K("Z Q S D") + "  se déplacer     " + K("MAJ") + "  courir     " + K("C") + "  s'accroupir     " + K("ESPACE") + "  sauter\n" + K("1–6") + "  objet en main     " + K("CLIC") + "  utiliser, tirer     " + K("CLIC DROIT") + "  viser     " + K("R") + "  recharger\n" + K("TAB") + "  sac et fabrication     " + K("E") + "  interagir     " + K("X") + "  ramasser, démolir     " + K("T") + "  munition\n" + K("M") + "  carte     " + K("V") + "  vue     " + K("F") + "  lampe     " + K("H") + "  cette aide     " + K("F3") + "  performances     " + K("F11") + "  photo 8K     " + K("ÉCHAP") + "  pause\n<color=#C9D2CE>Corps à corps : clic = coup rapide (les coups s'enchaînent) · clic maintenu = coup chargé, repousse · clic droit = pousser · ESPACE face à un muret, une caisse ou un rocher = grimper dessus · un infecté lève les bras avant de mordre : recule ou repousse-le</color>\n<color=#9AA6A2><size=85%>Tests : N nuit · G invincible · K kit de construction · en pause : C mode créatif, S survie · une manette branchée est reconnue automatiquement</size></color>";
+			return "<font-weight=700><size=170%>COMMANDES</size></font-weight>\n<color=#9AA6A2>Récolte, fabrique (Tab), bâtis ta base, protège-la avec une armoire à outils. Toutes les 3 nuits, une horde marche sur toi.</color>\n" + K("Z Q S D") + "  se déplacer     " + K("MAJ") + "  courir     " + K("C") + "  s'accroupir     " + K("ESPACE") + "  sauter\n" + K("1–6") + "  objet en main     " + K("CLIC") + "  utiliser, tirer     " + K("CLIC DROIT") + "  viser     " + K("R") + "  recharger\n" + K("TAB") + "  sac et fabrication     " + K("E") + "  interagir     " + K("X") + "  ramasser, démolir     " + K("T") + "  munition\n" + K("M") + "  carte     " + K("V") + "  vue     " + K("F") + "  lampe     " + K("H") + "  cette aide     " + K("F3") + "  performances     " + K("F11") + "  photo 8K     " + K("ÉCHAP") + "  pause\n<color=#C9D2CE>Corps à corps : clic = coup rapide (les coups s'enchaînent) · clic maintenu = coup chargé, repousse · clic droit = pousser · ESPACE face à un muret, une caisse ou un rocher = grimper dessus · un infecté lève les bras avant de mordre : recule ou repousse-le</color>\n<color=#9AA6A2><size=85%>En pause : C mode créatif, S survie · une manette branchée est reconnue automatiquement</size></color>";
 			static string K(string k)
 			{
 				return "<mark=#F2C53D3A padding=\"9,9,5,5\"><color=#FFD75A><b> " + k + " </b></color></mark>";
@@ -749,7 +750,7 @@ namespace BlightedHorizon
 		{
 			GameManager i = GameManager.I;
 			PlayerController playerController = ((i != null) ? i.LocalPlayer : null);
-			if (i == null || !i.Ready || playerController == null)
+			if (i == null || !i.Ready || playerController == null || Cinematique.Active)
 			{
 				hudRoot.SetActive(value: false);
 				helpRoot.SetActive(value: false);
@@ -869,25 +870,6 @@ namespace BlightedHorizon
 				kHead = num5;
 				headingText.text = num5.ToString("000") + "°";
 			}
-			Vector3? vector = HomeOf(i, playerController);
-			if (vector.HasValue)
-			{
-				Vector3 vector2 = vector.Value - playerController.transform.position;
-				float target = Mathf.Atan2(vector2.x, vector2.z) * 57.29578f;
-				float num6 = Mathf.DeltaAngle(yaw, target);
-				baseMarker.gameObject.SetActive(Mathf.Abs(num6) < num2);
-				baseMarker.anchoredPosition = new Vector2(num6 / num2 * num3 * 0.5f, -2f);
-				int num7 = Mathf.RoundToInt(new Vector2(vector2.x, vector2.z).magnitude);
-				if (num7 != kBase)
-				{
-					kBase = num7;
-					baseMarker.GetComponent<TMP_Text>().text = "▲\nBASE " + num7 + " M";
-				}
-			}
-			else
-			{
-				baseMarker.gameObject.SetActive(value: false);
-			}
 			float lastRadius = NoiseSystem.LastRadius;
 			noiseGroup.alpha = Mathf.MoveTowards(noiseGroup.alpha, (lastRadius > 1f) ? 1f : 0f, deltaTime * 3f);
 			int num8 = Mathf.RoundToInt(lastRadius);
@@ -935,6 +917,12 @@ namespace BlightedHorizon
 					text = ((num13 == cycle.day) ? ("<color=#D9442E>● " + (isNight ? "NUIT DE HORDE" : "HORDE CE SOIR") + "</color>") : ("PROCHAINE HORDE  ·  NUIT " + num13 + "  <color=#ECEFEC>(J-" + (num13 - cycle.day) + ")</color>"));
 				}
 				tMP_Text2.text = text;
+			}
+			string quetes = Quetes.Lignes();
+			if (quetes != kQuest)
+			{
+				kQuest = quetes;
+				questText.text = quetes;
 			}
 			int num15 = i.Players.Count - 1;
 			int num16 = (isNight ? i.AliveInfected : (-1));
@@ -1183,20 +1171,18 @@ namespace BlightedHorizon
 			{
 				if (!(item2 == null) && (item2.Kind == "largage" || (item2.Kind == "caisse_verrouillee" && item2.Hacking)))
 				{
-					if (n >= eventMarks.Count)
-					{
-						TMP_Text item = Text("Événement", mapImage.rectTransform, C5, C5, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(260f, 50f), 18f, Palette.Hex("F2C53D"), TextAlignmentOptions.Center, display: true);
-						eventMarks.Add(item);
-					}
-					TMP_Text tMP_Text3 = eventMarks[n++];
-					Vector2 vector6 = new Vector2(item2.transform.position.x / size + 0.5f, item2.transform.position.z / size + 0.5f);
-					RectTransform rectTransform2 = tMP_Text3.rectTransform;
-					anchorMin = (tMP_Text3.rectTransform.anchorMax = vector6);
-					rectTransform2.anchorMin = anchorMin;
-					tMP_Text3.gameObject.SetActive(value: true);
-					tMP_Text3.text = ((item2.Kind == "largage") ? "▼\nLARGAGE" : "▼\nCAISSE EN OUVERTURE");
-					tMP_Text3.color = ((item2.Kind == "largage") ? Palette.Hex("F2C53D") : UI.Danger);
+					bool largage = item2.Kind == "largage";
+					Repere(n++, item2.transform.position, size, largage ? "▼\nLARGAGE" : "▼\nCAISSE EN OUVERTURE", largage ? Palette.Hex("F2C53D") : UI.Danger);
 				}
+			}
+			foreach ((Vector3 pos, string nom) in Quetes.Points())
+			{
+				Repere(n++, pos, size, "●\n" + nom.ToUpperInvariant(), UI.Accent);
+			}
+			Vector3? home = HomeOf(i, playerController);
+			if (home.HasValue)
+			{
+				Repere(n++, home.Value, size, "■\nBASE", Ink);
 			}
 			for (; n < eventMarks.Count; n++)
 			{
@@ -1221,6 +1207,19 @@ namespace BlightedHorizon
 			float num2 = (warn ? (0.55f + 0.45f * Mathf.Abs(Mathf.Sin(Time.time * 4f))) : 1f);
 			b.label.color = (warn ? Color.Lerp(UI.Danger, Ink, 1f - num2) : Mute);
 			b.value.color = (warn ? UI.Danger : Ink);
+		}
+
+		private void Repere(int n, Vector3 pos, float size, string texte, Color couleur)
+		{
+			if (n >= eventMarks.Count)
+			{
+				eventMarks.Add(Text("Événement", mapImage.rectTransform, C5, C5, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(260f, 50f), 18f, couleur, TextAlignmentOptions.Center, display: true));
+			}
+			TMP_Text t = eventMarks[n];
+			t.rectTransform.anchorMin = t.rectTransform.anchorMax = new Vector2(pos.x / size + 0.5f, pos.z / size + 0.5f);
+			t.gameObject.SetActive(value: true);
+			t.text = texte;
+			t.color = couleur;
 		}
 
 		private static Vector3? HomeOf(GameManager gm, PlayerController me)

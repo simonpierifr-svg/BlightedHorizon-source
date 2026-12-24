@@ -45,6 +45,8 @@ namespace BlightedHorizon
 
 		private Volume volume;
 
+		private Exposure expo;
+
 		private Fog fog;
 
 		private VolumetricClouds clouds;
@@ -100,6 +102,43 @@ namespace BlightedHorizon
 			Vent.SetGlobal(Mathf.Max(weatherCloud * 0.8f, weatherDark), Time.time);
 		}
 
+		// L'illumination globale mélange chaque image avec les précédentes. La lumière du ciel perd cinq ordres de
+		// grandeur au crépuscule : le reste du jour l'emporte alors sur la nuit et éclaire les façades sous un ciel noir.
+		// On vide cette mémoire (deux images sans illumination globale) à chaque forte baisse, ou après un saut d'heure.
+		private const float BaisseMax = 25f;
+		private Volume oubli;
+		private float cielRetenu;
+		private int oubliImages, sautImages;
+
+		private void OublierLeJour(float ciel)
+		{
+			if (!Application.isPlaying) return;
+			if (cielRetenu <= 0f || ciel > cielRetenu) cielRetenu = ciel;
+			else if (ciel < cielRetenu / BaisseMax || (ciel < cielRetenu * 0.98f && Night01 >= 1f)) 
+			{
+				// partie chargée de nuit, réveil : l'œil part déjà habitué au lieu de rester quinze secondes dans le noir
+				if (ciel < cielRetenu / 1000f) sautImages = 12;
+				cielRetenu = ciel; oubliImages = 2;
+			}
+			if (expo != null)
+			{
+				expo.adaptationMode.Override(sautImages > 0 ? AdaptationMode.Fixed : AdaptationMode.Progressive);
+				if (sautImages > 0) sautImages--;
+			}
+			if (oubli == null)
+			{
+				if (oubliImages <= 0) return;
+				oubli = new GameObject("Mémoire de la lumière").AddComponent<Volume>();
+				oubli.transform.SetParent(transform, false);
+				oubli.isGlobal = true;
+				oubli.priority = 3000f;
+				oubli.sharedProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+				oubli.sharedProfile.Add<GlobalIllumination>().enable.Override(false);
+			}
+			oubli.enabled = oubliImages > 0;
+			if (oubliImages > 0) oubliImages--;
+		}
+
 		private static float Smooth(float a, float b, float x)
 		{
 			float num = Mathf.Clamp01((x - a) / (b - a));
@@ -115,6 +154,10 @@ namespace BlightedHorizon
 			Volume[] array = UnityEngine.Object.FindObjectsByType<Volume>(FindObjectsSortMode.None);
 			foreach (Volume volume in array)
 			{
+				if (expo == null && !Kenney.On && volume.isGlobal && volume.sharedProfile != null && volume.sharedProfile.Has<Exposure>())
+				{
+					volume.profile.TryGet<Exposure>(out expo);
+				}
 				if (volume.isGlobal && volume.sharedProfile != null && volume.sharedProfile.Has<PhysicallyBasedSky>())
 				{
 					this.volume = volume;
@@ -181,11 +224,12 @@ namespace BlightedHorizon
 				f = ((time - dayLength < nightLength * 0.5f) ? MathF.PI : 0f);
 			}
 			float num5 = Mathf.Sin(f);
-			Vector3 normalized = new Vector3(Mathf.Cos(f) * 0.85f, num5 * 0.95f + 0.03f, 0.38f).normalized;
+			// réaliste : soleil d'arrière-saison, 50° au plus haut ; les façades restent éclairées et les ombres longues même à midi
+			Vector3 normalized = (Kenney.On ? new Vector3(Mathf.Cos(f) * 0.85f, num5 * 0.95f + 0.03f, 0.38f) : new Vector3(Mathf.Cos(f) * 0.85f, num5 * 0.78f + 0.03f, 0.67f)).normalized;
 			sun.transform.rotation = Quaternion.LookRotation(-normalized);
-			float num6 = Mathf.Max((time < dayLength) ? (110000f * Mathf.Pow(Mathf.Clamp01(num5), 1.2f)) : 0f, 400f);
+			float num6 = Mathf.Max((time < dayLength) ? ((Kenney.On ? 110000f : ReglagesLumiere.Valeurs.soleil) * Mathf.Pow(Mathf.Clamp01(num5), 1.2f)) : 0f, Mathf.Lerp(400f, Kenney.On ? 400f : 20f, num3));
 			float num7 = ((num3 <= 0f) ? num6 : Mathf.Exp(Mathf.Lerp(Mathf.Log(num6), Mathf.Log(0.3f), num3))) * (1f - weatherDark * 0.8f);
-			float num8 = moonLux * num3 * (1f - weatherDark * 0.7f);
+			float num8 = (Kenney.On ? moonLux : ReglagesLumiere.Valeurs.lune) * num3 * (1f - weatherDark * 0.7f);
 			sun.color = Color.Lerp(Palette.SunDay, Palette.SunDusk, Smooth(0.45f, 0.05f, num5) * 0.6f);
 			if (sunData != null)
 			{
@@ -248,7 +292,23 @@ namespace BlightedHorizon
 				grad.top.Override(Gr(c));
 				grad.middle.Override(Gr(c2));
 				grad.bottom.Override(Gr(c3));
-				grad.desiredLuxValue.Override(Mathf.Lerp(k ? 26000f : 20000f, k ? 18f : 30f, Smooth(0f, 1f, num3)) * (1f - weatherDark * 0.6f));
+				if (k)
+				{
+					grad.desiredLuxValue.Override(Mathf.Lerp(26000f, 18f, Smooth(0f, 1f, num3)) * (1f - weatherDark * 0.6f));
+				}
+				else
+				{
+					// baisse en puissance, comme un vrai crépuscule ; temps couvert : le ciel éclaire plus, le soleil moins
+					ReglagesLumiere l = ReglagesLumiere.Valeurs;
+					float bas = Mathf.Lerp(0.18f, 1f, Smooth(0f, 0.45f, num5));
+					grad.desiredLuxValue.Override(Mathf.Exp(Mathf.Lerp(Mathf.Log(l.cielJour * bas), Mathf.Log(l.cielNuit), Smooth(0f, 1f, num3))) * (1f + 0.8f * weatherDark * (1f - num3)));
+					OublierLeJour(grad.desiredLuxValue.value);
+					if (expo != null)
+					{
+						expo.limitMin.Override(Mathf.Lerp(l.expositionMinJour, l.expositionMinNuit, num3));
+						expo.limitMax.Override(l.expositionMax);
+					}
+				}
 				if (fog != null)
 				{
 					fog.albedo.value = Color.Lerp(k ? Gr(c2) : Gr(Color.Lerp(c2, c3, 0.55f)), NightHaze, num3);

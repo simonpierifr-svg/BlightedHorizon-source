@@ -214,14 +214,16 @@ namespace BlightedHorizon
 			else
 			{
 				// réaliste : image plus franche, soleil dominant, léger vignettage
-				colorAdjustments.saturation.Override(7f);
-				colorAdjustments.contrast.Override(9f);
-				whiteBalance.temperature.Override(12f);
+				ReglagesLumiere l = ReglagesLumiere.Valeurs;
+				colorAdjustments.saturation.Override(l.saturation);
+				colorAdjustments.contrast.Override(l.contraste);
+				whiteBalance.temperature.Override(l.temperature);
+				whiteBalance.tint.Override(l.teinte);
 				Vignette vignette2 = profile.Add<Vignette>();
-				vignette2.intensity.Override(0.12f);
+				vignette2.intensity.Override(l.vignettage);
 				vignette2.smoothness.Override(0.45f);
 			}
-			profile.Add<ShadowsMidtonesHighlights>().shadows.Override(new Vector4(0.96f, 0.99f, 1.06f, 0.04f));
+			profile.Add<ShadowsMidtonesHighlights>().shadows.Override(Kenney.On ? new Vector4(0.96f, 0.99f, 1.06f, 0.04f) : ReglagesLumiere.Valeurs.ombres);
 			// arrière-plan flou et un peu assombri quand un menu (inventaire, pause) est ouvert
 			GameObject gameObject2 = new GameObject("Flou des menus (volume)");
 			gameObject2.transform.SetParent(transform, worldPositionStays: false);
@@ -308,7 +310,7 @@ namespace BlightedHorizon
 			{
 				if (profile.TryGet<ColorAdjustments>(out var component8))
 				{
-					component8.postExposure.Override((Kenney.On ? 0.35f : 0.55f) + brightness);
+					component8.postExposure.Override((Kenney.On ? 0.35f : ReglagesLumiere.Valeurs.compensation) + brightness);
 				}
 				if (profile.TryGet<MotionBlur>(out var component9))
 				{

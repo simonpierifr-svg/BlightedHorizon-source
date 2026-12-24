@@ -309,11 +309,8 @@ namespace BlightedHorizon
 			{
 				yield break;
 			}
-			if (worldGenerator.GeneratedSeed != seed)
-			{
-				worldGenerator.seed = seed;
-				worldGenerator.Generate();
-			}
+			SaveGame.Data derniere = SaveGame.Load(seed);
+			worldGenerator.Prepare(seed, (derniere != null) ? derniere.monde : WorldGenerator.Monde);
 			Poi poi = null;
 			foreach (Poi poi2 in worldGenerator.Pois)
 			{
@@ -555,11 +552,8 @@ namespace BlightedHorizon
 			}
 			manager.GetComponent<UnityTransport>().SetConnectionData(solo ? "127.0.0.1" : "0.0.0.0", port, solo ? "127.0.0.1" : "0.0.0.0");
 			WorldGenerator worldGenerator = UnityEngine.Object.FindAnyObjectByType<WorldGenerator>();
-			if (worldGenerator.GeneratedSeed != seed)
-			{
-				worldGenerator.seed = seed;
-				worldGenerator.Generate();
-			}
+			int monde = ((save != null) ? save.monde : WorldGenerator.Monde);
+			worldGenerator.Prepare(seed, monde);
 			if (save == null)
 			{
 				ResetClock();
@@ -573,6 +567,7 @@ namespace BlightedHorizon
 			NetGame component = gameObject.GetComponent<NetGame>();
 			gameObject.GetComponent<NetworkObject>().Spawn();
 			component.seed.Value = seed;
+			component.monde.Value = monde;
 			for (int i = 0; i < 3; i++)
 			{
 				component.barricadeHealth.Add(0f);
@@ -625,11 +620,7 @@ namespace BlightedHorizon
 			SetStatus("Génération de l'île n° " + ng.seed.Value + "…");
 			yield return null;
 			WorldGenerator worldGenerator = UnityEngine.Object.FindAnyObjectByType<WorldGenerator>();
-			if (worldGenerator.GeneratedSeed != ng.seed.Value)
-			{
-				worldGenerator.seed = ng.seed.Value;
-				worldGenerator.Generate();
-			}
+			worldGenerator.Prepare(ng.seed.Value, ng.monde.Value);
 			GameManager.I.OnWorldReady();
 			ng.ApplyCrates();
 			ng.ApplyBarricades();

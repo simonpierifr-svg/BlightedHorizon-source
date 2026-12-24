@@ -59,6 +59,11 @@ namespace BlightedHorizon
                 else if (a[i] == "-regler-doigts") reglerDoigts = true;
                 else if (a[i] == "-essai-manette") essaiManette = true;
                 else if (a[i] == "-essai-menu") essaiMenu = true;
+                else if (a[i] == "-essai-mort") essaiMort = true;
+                else if (a[i] == "-essai-nage") essaiNage = true;
+                else if (a[i] == "-essai-sac") essaiSac = true;
+                else if (a[i] == "-essai-gens") essaiGens = true;
+                else if (a[i] == "-cinema" && more) cinema = a[i + 1];
                 else if (a[i] == "-infecte") infecte = true;
                 else if (a[i] == "-photo" && more) photo = (int)F(a[i + 1]);
                 else if (a[i] == "-pos" && more) { var q = a[i + 1].Split(','); tp = new Vector2(F(q[0]), F(q[1])); hasTp = true; }
@@ -71,6 +76,7 @@ namespace BlightedHorizon
                 else if (a[i] == "-feu") feu = true;
                 else if (a[i] == "-ab-nuit") abNuit = true;
                 else if (a[i] == "-diag-nuit") diagNuit = true;
+                else if (a[i] == "-mesure" && more) { var q = a[i + 1].Split(':'); MesuresAudit.Quoi = q[0]; if (q.Length > 1) MesuresAudit.Dossier = q[1]; }
                 else if (a[i] == "-heures" && more) heures = Array.ConvertAll(a[i + 1].Split(','), F);
                 else if (a[i] == "-qualite" && more) { var q = a[i + 1].Split(':'); forceQ = (int)F(q[0]); if (q.Length > 1) forceD = (int)F(q[1]); }
                 else if (a[i] == "-lieu" && more) { var q = a[i + 1].Split(':'); lieu = q[0]; if (q.Length > 1) lieuDist = F(q[1]); if (q.Length > 2) camHaut = F(q[2]); }
@@ -78,6 +84,7 @@ namespace BlightedHorizon
             if (string.IsNullOrEmpty(d)) return;
             if (diagRendu) TreeImpostor.Dump = d;
             RenderStats.Start();
+            Cinematique.Muette = true;
             var go = new GameObject("CaptureAuto");
             DontDestroyOnLoad(go);
             var c = go.AddComponent<CaptureAuto>();
@@ -89,8 +96,8 @@ namespace BlightedHorizon
         static float lieuDist = -1f, camHaut = -1f;
         static bool camLibre;
         static int interieur = -1, intCoin;
-        static bool sansHud, planche, etapesArc, essaiMenu;
-        static string mains;
+        static bool sansHud, planche, etapesArc, essaiMenu, essaiMort, essaiNage, essaiSac, essaiGens;
+        static string mains, cinema;
         static int photo;
 
         // planche de contrôle : toutes les icônes d'objets dans une seule image (+ index des ids)
@@ -161,6 +168,21 @@ namespace BlightedHorizon
                 Vector3 p = but + main.transform.TransformVector(Vues[v]);
                 camMains[v].transform.SetPositionAndRotation(p, Quaternion.LookRotation(but - p, main.transform.up));
             }
+        }
+
+        // -cinema a,b : joue les scènes et prend une image au milieu de chaque plan
+        IEnumerator Cinema()
+        {
+            Cinematique.Muette = false; Cinematique.Presse = true;
+            Cinematique.AuPlan = n => { ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "cine_" + n + ".png")); Log("plan " + n); };
+            foreach (string id in (cinema == "tout" ? "ouverture,nuit,hopital,radio,cargo,helix,antenne" : cinema).Split(','))
+            {
+                bool ok = Cinematique.Jouer(id);
+                Log("scène " + id + (ok ? "" : " REFUSÉE"));
+                while (Cinematique.Active) yield return null;
+                yield return new WaitForSecondsRealtime(2f);
+            }
+            Cinematique.Muette = true;
         }
 
         IEnumerator PlancheMains()
@@ -384,6 +406,7 @@ namespace BlightedHorizon
             if (bats.Count == 0) return;
             var (_, bt, bb) = bats[k % bats.Count];
             float y0 = bt.position.y;
+            MesuresAudit.Batiment = bb;
             int coin = intCoin + k / bats.Count;
             float sx = (coin & 1) == 0 ? 1f : -1f, sz = (coin & 2) == 0 ? 1f : -1f;
             Vector3 c0 = new Vector3(sx > 0 ? bb.min.x + 0.6f : bb.max.x - 0.6f, y0 + 1.6f, sz > 0 ? bb.min.z + 0.6f : bb.max.z - 0.6f);
@@ -809,6 +832,12 @@ namespace BlightedHorizon
                 while (Time.realtimeSinceStartup - tA < 12f) yield return null;
             }
             if (essaiManette) { yield return EssaiManette.Lancer(Log, dir); count = 0; }
+            if (cinema != null) { yield return Cinema(); count = 0; }
+            if (essaiGens) { yield return EssaiManette.Gens(Log, dir); count = 0; }
+            if (essaiSac) { yield return EssaiManette.Sac(Log, dir); count = 0; }
+            if (essaiNage) { yield return EssaiManette.Nage(Log, dir); count = 0; }
+            if (essaiGens || essaiSac || essaiNage) { yield return null; Application.Quit(); yield break; }
+            if (essaiMort) { yield return EssaiManette.Mort(Log, dir); count = 0; }
             if (infecte && GameManager.I != null && GameManager.I.LocalPlayer != null && NetBoot.I != null)
             {
                 // un infecté immobile à 2 m, face au joueur
@@ -883,6 +912,7 @@ namespace BlightedHorizon
                     while (Time.realtimeSinceStartup - tH < 15f) { DayNightCycle.Instance.time = time; yield return null; }
                 }
                 if (diagNuit) yield return DiagNuit(i);
+                if (MesuresAudit.Quoi != null) { yield return MesuresAudit.Variante(i, time, Log); EtatNuit("mesure " + i); }
                 if (abNuit)
                 {
                     VarianteNuit(i);
@@ -920,7 +950,7 @@ namespace BlightedHorizon
                 Log(p + " t=" + Time.realtimeSinceStartup.ToString("0.0") + " fps=" + (1f / Mathf.Max(0.0001f, Time.smoothDeltaTime)).ToString("0.0")
                     + " cam=" + where + " heure=" + (DayNightCycle.Instance != null ? DayNightCycle.Instance.Hours.ToString("0.0") : "?")
                     + " arcade=" + Arcade.Outlines + " " + RenderStats.Log());
-                if (interieur >= 0 && i + 1 < count) PlaceInterieur(interieur + i + 1);
+                if (interieur >= 0 && i + 1 < count && MesuresAudit.Quoi == null) PlaceInterieur(interieur + i + 1);
                 float t1 = Time.realtimeSinceStartup;
                 while (Time.realtimeSinceStartup - t1 < dt) yield return null;
             }

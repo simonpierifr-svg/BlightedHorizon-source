@@ -22,6 +22,22 @@ namespace BlightedHorizon
 
 		public float startThirst = 60f;
 
+		[Header("Nage (mètres et mètres par seconde)")]
+		public float swimSpeed = 1.5f;
+
+		public float swimSprint = 2.7f;
+
+		public float swimVertical = 1.4f;
+
+		[Tooltip("Hauteur des yeux au-dessus de l'eau en surface.")]
+		public float swimEye = 0.16f;
+
+		[Tooltip("Profondeur d'eau à partir de laquelle on nage.")]
+		public float swimDepth = 1.3f;
+
+		[Tooltip("Hauteur maximale d'un quai qu'on peut escalader depuis l'eau, au-dessus des pieds.")]
+		public float swimClimb = 2.3f;
+
 		[Header("Bruit : portée en mètres")]
 		public float noiseCrouch = 2f;
 

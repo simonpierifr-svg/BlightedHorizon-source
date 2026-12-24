@@ -61,7 +61,7 @@ namespace BlightedHorizon.EditorTools
 
 		void OnPreprocessTexture()
 		{
-			if (!(InProps(assetPath) && FbxFolder(assetPath)) && !InWeapons(assetPath) && !NewFacade(assetPath)) return;
+			if (!(InProps(assetPath) && FbxFolder(assetPath)) && !InWeapons(assetPath) && !NewFacade(assetPath) && !assetPath.Contains("/Resources/Characters/civil_")) return;
 			var ti = (TextureImporter)assetImporter;
 			string n = System.IO.Path.GetFileNameWithoutExtension(assetPath);
 			ti.mipmapEnabled = true;
@@ -83,6 +83,14 @@ namespace BlightedHorizon.EditorTools
 			{
 				ti.textureType = TextureImporterType.Default;
 				ti.sRGBTexture = true;
+				if (n.EndsWith("_diff_decoupe_hd") || n.EndsWith("_diff_hd") && assetPath.EndsWith(".png") && (n.StartsWith("grass_") || n.StartsWith("shrub_") || n.StartsWith("weed_")))
+				{
+					// plantes découpées : la surface couverte reste la même au loin, sinon les brins disparaissent
+					ti.alphaIsTransparency = true;
+					ti.alphaSource = TextureImporterAlphaSource.FromInput;
+					ti.mipMapsPreserveCoverage = true;
+					ti.alphaTestReferenceValue = 0.5f;
+				}
 			}
 		}
 	}

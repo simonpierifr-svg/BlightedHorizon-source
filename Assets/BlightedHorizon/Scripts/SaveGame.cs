@@ -80,6 +80,7 @@ namespace BlightedHorizon
 			Data data = new Data
 			{
 				seed = i.seed.Value,
+				monde = i.monde.Value,
 				day = i2.cycle.day,
 				time = i2.cycle.time,
 				nights = i.nights.Value,
@@ -288,6 +289,7 @@ namespace BlightedHorizon
 		public static int Wipe()
 		{
 			pending = null;
+			Quetes.Effacer();
 			Wiped = true;
 			int num = 0;
 			if (Directory.Exists(Root))

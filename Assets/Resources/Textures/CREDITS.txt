@@ -31,3 +31,8 @@ ambientCG (CC0 1.0, https://ambientcg.com) — plafonds et murs intérieurs :
 - I_plafond_platre : PaintedPlaster017
 - I_dalles_plafond : OfficeCeiling001
 - I_peint_vert : PaintedPlaster012
+
+Poly Haven (CC0 1.0, https://polyhaven.com/textures) :
+- Sols T_prairie « forrest_ground_01 », T_forest « forest_leaves_02 », T_leaves « forest_leaves_03 », T_rock « rock_face_03 », T_snow « snow_03 »
+- Tôles M_metal, M_peint_* « rusty_metal_sheet » (peinture recolorée par code), M_rouille « rust_coarse_01 », conteneurs M_cont_* « rusty_painted_metal »
+- W_bardage « weathered_plank_siding », W_bardage_use « weathered_brown_planks », R_bardeaux « grey_roof_01 », R_tuiles_mousse « roof_07 »

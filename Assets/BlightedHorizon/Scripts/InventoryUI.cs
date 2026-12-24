@@ -84,6 +84,14 @@ namespace BlightedHorizon
 
 		private TMP_Text infoDesc;
 
+		// manette : ce que font les boutons sur la case visée
+		private TMP_Text padHelp;
+
+		private SlotView hovered;
+
+		// le joueur a choisi lui-même la case de la barre avec L1 / R1 depuis l'ouverture du sac
+		private bool handChosen;
+
 		private TMP_Text contTitle;
 
 		private TMP_Text queueText;
@@ -579,6 +587,8 @@ namespace BlightedHorizon
 			}
 			panel = UI.Panel(root, "Fenêtre", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.02f, 0.03f, 0.035f, 0.72f));
 			panel.gameObject.AddComponent<DropZone>().ui = this;
+			// le fond couvre tout l'écran : il passe derrière la barre rapide, sinon elle ne reçoit ni curseur ni clic
+			panel.SetAsFirstSibling();
 			RectTransform rectTransform = (bagRoot = UI.Rect(panel, "Sac", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-700f, 360f), new Vector2(num, 560f)));
 			rectTransform.pivot = TL;
 			rectTransform.anchoredPosition = new Vector2(-700f, 380f);
@@ -591,14 +601,15 @@ namespace BlightedHorizon
 			infoName = UI.Label(infoRoot, "Nom", "", 26f, UI.Ink, new Vector2(16f, -12f), new Vector2(num - 32f, 34f));
 			RectTransform rectTransform2 = UI.Rect(panel, "Équipement", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(92f, 540f));
 			rectTransform2.pivot = TL;
-			rectTransform2.anchoredPosition = new Vector2(-136f, 380f);
+			rectTransform2.anchoredPosition = new Vector2(-90f, 380f);
 			UI.Label(rectTransform2, "Titre", "<b>PORTÉ</b>", 22f, UI.Ink, new Vector2(0f, 0f), new Vector2(132f, 40f));
 			for (int k = 0; k < 5; k++)
 			{
 				playerSlots[30 + k] = SlotView.Make(this, rectTransform2, new Vector2(0f, -48f - (float)k * 100f), 92f, Owner.Player, 30 + k, Items.WearSlots[k]);
 			}
-			protectionLabel = UI.Label(rectTransform2, "Protection", "", 16f, UI.Mute, new Vector2(-20f, -548f), new Vector2(152f, 90f));
+			protectionLabel = UI.Label(rectTransform2, "Protection", "", 16f, UI.Mute, new Vector2(0f, -548f), new Vector2(110f, 90f));
 			infoDesc = UI.Label(infoRoot, "Texte", "", 19f, UI.Mute, new Vector2(16f, -50f), new Vector2(num - 32f, 76f));
+			padHelp = UI.Label(infoRoot, "Aide manette", "", 20f, UI.Ink, new Vector2(0f, -142f), new Vector2(num, 60f));
 			BuildCrafting();
 			BuildContainer();
 			queueText = UI.Label(root, "File", "", 20f, UI.Ink, new Vector2(0f, 0f), new Vector2(520f, 80f), TextAlignmentOptions.BottomRight);
@@ -734,6 +745,7 @@ namespace BlightedHorizon
 				IsOpen = true;
 				panel.gameObject.SetActive(value: true);
 				dirty = (craftDirty = true);
+				handChosen = false;
 				Hover(null);
 				Cursor.lockState = CursorLockMode.None;
 				Cursor.visible = true;
@@ -831,6 +843,10 @@ namespace BlightedHorizon
 			if (from.owner == Owner.Player && to.owner == Owner.Player)
 			{
 				me.Move(from.index, to.index);
+				if (to.index >= 24 && to.index < 30 && GameInput.UsingPad)
+				{
+					me.selected = to.index - 24;
+				}
 			}
 			else if (from.owner == Owner.Player && to.owner == Owner.Container)
 			{
@@ -908,6 +924,151 @@ namespace BlightedHorizon
 			dirty = true;
 		}
 
+		private static bool Holdable(ItemDef d)
+		{
+			return d != null && d.kind != ItemKind.Resource && d.kind != ItemKind.Ammo && d.kind != ItemKind.Wear;
+		}
+
+		/// <summary>Un seul appui (CROIX, ou double clic à la souris) : l'objet va dans la main.</summary>
+		public void Use(SlotView s)
+		{
+			PlayerInventory me = Me;
+			if (me == null)
+			{
+				return;
+			}
+			ItemStack st = StackOf(s);
+			bool belt = s.owner == Owner.Player && s.index >= 24 && s.index < 30;
+			// un coffre est ouvert : l'appui fait passer l'objet d'un côté à l'autre
+			if (s.owner == Owner.Container || (container != null && container.CanPut))
+			{
+				if (!st.IsEmpty)
+				{
+					QuickMove(s);
+				}
+				return;
+			}
+			if (belt)
+			{
+				me.selected = s.index - 24;
+				handChosen = true;
+			}
+			else if (st.IsEmpty)
+			{
+				return;
+			}
+			else if (s.index >= 30 || st.Def.kind == ItemKind.Wear)
+			{
+				QuickMove(s);
+			}
+			else if (!Holdable(st.Def))
+			{
+				infoDesc.text = "Cet objet ne se tient pas en main.";
+				return;
+			}
+			else
+			{
+				int to = me.selected;
+				if (!handChosen && !me.inv.slots[24 + to].IsEmpty)
+				{
+					for (int i = 0; i < 6; i++)
+					{
+						if (me.inv.slots[24 + i].IsEmpty)
+						{
+							to = i;
+							break;
+						}
+					}
+				}
+				me.Move(s.index, 24 + to);
+				me.selected = to;
+			}
+			if (GameAudio.I != null)
+			{
+				GameAudio.I.Play2D("Pickup", 0.3f);
+			}
+			GameInput.Rumble(0.1f, 0.25f, 0.06f);
+			dirty = true;
+			Hover(s);
+		}
+
+		/// <summary>Case où poser le curseur de la manette à l'ouverture : le premier objet qui se tient en main.</summary>
+		public bool PadStart(out Vector2 screen)
+		{
+			screen = Vector2.zero;
+			PlayerInventory me = Me;
+			if (!IsOpen || me == null || Trading)
+			{
+				return false;
+			}
+			SlotView best = playerSlots[0];
+			if (container != null)
+			{
+				for (int i = contSlots.Count - 1; i >= 0; i--)
+				{
+					if (i < container.View.slots.Length && !container.View.slots[i].IsEmpty)
+					{
+						best = contSlots[i];
+					}
+				}
+			}
+			else
+			{
+				for (int j = 0; j < 24; j++)
+				{
+					if (Holdable(me.inv.slots[j].Def))
+					{
+						best = playerSlots[j];
+						break;
+					}
+				}
+			}
+			RectTransform rt = (RectTransform)best.transform;
+			screen = RectTransformUtility.WorldToScreenPoint(null, rt.TransformPoint(rt.rect.center));
+			return true;
+		}
+
+		private void PadHelp()
+		{
+			if (!GameInput.UsingPad || !IsOpen)
+			{
+				padHelp.text = "";
+				return;
+			}
+			string K(string b, string t) => "<color=#F2C43D><b>" + b + "</b></color> " + t + "    ";
+			ItemStack st = hovered != null ? StackOf(hovered) : default;
+			string text = "";
+			if (hovered != null && !st.IsEmpty)
+			{
+				bool belt = hovered.owner == Owner.Player && hovered.index >= 24 && hovered.index < 30, worn = hovered.owner == Owner.Player && hovered.index >= 30;
+				if (hovered.owner == Owner.Container)
+				{
+					text = K(GameInput.South, "Prendre");
+				}
+				else if (container != null && container.CanPut)
+				{
+					text = K(GameInput.South, "Mettre dans le coffre");
+				}
+				else if (worn)
+				{
+					text = K(GameInput.South, "Enlever");
+				}
+				else if (st.Def.kind == ItemKind.Wear)
+				{
+					text = K(GameInput.South, "Porter");
+				}
+				else if (Holdable(st.Def))
+				{
+					text = K(GameInput.South, "Prendre en main") + (belt ? K(GameInput.West, "Ranger dans le sac") : "");
+				}
+				if (hovered.owner == Owner.Player)
+				{
+					text += K(GameInput.North, "Jeter");
+				}
+			}
+			padHelp.text = text + "\n" + K(GameInput.LB + " / " + GameInput.RB, "Choisir la case en main") + K(GameInput.East, "Fermer");
+		}
+
 		public void Drop(SlotView s)
 		{
 			PlayerInventory me = Me;
@@ -969,11 +1130,17 @@ namespace BlightedHorizon
 
 		public void DropOn(SlotView target)
 		{
-			if (dragging != null && target != null)
+			SlotView from = dragging;
+			if (from != null && target != null)
 			{
-				Move(dragging, target);
+				Move(from, target);
 			}
 			EndDrag();
+			// le stick a bougé un peu pendant l'appui : c'était un simple appui, pas un déplacement
+			if (from != null && from == target && GameInput.UsingPad)
+			{
+				Use(target);
+			}
 		}
 
 		public void DropOutside(Vector2 screen)
@@ -995,13 +1162,22 @@ namespace BlightedHorizon
 			}
 		}
 
+		public void Unhover(SlotView s)
+		{
+			if (hovered == s)
+			{
+				hovered = null;
+			}
+		}
+
 		public void Hover(SlotView s)
 		{
+			hovered = s;
 			ItemStack itemStack = ((s != null) ? StackOf(s) : default(ItemStack));
 			if (itemStack.IsEmpty)
 			{
 				infoName.text = "<color=#9AA6A2>Survole un objet</color>";
-				infoDesc.text = "Glisse pour ranger · clic droit pour déplacer vite · glisse hors de la fenêtre pour jeter au sol.";
+				infoDesc.text = GameInput.UsingPad ? "Croix directionnelle : passer d'une case à l'autre." : "Double clic pour prendre en main · clic droit pour déplacer vite · glisse pour ranger, ou hors de la fenêtre pour jeter.";
 				return;
 			}
 			ItemDef def = itemStack.Def;
@@ -1051,6 +1227,27 @@ namespace BlightedHorizon
 					Close();
 				}
 			}
+			if (IsOpen && !Typing && !Trading && GameInput.UsingPad && GameInput.Pad != null)
+			{
+				int step = (GameInput.Pad.rightShoulder.wasPressedThisFrame ? 1 : 0) - (GameInput.Pad.leftShoulder.wasPressedThisFrame ? 1 : 0);
+				if (step != 0)
+				{
+					me.selected = (me.selected + step + 6) % 6;
+					handChosen = true;
+					dirty = true;
+				}
+				if (GameInput.Pad.buttonWest.wasPressedThisFrame && hovered != null && !Dragging)
+				{
+					QuickMove(hovered);
+					dirty = true;
+				}
+				if (GameInput.Pad.buttonNorth.wasPressedThisFrame && hovered != null && !Dragging)
+				{
+					Drop(hovered);
+					dirty = true;
+				}
+			}
+			PadHelp();
 			if (container != null && (!container.Valid || Vector3.Distance(container.Position, me.transform.position) > 4.5f))
 			{
 				Close();

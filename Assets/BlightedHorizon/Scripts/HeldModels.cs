@@ -94,6 +94,45 @@ namespace BlightedHorizon
 				{
 					num = Mathf.Min(num, 0.3f);
 				}
+				if (id == "bandage")
+				{
+					// la bande déroulée du modèle posé au sol traverserait la paume : en main, le rouleau seul
+					num = 0.066f;
+					foreach (MeshFilter mf in gameObject.GetComponentsInChildren<MeshFilter>())
+					{
+						if (mf.sharedMesh != null && mf.sharedMesh.subMeshCount > 1)
+						{
+							Mesh roll = Object.Instantiate(mf.sharedMesh);
+							roll.SetTriangles(System.Array.Empty<int>(), 0);
+							int[] used = roll.triangles;
+							Vector3[] v = roll.vertices;
+							Bounds tight = new Bounds(v[used[0]], Vector3.zero);
+							foreach (int k in used)
+							{
+								tight.Encapsulate(v[k]);
+							}
+							roll.bounds = tight;
+							mf.sharedMesh = roll;
+							// gaze écrue, à peine salie : le blanc pur du modèle éblouissait dans la main
+							Material gaze = Mats.Lit(new Color(0.5f, 0.45f, 0.36f), 0.08f);
+							if (mf.TryGetComponent(out MeshRenderer mr))
+							{
+								Material[] ms = mr.sharedMaterials;
+								if (ms.Length > 1 && ms[1] != null && ms[1].HasProperty("_NormalMap") && ms[1].GetTexture("_NormalMap") != null)
+								{
+									gaze.SetTexture("_NormalMap", ms[1].GetTexture("_NormalMap"));
+									gaze.EnableKeyword("_NORMALMAP");
+									gaze.EnableKeyword("_NORMALMAP_TANGENT_SPACE");
+								}
+								for (int m = 0; m < ms.Length; m++)
+								{
+									ms[m] = gaze;
+								}
+								mr.sharedMaterials = ms;
+							}
+						}
+					}
+				}
 				if (id == "molotov")
 				{
 					ParticleSystem particleSystem = Gore.Fire(gameObject.transform, new Vector3(0f, vector.y * 0.97f, 0f));

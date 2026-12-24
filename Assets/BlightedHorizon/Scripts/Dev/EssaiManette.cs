@@ -169,6 +169,405 @@ namespace BlightedHorizon
             InputSystem.RemoveDevice(pad);
         }
 
+        /// <summary>-essai-mort : mourir puis réapparaître uniquement à la manette, sans lit puis avec un sac de couchage.</summary>
+        /// <summary>-essai-sac : prendre un outil en main, le changer de case, le ranger, le jeter et se servir dans un coffre, à la manette.</summary>
+        public static IEnumerator Sac(Action<string> journal, string dir)
+        {
+            log = journal;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            if (SystemInfo.graphicsDeviceName.Contains("llvmpipe")) { Alleger(); OnDemandRendering.renderFrameInterval = 1; }
+            pad = (Gamepad)InputSystem.AddDevice("DualShockGamepad");
+            pad.MakeCurrent();
+            var pc = GameManager.I.LocalPlayer;
+            var me = pc.Inventory;
+            for (int i = 0; i < 35; i++) me.inv.slots[i] = default;
+            me.inv.slots[2] = ItemStack.Of("bois", 50);
+            me.inv.slots[9] = ItemStack.Of("hachette", 1);
+            me.inv.slots[15] = ItemStack.Of("pioche", 1);
+            me.inv.slots[24] = ItemStack.Of("caillou", 1);
+            me.inv.Notify();
+            me.selected = 0;
+            string Main() => me.Held.IsEmpty ? "rien" : me.Held.id;
+            Vector2 Curseur() => InputSystem.GetDevice("VirtualMouse") is Mouse m ? m.position.ReadValue() : Vector2.zero;
+            bool Sur(string nom)
+            {
+                var o = GameObject.Find(nom); if (o == null) return false;
+                var r = (RectTransform)o.transform;
+                return Vector2.Distance(RectTransformUtility.WorldToScreenPoint(null, r.TransformPoint(r.rect.center)), Curseur()) < 12f;
+            }
+            yield return Attendre(1f);
+            yield return Appui(pad.dpad.up);
+            yield return Attendre(0.8f);
+            Note("HAUT ouvre le sac", InventoryUI.I.IsOpen);
+            Note("le curseur se pose sur le premier outil", Sur("Case 9"), Curseur().ToString());
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "sac_1_ouvert.png")); yield return Attendre(0.5f);
+            yield return Appui(pad.buttonSouth);
+            yield return Attendre(0.6f);
+            Note("un appui sur CROIX met la hachette en main", Main() == "hachette", Main() + ", case " + (me.selected + 1));
+            Note("la pierre reste dans la barre", me.inv.slots[24].id == "caillou");
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "sac_2_en_main.png")); yield return Attendre(0.5f);
+            yield return Appui(pad.rightShoulder); yield return Appui(pad.rightShoulder);
+            Note("R1 choisit la case dans le sac", me.selected == 3, "case " + (me.selected + 1));
+            yield return Appui(pad.dpad.down);
+            yield return Attendre(0.4f);
+            Note("croix directionnelle BAS : case du dessous", Sur("Case 15"), Curseur().ToString());
+            yield return Appui(pad.buttonSouth);
+            yield return Attendre(0.6f);
+            Note("CROIX met la pioche dans la case choisie", me.inv.slots[27].id == "pioche" && Main() == "pioche", Main() + ", case " + (me.selected + 1));
+            yield return Appui(pad.buttonEast);
+            yield return Attendre(0.6f);
+            Note("ROND ferme le sac", !InventoryUI.I.IsOpen);
+            Note("la pioche est bien dans la main", Main() == "pioche");
+            // jeter et ressource
+            yield return Appui(pad.dpad.up);
+            yield return Attendre(0.8f);
+            yield return Vers("Case 2");
+            yield return Appui(pad.buttonSouth);
+            yield return Attendre(0.4f);
+            Note("le bois ne va pas dans la main", me.inv.slots[2].id == "bois");
+            yield return Appui(pad.buttonNorth);
+            yield return Attendre(0.6f);
+            Note("TRIANGLE jette la pile visée", me.inv.slots[2].IsEmpty);
+            yield return Vers("Case 27");
+            yield return Appui(pad.buttonWest);
+            yield return Attendre(0.6f);
+            Note("CARRÉ range la pioche dans le sac", me.inv.slots[27].IsEmpty && me.inv.Count("pioche") == 1);
+            yield return Appui(pad.buttonEast);
+            yield return Attendre(0.4f);
+            // coffre
+            Vector3 pos = pc.transform.position + pc.transform.forward * 1.6f;
+            NetBoot.I.SpawnDeployable("coffre", pos, 0f, "", pc.OwnerClientId);
+            yield return Attendre(1f);
+            Deployable coffre = null;
+            foreach (var d in Deployable.All) if (d.Kind == "coffre" && Vector3.Distance(d.transform.position, pos) < 3f) coffre = d;
+            Note("coffre posé", coffre != null);
+            if (coffre != null)
+            {
+                InventoryUI.I.OpenContainer(coffre);
+                yield return Attendre(0.8f);
+                int libre = -1; for (int i = 0; i < 24; i++) if (me.inv.slots[i].id == "pioche") libre = i;
+                yield return Vers("Case " + libre);
+                yield return Appui(pad.buttonSouth);
+                yield return Attendre(0.8f);
+                Note("coffre ouvert : CROIX y met l'objet", me.inv.Count("pioche") == 0 && coffre.View.Count("pioche") == 1);
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, "sac_3_coffre.png")); yield return Attendre(0.5f);
+                yield return Appui(pad.buttonEast);
+            }
+            File.WriteAllLines(Path.Combine(dir, "manette.txt"), lignes);
+        }
+
+        // un endroit de la côte d'où l'eau devient profonde tout droit, loin des quais et des plateformes
+        static bool Rive(WorldGenerator w, out Vector3 bord, out float cap)
+        {
+            var rng = new System.Random(3);
+            for (int i = 0; i < 40000; i++)
+            {
+                float x = (float)(rng.NextDouble() * 2 - 1) * 950f, z = (float)(rng.NextDouble() * 2 - 1) * 950f, h = w.HeightAt(x, z);
+                if (h < 0.3f || h > 0.7f) continue;
+                bool loin = true;
+                foreach (Poi q in w.Pois) if (Vector2.Distance(new Vector2(q.position.x, q.position.z), new Vector2(x, z)) < q.radius + 60f) { loin = false; break; }
+                if (!loin) continue;
+                float a = (float)rng.NextDouble() * 360f;
+                Vector3 d = Quaternion.Euler(0f, a, 0f) * Vector3.forward;
+                float h8 = w.HeightAt(x + d.x * 10f, z + d.z * 10f), h20 = w.HeightAt(x + d.x * 22f, z + d.z * 22f), h40 = w.HeightAt(x + d.x * 45f, z + d.z * 45f), av = w.HeightAt(x - d.x * 5f, z - d.z * 5f);
+                if (h8 < -1.6f && h8 > -5f && h20 < -5f && h40 < -7f && av > 0.5f && av < 3f) { bord = new Vector3(x, h, z); cap = a; return true; }
+            }
+            bord = Vector3.zero; cap = 0f; return false;
+        }
+
+        // photo d'un instant précis de la brassée : le temps est figé, on règle le geste, on laisse l'image se calculer
+        static IEnumerator Pose(string fichier, Action regler, float tangage)
+        {
+            var pc = GameManager.I.LocalPlayer;
+            float avant = Time.timeScale; bool l = leger; int inter = OnDemandRendering.renderFrameInterval;
+            Time.timeScale = 0f; leger = false; OnDemandRendering.renderFrameInterval = 1;
+            if (Camera.main != null) Camera.main.farClipPlane = 1200f;
+            pc.SetLook(pc.Yaw, tangage);
+            regler?.Invoke();
+            for (int i = 0; i < 5; i++) yield return null;
+            ScreenCapture.CaptureScreenshot(fichier);
+            for (int i = 0; i < 2; i++) yield return null;
+            Time.timeScale = avant; leger = l; OnDemandRendering.renderFrameInterval = inter;
+        }
+
+        /// <summary>-essai-gens : va voir chaque habitant, prend une quête, la rend, lit un document et regarde un corps.</summary>
+        public static IEnumerator Gens(Action<string> journal, string dir)
+        {
+            log = journal;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            pad = (Gamepad)InputSystem.AddDevice("DualShockGamepad");
+            pad.MakeCurrent();
+            var pc = GameManager.I.LocalPlayer;
+            var sac = pc.Inventory;
+            Quetes.Effacer();
+            IEnumerator Face(Transform t, float recul, float haut)
+            {
+                Vector3 v = t.forward * recul, p = t.position + v;
+                for (int i = 0; i < 12; i++)
+                {
+                    p = t.position + Quaternion.Euler(0f, (i + 1) / 2 * (i % 2 == 0 ? 30f : -30f), 0f) * v; p.y = Habitants.Sol(p);
+                    if (!Physics.CheckCapsule(p + Vector3.up * 0.6f, p + Vector3.up * 1.6f, 0.32f, ~0, QueryTriggerInteraction.Ignore) && !Physics.Linecast(p + Vector3.up * 1.6f, t.position + Vector3.up * haut + (p - t.position).normalized * 0.45f)) break;
+                }
+                pc.Teleport(p + Vector3.up * 0.1f);
+                yield return Attendre(6f);
+                Vector3 d = t.position + Vector3.up * haut - Camera.main.transform.position;
+                pc.SetLook(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg);
+                yield return Attendre(6f);
+            }
+            IEnumerator Photo(string nom) { ScreenCapture.CaptureScreenshot(Path.Combine(dir, "gens_" + nom + ".png")); yield return Attendre(1f); }
+            int n = 0;
+            foreach (string id in Environment.GetEnvironmentVariable("BH_DOCUMENT") != null ? new[] { "camp_a" } : new[] { "marthe", "camp_a", "idris", "nomades_1", "solene", "yann" })
+            {
+                Habitant h = Habitants.Celui(id);
+                Note("habitant présent : " + id, h != null);
+                if (h == null) continue;
+                yield return Face(h.transform, 1.9f, 1.4f);
+                yield return Photo(n++ + "_" + id);
+                if (id != "marthe" && id != "camp_a") continue;
+                yield return Appui(pad.buttonWest, 0.6f);
+                yield return Attendre(2f);
+                Note("CARRÉ parle à " + h.nom, Habitants.Courant == h);
+                yield return Photo(n++ + "_" + id + "_parle");
+                if (id != "marthe") continue;
+                Quete q = Quetes.Trouver("m1");
+                yield return Appui(pad.buttonWest, 0.6f);
+                yield return Attendre(1.5f);
+                Note("CARRÉ accepte la quête", Quetes.Active(q));
+                Note("pas de récompense sans le bois", !Quetes.Remplie(q));
+                sac.Give("bois", 60);
+                yield return Attendre(1.5f);
+                Note("60 bois : quête remplie", Quetes.Remplie(q), Quetes.Avancement(q) + " / " + q.nombre);
+                int b0 = sac.inv.Count("bandage");
+                for (int i = 0; i < 2 && !Quetes.Faite(q); i++) { yield return Appui(pad.buttonWest, 0.6f); yield return Attendre(1.5f); }
+                Note("CARRÉ rend la quête", Quetes.Faite(q));
+                Note("récompense reçue, bois donné", sac.inv.Count("bandage") == b0 + 3 && sac.inv.Count("bois") < 60, "bandages " + b0 + " → " + sac.inv.Count("bandage"));
+                yield return Photo(n++ + "_" + id + "_merci");
+                Note("quête suivante proposée", Quetes.Suivante("marthe") == Quetes.Trouver("m2"));
+            }
+            var docs = UnityEngine.Object.FindObjectsByType<Document>(FindObjectsSortMode.None);
+            Note("documents posés", docs.Length >= 5, docs.Length.ToString());
+            if (docs.Length > 0)
+            {
+                yield return Face(docs[0].transform, 1.2f, 0.06f);
+                yield return Photo(n++ + "_document");
+                yield return Appui(pad.buttonWest, 0.6f);
+                yield return Attendre(2f);
+                Note("CARRÉ ouvre le document", Documents.Ouvert);
+                yield return Photo(n++ + "_document_lu");
+                yield return Appui(pad.buttonWest, 0.6f);
+                yield return Attendre(2f);
+                Note("CARRÉ repose le document", !Documents.Ouvert);
+            }
+            File.WriteAllLines(Path.Combine(dir, "manette.txt"), lignes);
+            InputSystem.RemoveDevice(pad);
+        }
+
+        /// <summary>-essai-nage : entre dans la mer à la manette, nage, plonge, remonte, grimpe sur un quai et ressort.</summary>
+        public static IEnumerator Nage(Action<string> journal, string dir)
+        {
+            log = journal;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            bool serveur = SystemInfo.graphicsDeviceName.Contains("llvmpipe");
+            if (serveur) Alleger();
+            pad = (Gamepad)InputSystem.AddDevice("DualShockGamepad");
+            pad.MakeCurrent();
+            var pc = GameManager.I.LocalPlayer;
+            var st = pc.GetComponent<PlayerStats>();
+            var w = GameManager.I.world;
+            var cfg = GameManager.I.settings;
+            st.invincible = false; st.stamina = 100f;
+            if (!Rive(w, out Vector3 bord, out float cap)) { Note("rive trouvée", false); yield break; }
+            log("rive " + bord + " cap " + cap.ToString("F0"));
+            Vector3 large = Quaternion.Euler(0f, cap, 0f) * Vector3.forward;
+            pc.Teleport(bord + Vector3.up * 0.2f);
+            pc.SetLook(cap, 5f);
+            yield return Attendre(2f);
+
+            // 1. entrer à pied, stick en avant : l'eau freine puis porte
+            float t0 = Time.time, reel = Time.realtimeSinceStartup, yeux = float.NaN, saut = 0f, dernier = Camera.main.transform.position.y; Vector3 p0;
+            Envoyer((pad.leftStick, new Vector2(0f, 1f)));
+            while (!pc.Swimming && Time.realtimeSinceStartup - reel < 90f)
+            {
+                yield return null;
+                saut = Mathf.Max(saut, Mathf.Abs(Camera.main.transform.position.y - dernier) - 3f * Time.deltaTime); dernier = Camera.main.transform.position.y;
+            }
+            Note("entrer dans la mer à pied fait nager", pc.Swimming, "sol à " + w.HeightAt(pc.transform.position.x, pc.transform.position.z).ToString("F2") + " m, " + (Time.time - t0).ToString("F1") + " s");
+            for (int i = 0; i < 3; i++) { yield return null; saut = Mathf.Max(saut, Mathf.Abs(Camera.main.transform.position.y - dernier) - 3f * Time.deltaTime); dernier = Camera.main.transform.position.y; }
+            Note("la vue ne saute pas en se mettant à nager", saut < 0.12f, saut.ToString("F2") + " m");
+
+            // 2. nager droit devant
+            t0 = Time.time; while (Time.time - t0 < 3f) yield return Attendre(0.1f);
+            p0 = pc.transform.position; t0 = Time.time; float haut = -9f, bas = 9f;
+            while (Time.time - t0 < 6f) { yield return Attendre(0.05f); yeux = Camera.main.transform.position.y - pc.Swim.water; haut = Mathf.Max(haut, yeux); bas = Mathf.Min(bas, yeux); }
+            Vector3 fait = pc.transform.position - p0; fait.y = 0f;
+            float v = fait.magnitude / (Time.time - t0);
+            Note("nage normale", v > 1.1f && v < 1.9f, v.ToString("F2") + " m/s");
+            Note("les yeux restent juste au-dessus de l'eau", bas > -0.05f && haut < 0.4f, bas.ToString("F2") + " à " + haut.ToString("F2") + " m");
+            Note("l'objet tenu est rangé", GameObject.Find("Bras réalistes") != null && pc.Swimming);
+            yield return Pose(Path.Combine(dir, "nage_1_brasse_tendue.png"), () => { pc.Swim.phase = 4f; pc.Swim.power = 1f; pc.Swim.crawl = 0f; }, 8f);
+            yield return Pose(Path.Combine(dir, "nage_2_brasse_ouverte.png"), () => { pc.Swim.phase = 4.34f; pc.Swim.power = 1f; pc.Swim.crawl = 0f; }, 12f);
+            yield return Pose(Path.Combine(dir, "nage_3_brasse_ramenee.png"), () => { pc.Swim.phase = 4.6f; pc.Swim.power = 1f; pc.Swim.crawl = 0f; }, 15f);
+
+            // 3. nage rapide
+            float e0 = st.stamina;
+            yield return Appui(pad.leftStickButton);
+            Envoyer((pad.leftStick, new Vector2(0f, 1f)));
+            t0 = Time.time; while (Time.time - t0 < 1.5f) yield return Attendre(0.05f);
+            p0 = pc.transform.position; t0 = Time.time;
+            while (Time.time - t0 < 4f) yield return Attendre(0.05f);
+            fait = pc.transform.position - p0; fait.y = 0f; v = fait.magnitude / (Time.time - t0);
+            Note("L3 fait nager vite", v > 2.1f && v < 3.2f, v.ToString("F2") + " m/s");
+            Note("nager vite fatigue", st.stamina < e0 - 15f, e0.ToString("F0") + " → " + st.stamina.ToString("F0"));
+            yield return Pose(Path.Combine(dir, "nage_4_crawl.png"), () => { pc.Swim.phase = 6.05f; pc.Swim.power = 1f; pc.Swim.crawl = 1f; }, 6f);
+            yield return Pose(Path.Combine(dir, "nage_5_crawl_retour.png"), () => { pc.Swim.phase = 6.3f; pc.Swim.power = 1f; pc.Swim.crawl = 1f; }, 6f);
+            Envoyer((pad.leftStick, Vector2.zero));
+            t0 = Time.time; while (Time.time - t0 < 2.5f) yield return Attendre(0.05f);
+            p0 = pc.transform.position; t0 = Time.time; while (Time.time - t0 < 2f) yield return Attendre(0.05f);
+            Note("stick lâché : on s'arrête et on flotte", pc.Swimming && !pc.HeadUnderwater && Vector3.Distance(p0, pc.transform.position) < 0.8f, Vector3.Distance(p0, pc.transform.position).ToString("F2") + " m de dérive");
+            yield return Pose(Path.Combine(dir, "nage_6_sur_place.png"), null, 20f);
+
+            // 4. plonger avec ROND, puis remonter avec CROIX
+            st.oxygen = st.OxygenMax;
+            Envoyer((pad.buttonEast, 1f));
+            t0 = Time.time; while (Time.time - t0 < 3f) yield return Attendre(0.05f);
+            Envoyer((pad.buttonEast, 0f));
+            float prof = pc.Swim.water - Camera.main.transform.position.y;
+            Note("ROND fait plonger", pc.HeadUnderwater && prof > 1.8f, prof.ToString("F1") + " m sous l'eau");
+            Note("l'air baisse sous l'eau", st.oxygen < st.OxygenMax - 1f, st.oxygen.ToString("F0") + " / " + st.OxygenMax.ToString("F0") + " s");
+            yield return Pose(Path.Combine(dir, "nage_7_sous_eau.png"), () => { pc.Swim.phase = 8.3f; pc.Swim.power = 1f; }, 10f);
+            Envoyer((pad.buttonSouth, 1f));
+            t0 = Time.time; while (pc.HeadUnderwater && Time.time - t0 < 8f) yield return Attendre(0.05f);
+            Envoyer((pad.buttonSouth, 0f));
+            Note("CROIX fait remonter à l'air", !pc.HeadUnderwater, (Time.time - t0).ToString("F1") + " s");
+            yield return Attendre(0.3f);    // sans cette pause, l'appui suivant repart avec CROIX encore enfoncé
+            // plonger en regardant vers le bas
+            pc.SetLook(cap, 60f);
+            Envoyer((pad.leftStick, new Vector2(0f, 1f)));
+            t0 = Time.time; while (Time.time - t0 < 3f) yield return Attendre(0.05f);
+            prof = pc.Swim.water - Camera.main.transform.position.y;
+            Note("nager en regardant vers le bas fait descendre", prof > 1.2f, prof.ToString("F1") + " m, nage " + pc.Swimming + " plongée " + pc.Swim.diving + " pieds " + pc.transform.position.y.ToString("F2") + " eau " + pc.Swim.water.ToString("F2") + " sol " + w.HeightAt(pc.transform.position.x, pc.transform.position.z).ToString("F2") + " vitesse " + pc.Swim.vel.ToString("F2") + " vue " + Camera.main.transform.eulerAngles.ToString("F0"));
+            pc.SetLook(cap, -55f);
+            t0 = Time.time; while (pc.HeadUnderwater && Time.time - t0 < 8f) yield return Attendre(0.05f);
+            Note("nager en regardant vers le haut fait remonter", !pc.HeadUnderwater, (Time.time - t0).ToString("F1") + " s");
+            Envoyer((pad.leftStick, Vector2.zero));
+            pc.SetLook(cap, 5f);
+
+            // 5. monter sur un quai mince, à 1 m au-dessus de l'eau
+            st.stamina = 100f;
+            t0 = Time.time; while (Time.time - t0 < 1.5f) yield return Attendre(0.05f);
+            Vector3 devant = pc.transform.position + large * 4.2f;
+            var quai = GameObject.CreatePrimitive(PrimitiveType.Cube); quai.name = "Quai d'essai";
+            quai.transform.SetPositionAndRotation(new Vector3(devant.x, 0.9f, devant.z), Quaternion.Euler(0f, cap, 0f)); quai.transform.localScale = new Vector3(5f, 0.2f, 5f);
+            Physics.SyncTransforms();
+            Envoyer((pad.leftStick, new Vector2(0f, 1f)));
+            t0 = Time.time; while (Time.time - t0 < 2.5f) yield return Attendre(0.05f);
+            Envoyer((pad.leftStick, new Vector2(0f, 1f)), (pad.buttonSouth, 1f));
+            t0 = Time.time; while (pc.Swimming && Time.time - t0 < 4f) yield return Attendre(0.05f);
+            Envoyer((pad.leftStick, Vector2.zero), (pad.buttonSouth, 0f));
+            t0 = Time.time; while (Time.time - t0 < 1.2f) yield return Attendre(0.05f);
+            Note("CROIX + avancer fait monter sur un quai", !pc.Swimming && pc.transform.position.y > 0.9f, "pieds à " + pc.transform.position.y.ToString("F2") + " m");
+            UnityEngine.Object.Destroy(quai);
+            yield return null;
+
+            // 6. tomber de haut dans l'eau profonde : on s'enfonce, sans dégâts
+            float vie = st.health = 100f;
+            Vector3 fond = bord + large * 40f;
+            pc.Teleport(new Vector3(fond.x, 12f, fond.z));
+            float mini = 9f; t0 = Time.time;
+            while (Time.time - t0 < 6f) { yield return Attendre(0.05f); mini = Mathf.Min(mini, Camera.main.transform.position.y); }
+            Note("tomber de 12 m dans l'eau ne blesse pas", st.health > vie - 1f, "vie " + st.health.ToString("F0") + ", descendu à " + mini.ToString("F1") + " m");
+            Note("après la chute on remonte tout seul", pc.Swimming && !pc.HeadUnderwater);
+
+            // 7. revenir à pied sur la plage
+            pc.Teleport(new Vector3(bord.x + large.x * 14f, 0f, bord.z + large.z * 14f));
+            pc.SetLook(cap + 180f, 5f);
+            st.stamina = 100f;
+            t0 = Time.time; while (Time.time - t0 < 1.5f) yield return Attendre(0.05f);
+            Envoyer((pad.leftStick, new Vector2(0f, 1f)));
+            t0 = Time.time; bool nage = false; int bascules = 0; bool etat = pc.Swimming;
+            while (Time.time - t0 < 22f && pc.transform.position.y < 0.2f) { yield return Attendre(0.05f); nage |= pc.Swimming; if (pc.Swimming != etat) { etat = pc.Swimming; bascules++; } }
+            Envoyer((pad.leftStick, Vector2.zero));
+            Note("revenir au bord : on reprend pied et on marche", nage && !pc.Swimming && pc.transform.position.y > 0f, "pieds à " + pc.transform.position.y.ToString("F2") + " m en " + (Time.time - t0).ToString("F1") + " s");
+            Note("pas d'hésitation entre nage et marche", bascules <= 2, bascules + " changements");
+            yield return Pose(Path.Combine(dir, "nage_8_plage.png"), null, 5f);
+            File.WriteAllLines(Path.Combine(dir, "manette.txt"), lignes);
+        }
+
+        public static IEnumerator Mort(Action<string> journal, string dir)
+        {
+            log = journal;
+            foreach (var g in Gamepad.all) Note("manette réelle vue par le jeu : " + g.displayName + " [" + g.GetType().Name + "]", true);
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            if (SystemInfo.graphicsDeviceName.Contains("llvmpipe")) { Alleger(); OnDemandRendering.renderFrameInterval = 1; }
+            pad = (Gamepad)InputSystem.AddDevice("DualShockGamepad");
+            pad.MakeCurrent();
+            var pc = GameManager.I.LocalPlayer;
+            var stats = pc.GetComponent<PlayerStats>();
+            stats.invincible = false;
+            for (int tour = 0; tour < 2; tour++)
+            {
+                bool lit = tour == 1;
+                string nom = lit ? "mort avec un sac de couchage : " : "mort sans lit : ";
+                Vector3 posLit = pc.transform.position + pc.transform.forward * 3f;
+                if (lit) { NetBoot.I.SpawnDeployable("sac_couchage", posLit, 0f, "", pc.OwnerClientId); yield return Attendre(1f); }
+                // on meurt en marchant, le stick encore poussé
+                Envoyer((pad.leftStick, new Vector2(0f, 1f)));
+                yield return Attendre(0.6f);
+                stats.health = 0f;
+                float t = Time.realtimeSinceStartup;
+                while (!stats.IsDead && Time.realtimeSinceStartup - t < 10f) yield return null;
+                Note(nom + "le personnage meurt", stats.IsDead, "cause " + stats.DeathReason);
+                Envoyer((pad.leftStick, Vector2.zero));
+                yield return Attendre(2f);
+                foreach (string b in new[] { "Côte", "Lit" })
+                {
+                    var o = GameObject.Find(b);
+                    if (o == null) { Note(nom + "bouton « " + b + " » caché", b == "Lit" && !lit); continue; }
+                    var r = (RectTransform)o.transform;
+                    float x = RectTransformUtility.WorldToScreenPoint(null, r.TransformPoint(r.rect.center)).x / Screen.width;
+                    Note(nom + "bouton « " + b + " » bien placé", !lit ? b == "Côte" && Mathf.Abs(x - 0.5f) < 0.01f : b == "Côte" ? x < 0.45f : x > 0.55f, (x * 100f).ToString("F0") + " % de la largeur");
+                }
+                Etat("Côte");
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, lit ? "mort_avec_lit.png" : "mort_sans_lit.png"));
+                yield return Attendre(0.8f);
+                Vector3 avant = pc.transform.position;
+                if (lit) yield return Appui(pad.dpad.right);
+                yield return Appui(pad.buttonSouth);
+                t = Time.realtimeSinceStartup;
+                while (stats.IsDead && Time.realtimeSinceStartup - t < 15f) yield return null;
+                Note(nom + "CROIX fait réapparaître", !stats.IsDead, (Time.realtimeSinceStartup - t).ToString("F1") + " s");
+                if (stats.IsDead) { Etat("Côte"); break; }
+                yield return Attendre(2.5f);
+                if (lit) Note(nom + "réapparition à côté du sac", Vector3.Distance(pc.transform.position, posLit) < 6f, Vector3.Distance(pc.transform.position, posLit).ToString("F1") + " m");
+                else Note(nom + "réapparition ailleurs, sur la côte", Vector3.Distance(pc.transform.position, avant) > 6f, Vector3.Distance(pc.transform.position, avant).ToString("F0") + " m plus loin");
+                Note(nom + "santé rendue, écran de mort fermé", stats.health > 90f && GameObject.Find("EcranMort") == null, "santé " + stats.health.ToString("F0"));
+                bool reste = false;
+                foreach (var g in UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Image>(FindObjectsSortMode.None)) reste |= g.enabled && g.name == "Pointeur";
+                Note(nom + "le curseur disparaît", !reste && Cursor.lockState == CursorLockMode.Locked);
+                // le bord de mer peut bloquer un sens : on essaie devant puis derrière
+                float fait = 0f;
+                foreach (float sens in new[] { 1f, -1f })
+                {
+                    Vector3 p = pc.transform.position;
+                    Envoyer((pad.leftStick, new Vector2(0f, sens)));
+                    yield return Attendre(1.5f);
+                    Envoyer((pad.leftStick, Vector2.zero));
+                    yield return Attendre(0.4f);
+                    fait = Mathf.Max(fait, Vector3.Distance(p, pc.transform.position));
+                }
+                Note(nom + "le stick gauche refait marcher", fait > 0.7f, fait.ToString("F1") + " m");
+                var inv = pc.Inventory;
+                int sel = inv.selected;
+                yield return Appui(pad.rightShoulder);
+                Note(nom + "R1 change d'objet", inv.selected == (sel + 1) % 6);
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, lit ? "retour_avec_lit.png" : "retour_sans_lit.png"));
+                yield return Attendre(0.8f);
+            }
+            File.WriteAllLines(Path.Combine(dir, "manette.txt"), lignes);
+            InputSystem.RemoveDevice(pad);
+            leger = false;
+        }
+
         public static IEnumerator Lancer(Action<string> journal, string dir)
         {
             log = journal;
