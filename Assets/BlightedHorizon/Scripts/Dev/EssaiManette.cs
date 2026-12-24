@@ -290,6 +290,78 @@ namespace BlightedHorizon
             Time.timeScale = avant; leger = l; OnDemandRendering.renderFrameInterval = inter;
         }
 
+        /// <summary>-essai-gens : va voir chaque habitant, prend une quête, la rend, lit un document et regarde un corps.</summary>
+        public static IEnumerator Gens(Action<string> journal, string dir)
+        {
+            log = journal;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            pad = (Gamepad)InputSystem.AddDevice("DualShockGamepad");
+            pad.MakeCurrent();
+            var pc = GameManager.I.LocalPlayer;
+            var sac = pc.Inventory;
+            Quetes.Effacer();
+            IEnumerator Face(Transform t, float recul, float haut)
+            {
+                Vector3 v = t.forward * recul, p = t.position + v;
+                for (int i = 0; i < 12; i++)
+                {
+                    p = t.position + Quaternion.Euler(0f, (i + 1) / 2 * (i % 2 == 0 ? 30f : -30f), 0f) * v; p.y = Habitants.Sol(p);
+                    if (!Physics.CheckCapsule(p + Vector3.up * 0.6f, p + Vector3.up * 1.6f, 0.32f, ~0, QueryTriggerInteraction.Ignore) && !Physics.Linecast(p + Vector3.up * 1.6f, t.position + Vector3.up * haut + (p - t.position).normalized * 0.45f)) break;
+                }
+                pc.Teleport(p + Vector3.up * 0.1f);
+                yield return Attendre(6f);
+                Vector3 d = t.position + Vector3.up * haut - Camera.main.transform.position;
+                pc.SetLook(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg);
+                yield return Attendre(6f);
+            }
+            IEnumerator Photo(string nom) { ScreenCapture.CaptureScreenshot(Path.Combine(dir, "gens_" + nom + ".png")); yield return Attendre(1f); }
+            int n = 0;
+            foreach (string id in new[] { "marthe", "camp_a", "idris", "nomades_1", "solene", "yann" })
+            {
+                Habitant h = Habitants.Celui(id);
+                Note("habitant présent : " + id, h != null);
+                if (h == null) continue;
+                yield return Face(h.transform, 1.9f, 1.4f);
+                yield return Photo(n++ + "_" + id);
+                if (id != "marthe" && id != "camp_a") continue;
+                yield return Appui(pad.buttonWest, 0.6f);
+                yield return Attendre(2f);
+                Note("CARRÉ parle à " + h.nom, Habitants.Courant == h);
+                yield return Photo(n++ + "_" + id + "_parle");
+                if (id != "marthe") continue;
+                Quete q = Quetes.Trouver("m1");
+                yield return Appui(pad.buttonWest, 0.6f);
+                yield return Attendre(1.5f);
+                Note("CARRÉ accepte la quête", Quetes.Active(q));
+                Note("pas de récompense sans le bois", !Quetes.Remplie(q));
+                sac.Give("bois", 60);
+                yield return Attendre(1.5f);
+                Note("60 bois : quête remplie", Quetes.Remplie(q), Quetes.Avancement(q) + " / " + q.nombre);
+                int b0 = sac.inv.Count("bandage");
+                for (int i = 0; i < 2 && !Quetes.Faite(q); i++) { yield return Appui(pad.buttonWest, 0.6f); yield return Attendre(1.5f); }
+                Note("CARRÉ rend la quête", Quetes.Faite(q));
+                Note("récompense reçue, bois donné", sac.inv.Count("bandage") == b0 + 3 && sac.inv.Count("bois") < 60, "bandages " + b0 + " → " + sac.inv.Count("bandage"));
+                yield return Photo(n++ + "_" + id + "_merci");
+                Note("quête suivante proposée", Quetes.Suivante("marthe") == Quetes.Trouver("m2"));
+            }
+            var docs = UnityEngine.Object.FindObjectsByType<Document>(FindObjectsSortMode.None);
+            Note("documents posés", docs.Length >= 5, docs.Length.ToString());
+            if (docs.Length > 0)
+            {
+                yield return Face(docs[0].transform, 1.3f, 0.75f);
+                yield return Photo(n++ + "_document");
+                yield return Appui(pad.buttonWest, 0.6f);
+                yield return Attendre(2f);
+                Note("CARRÉ ouvre le document", Documents.Ouvert);
+                yield return Photo(n++ + "_document_lu");
+                yield return Appui(pad.buttonWest, 0.6f);
+                yield return Attendre(2f);
+                Note("CARRÉ repose le document", !Documents.Ouvert);
+            }
+            File.WriteAllLines(Path.Combine(dir, "manette.txt"), lignes);
+            InputSystem.RemoveDevice(pad);
+        }
+
         /// <summary>-essai-nage : entre dans la mer à la manette, nage, plonge, remonte, grimpe sur un quai et ressort.</summary>
         public static IEnumerator Nage(Action<string> journal, string dir)
         {
@@ -367,6 +439,7 @@ namespace BlightedHorizon
             t0 = Time.time; while (pc.HeadUnderwater && Time.time - t0 < 8f) yield return Attendre(0.05f);
             Envoyer((pad.buttonSouth, 0f));
             Note("CROIX fait remonter à l'air", !pc.HeadUnderwater, (Time.time - t0).ToString("F1") + " s");
+            yield return Attendre(0.3f);    // sans cette pause, l'appui suivant repart avec CROIX encore enfoncé
             // plonger en regardant vers le bas
             pc.SetLook(cap, 60f);
             Envoyer((pad.leftStick, new Vector2(0f, 1f)));

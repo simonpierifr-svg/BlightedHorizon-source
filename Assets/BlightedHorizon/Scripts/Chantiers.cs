@@ -91,9 +91,9 @@ namespace BlightedHorizon
             Vector3 P(int i, int j, float dedans)
             {
                 float t = (float)i / N, s = (float)j / M;                     // t : poupe → proue, s : quille → liston
-                float large = 0.86f * Mathf.Pow(Mathf.Sin(Mathf.PI * Mathf.Lerp(0.30f, 1f, t)), 0.62f) - dedans;
+                float large = 0.86f * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(Mathf.PI * Mathf.Lerp(0.30f, 1f, t))), 0.62f) - dedans;
                 float quille = 0.34f * Mathf.Pow(t, 5f) + 0.04f * (1f - t), liston = 0.66f + 0.30f * t * t + 0.05f * (1f - t) * (1f - t);
-                float w = Mathf.Max(0f, large) * Mathf.Pow(Mathf.Sin(s * Mathf.PI / 2f), 0.62f);
+                float w = Mathf.Max(0f, large) * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(s * Mathf.PI / 2f)), 0.62f);
                 return new Vector3(w, Mathf.Lerp(quille + dedans, liston, Mathf.Pow(s, 1.35f)), (t - 0.5f) * L);
             }
             foreach (float cote in new[] { -1f, 1f })

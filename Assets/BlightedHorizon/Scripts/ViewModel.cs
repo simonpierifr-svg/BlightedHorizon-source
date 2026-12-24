@@ -1024,7 +1024,7 @@ namespace BlightedHorizon
 			float a = Mathf.Max(sz.x, Mathf.Max(sz.y, sz.z));
 			float cmin = Mathf.Min(sz.x, Mathf.Min(sz.y, sz.z));
 			float b = sz.x + sz.y + sz.z - a - cmin;
-			if (a < 0.17f && (cmin < 0.03f || b < 0.07f || id == "serrure_code"))
+			if (id != "bandage" && a < 0.17f && (cmin < 0.03f || b < 0.07f || id == "serrure_code"))
 			{
 				// carte, cartouches, fusible, barre… : posé dans la main ouverte et tenu par le pouce, face vers l'œil
 				PalmFrame(out Vector3 f, out Vector3 back);

@@ -160,7 +160,7 @@ namespace BlightedHorizon
 
 		public void OnPointerClick(PointerEventData e)
 		{
-			if (ui.IsOpen && e.button == PointerEventData.InputButton.Right)
+			if (ui.IsOpen && e.button == PointerEventData.InputButton.Right && !GameInput.UsingPad)
 			{
 				ui.QuickMove(this);
 			}

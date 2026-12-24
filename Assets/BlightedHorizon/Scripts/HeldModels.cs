@@ -113,6 +113,23 @@ namespace BlightedHorizon
 							}
 							roll.bounds = tight;
 							mf.sharedMesh = roll;
+							// gaze écrue, à peine salie : le blanc pur du modèle éblouissait dans la main
+							Material gaze = Mats.Lit(new Color(0.5f, 0.45f, 0.36f), 0.08f);
+							if (mf.TryGetComponent(out MeshRenderer mr))
+							{
+								Material[] ms = mr.sharedMaterials;
+								if (ms.Length > 1 && ms[1] != null && ms[1].HasProperty("_NormalMap") && ms[1].GetTexture("_NormalMap") != null)
+								{
+									gaze.SetTexture("_NormalMap", ms[1].GetTexture("_NormalMap"));
+									gaze.EnableKeyword("_NORMALMAP");
+									gaze.EnableKeyword("_NORMALMAP_TANGENT_SPACE");
+								}
+								for (int m = 0; m < ms.Length; m++)
+								{
+									ms[m] = gaze;
+								}
+								mr.sharedMaterials = ms;
+							}
 						}
 					}
 				}

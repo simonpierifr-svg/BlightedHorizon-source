@@ -1234,6 +1234,11 @@ namespace BlightedHorizon
 					handChosen = true;
 					dirty = true;
 				}
+				if (GameInput.Pad.buttonWest.wasPressedThisFrame && hovered != null && !Dragging)
+				{
+					QuickMove(hovered);
+					dirty = true;
+				}
 				if (GameInput.Pad.buttonNorth.wasPressedThisFrame && hovered != null && !Dragging)
 				{
 					Drop(hovered);
