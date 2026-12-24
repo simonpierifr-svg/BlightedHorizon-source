@@ -3059,6 +3059,14 @@ namespace BlightedHorizon
 					float num = (float)j * 30f;
 					Vector3 vector3 = Quaternion.Euler(0f, num, 0f) * Vector3.forward * 12.6f;
 					Box("Marche", vector + vector3 + Vector3.up * (1f + (float)j * 1.76875f), new Vector3(2.4f, 0.25f, 3.6f), mMetal, transform, num + 90f, col: true, 0f, -25f);
+					if (Reel && monde >= 2)
+					{
+						// un montant sous chaque marche : l'escalier ne flotte plus
+						float haut = 1f + (float)j * 1.76875f;
+						Vector3 pied = vector + Quaternion.Euler(0f, num, 0f) * Vector3.forward * 13.9f;
+						float bas = HeightAt(pied.x, pied.z) - 0.4f;
+						Box("Montant", new Vector3(pied.x, (bas + vector.y + haut) * 0.5f, pied.z), new Vector3(0.18f, vector.y + haut - bas, 0.18f), mRail, transform, num, col: false);
+					}
 				}
 				TierCrate(vector + Vector3.up * 28.55f, LootTable.Militaire, 0f, transform);
 				footprints.Add(new Rect(vector.x - 11f - 3f, vector.z - 11f - 3f, 28f, 28f));
@@ -6787,6 +6795,14 @@ namespace BlightedHorizon
 			{
 				gameObject.GetComponent<MeshRenderer>().enabled = false;
 				TourRefroidissement(new Vector3(x, HeightAt(x, z), z), r, h, parent);
+			}
+			if (Reel && monde >= 2 && name == "Silo")
+			{
+				// fût à tôle, dôme et échelle ; l'emprise ajoutée par le dessin est retirée pour ne rien déplacer autour
+				gameObject.GetComponent<MeshRenderer>().enabled = false;
+				int emprises = footprints.Count;
+				Silo(new Vector3(x, HeightAt(x, z), z), r, h, parent);
+				footprints.RemoveRange(emprises, footprints.Count - emprises);
 			}
 			if (Reel && (name == "Clocher" || name == "Cheminée"))
 			{

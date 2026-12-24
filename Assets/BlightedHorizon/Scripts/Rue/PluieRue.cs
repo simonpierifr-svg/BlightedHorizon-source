@@ -19,7 +19,7 @@ namespace BlightedHorizon
         /// Part de pluie des couches selon c.Pluie : 0,6 (pluie) donne déjà une averse franche.
         const float Densite = 1.35f;
         /// Lueur sans lumière proche, en nits : presque rien la nuit, le ciel gris le jour.
-        const float AmbianceNuit = 0.12f, AmbianceJour = 1100f;
+        const float AmbianceNuit = 0.65f, AmbianceJour = 1100f;
         const float EclatEclair = 0.0006f;
         const int NbLumieres = 12;
         const float PorteeLumieres = 70f;
