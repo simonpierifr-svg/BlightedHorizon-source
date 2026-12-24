@@ -49,6 +49,7 @@ namespace BlightedHorizon
 
         public static IEnumerator Variante(int i, float heure, Action<string> log)
         {
+            if (Quoi == "ville") { yield return Ville(heure, log); yield break; }
             Preparer();
             var cy = DayNightCycle.Instance;
             var me = GameManager.I != null ? GameManager.I.LocalPlayer : null;
@@ -119,6 +120,48 @@ namespace BlightedHorizon
                 yield return null;
             }
             log("mesure " + Quoi + " " + i + " : " + nom + " | " + RenderStats.Log());
+        }
+
+        /// -mesure ville : coupe un élément à la fois au même endroit, moyenne du temps par image sur 2,5 s après 2 s de calme.
+        static IEnumerator Ville(float heure, Action<string> log)
+        {
+            string[] noms = { "tel quel", "sans la rue", "sans ombre de lune ni soleil", "sans reflets ni rebond", "sans brume", "sans arbres", "sans lampes", "sans objets au-delà de 60 m", "sans petits objets au-delà de 20 m", "sans terrain", "image calculée à 50 %", "textures 1,2 Go", "tel quel (contrôle)" };
+            var cam = Camera.main; Terrain ter = Terrain.activeTerrain; float arbres = ter.treeDistance; var o = GraphicsOptions.I;
+            var v = new GameObject("Mesure ville").AddComponent<Volume>(); v.isGlobal = true; v.priority = 3000f; var p = v.sharedProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+            var g = p.Add<GlobalIllumination>(); g.enable.Override(false); var sr = p.Add<ScreenSpaceReflection>(); sr.enabled.Override(false); sr.enabledTransparent.Override(false); var fo = p.Add<Fog>(); fo.enabled.Override(false);
+            float budget = QualitySettings.streamingMipmapsMemoryBudget;
+            for (int i = 0; i < noms.Length; i++)
+            {
+                g.active = sr.active = i == 3; fo.active = i == 4;
+                ter.treeDistance = i == 5 ? 0f : arbres; ter.drawHeightmap = i != 9;
+                var eteints = new List<Behaviour>(); var caches2 = new List<Renderer>(); var ombres = new List<Light>();
+                GameObject rue = RuePluie.I != null ? RuePluie.I.gameObject : null; if (rue != null) rue.SetActive(i != 1);
+                foreach (var l in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                {
+                    if (i == 6 && l.type != LightType.Directional && l.enabled) { l.enabled = false; eteints.Add(l); }
+                    if (i == 2 && l.type == LightType.Directional) { var hd = l.GetComponent<HDAdditionalLightData>(); if (hd != null) { hd.shadowDimmer = 0f; ombres.Add(l); } }
+                }
+                if (i == 7 || i == 8)
+                    foreach (var r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                    {
+                        float d = (r.bounds.center - cam.transform.position).magnitude, t = r.bounds.size.magnitude;
+                        if (r.enabled && (i == 7 ? d - t * 0.5f > 60f : d > 20f && t < 2.5f)) { r.enabled = false; caches2.Add(r); }
+                    }
+                int echelle = o.scale; if (i == 10) { o.scale = 3; o.Apply(); }
+                if (i == 11) { QualitySettings.streamingMipmapsMemoryBudget = 1200f; }
+                float t0 = Time.realtimeSinceStartup, attente = i == 11 || i == 0 ? 8f : 2f;
+                while (Time.realtimeSinceStartup - t0 < attente) { if (heure >= 0f) DayNightCycle.Instance.time = heure; yield return null; }
+                int n = 0; t0 = Time.realtimeSinceStartup; float pire = 0f;
+                while (Time.realtimeSinceStartup - t0 < 2.5f) { if (heure >= 0f) DayNightCycle.Instance.time = heure; n++; pire = Mathf.Max(pire, Time.unscaledDeltaTime); yield return null; }
+                log("ville " + i + " " + noms[i] + " : " + (2500f / n).ToString("F1") + " ms, pire " + (pire * 1000f).ToString("F0") + ", cachés " + caches2.Count + ", lampes " + eteints.Count + " | herbe " + ter.detailObjectDistance.ToString("F0") + " | textures " + (Texture.currentTextureMemory >> 20) + " Mo voulues " + (Texture.desiredTextureMemory >> 20) + " non graduées " + (Texture.nonStreamingTextureMemory >> 20) + " | " + RenderStats.Log());
+                foreach (var b in eteints) if (b != null) b.enabled = true;
+                foreach (var r in caches2) if (r != null) r.enabled = true;
+                foreach (var l in ombres) if (l != null) l.GetComponent<HDAdditionalLightData>().shadowDimmer = 1f;
+                if (i == 10) { o.scale = echelle; o.Apply(); }
+                if (i == 11) QualitySettings.streamingMipmapsMemoryBudget = budget;
+            }
+            if (RuePluie.I != null) RuePluie.I.gameObject.SetActive(true);
+            log("VILLE_FINIE"); Application.Quit();
         }
 
         static void Herbe(bool decoupe, Action<string> log)

@@ -118,7 +118,7 @@ namespace BlightedHorizon
 		{
 			I = this;
 			Load();
-			DynamicResolutionHandler.SetDynamicResScaler(() => ScalePct[scale], DynamicResScalePolicyType.ReturnsPercentage);
+			DynamicResolutionHandler.SetDynamicResScaler(() => ScalePct[scale], DynamicResScalePolicyType.ReturnsPercentage); gameObject.AddComponent<BudgetImages>();
 		}
 
 		private void Start()
@@ -268,7 +268,7 @@ namespace BlightedHorizon
 			if (profile != null)
 			{
 				profile.TryGet<HDShadowSettings>(out var component);
-				component.maxShadowDistance.Override((new float[5] { 80f, 130f, 170f, 210f, 280f })[num]);
+				BudgetImages.OmbresVoulues = (new float[5] { 80f, 130f, 170f, 210f, 280f })[num]; BudgetImages.Ombres = component; component.maxShadowDistance.Override(BudgetImages.OmbresVoulues);
 				profile.TryGet<ScreenSpaceAmbientOcclusion>(out var component2);
 				component2.active = num >= 1;
 				component2.quality.Override((num >= 3) ? 2 : ((num >= 2) ? 1 : 0));
@@ -331,7 +331,7 @@ namespace BlightedHorizon
 			float num2 = Distances[distance];
 			if (terrain != null)
 			{
-				terrain.detailObjectDistance = (new float[5] { 45f, 60f, 75f, 85f, 115f })[num] * Mathf.Min(1.1f, num2);
+				BudgetImages.HerbeVoulue = (new float[5] { 45f, 60f, 75f, 85f, 115f })[num] * Mathf.Min(1.1f, num2); terrain.detailObjectDistance = BudgetImages.HerbeVoulue * BudgetImages.FacteurHerbe;
 				terrain.detailObjectDensity = (new float[5] { 0.45f, 0.65f, 0.8f, 0.9f, 1f })[num];
 				terrain.treeDistance = Mathf.Min(1400f, 1000f * num2);
 				terrain.heightmapPixelError = (new float[5] { 10f, 7f, 5f, 3f, 2f })[num];
