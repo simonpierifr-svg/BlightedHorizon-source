@@ -27,11 +27,11 @@ namespace BlightedHorizon
         {
             if (poses.Count == 0)
             {
-                foreach ((string modele, string tenue, float t) in new[] { ("Soldat_Garde", "bleu", 1f), ("Soldat_Mercenaire", "brun", 1f), ("Soldat_Garde", "ocre", 1f), ("Infecte_Rodeur", null, 1f), ("Infecte_Soldat", null, 1f), ("Soldat_Mercenaire", "noir", 1f) })
+                foreach ((string modele, string tenue, string civil, float t) in new[] { ("Soldat_Garde", "bleu", "clair,gris", 1f), ("Soldat_Mercenaire", "brun", null, 1f), ("Soldat_Garde", "terre", "barbu,noir", 1f), ("Infecte_Rodeur", null, null, 1f), ("Infecte_Soldat", null, null, 1f), ("Soldat_Mercenaire", "noir", null, 1f) })
                 {
                     var g = new GameObject("Pose");
                     g.transform.position = new Vector3(0f, -500f, 0f);
-                    CharacterRig r = CharacterRig.Spawn(modele, g.transform, 1.76f, null, tenue);
+                    CharacterRig r = CharacterRig.Spawn(modele, g.transform, 1.76f, null, tenue, civil);
                     if (r == null) { Destroy(g); continue; }
                     // mise à l'échelle au premier LateUpdate, puis dernière image de la mort
                     for (int i = 0; i < 4 && !r.Fitted; i++) yield return null;
@@ -64,7 +64,7 @@ namespace BlightedHorizon
                 }
             }
             if (poses.Count == 0 || w == null) yield break;
-            if (sang == null) sang = Mats.Lit(new Color(0.085f, 0.006f, 0.005f), 0.86f);
+            if (sang == null) sang = Mats.Lit(new Color(0.075f, 0.007f, 0.005f), 0.5f);
             var h = new System.Random(w.GeneratedSeed * 31337 + 5);
             Physics.SyncTransforms();
             int total = 0;

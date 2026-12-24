@@ -80,7 +80,7 @@ namespace BlightedHorizon
 
 		public bool Fitted => fitted;
 
-		public static CharacterRig Spawn(string model, Transform parent, float height, Action<Material> tint = null, string tenue = null)
+		public static CharacterRig Spawn(string model, Transform parent, float height, Action<Material> tint = null, string tenue = null, string civil = null)
 		{
 			GameObject gameObject = Resources.Load<GameObject>("Characters/" + model);
 			if (gameObject == null)
@@ -111,6 +111,10 @@ namespace BlightedHorizon
 					sharedMaterials[i] = material;
 					characterRig.realistic = true;
 				}
+			}
+			if (civil != null)
+			{
+				sharedMaterials = characterRig.Civil(sharedMaterials, tenue, civil);
 			}
 			characterRig.skin.sharedMaterials = sharedMaterials;
 			if (characterRig.realistic)
@@ -247,6 +251,43 @@ namespace BlightedHorizon
 			characterRig.skin.enabled = false;
 			characterRig.phase = UnityEngine.Random.value * 10f;
 			return characterRig;
+		}
+
+		/// Habit de survivant : ni casque ni sac, un bonnet de laine et, au besoin, un foulard. « visage,bonnet[,foulard] »
+		private Material[] Civil(Material[] garde, string tenue, string civil)
+		{
+			Mesh habit = Resources.Load<Mesh>("Characters/Soldat_Garde_civil");
+			if (habit == null || garde.Length < 6)
+			{
+				return garde;
+			}
+			string[] c = civil.Split(',');
+			Material peau = Matiere("civil_visage_" + c[0], 0.3f);
+			List<Material> m = new List<Material> { garde[3], garde[4], peau, peau, Laine(c[1]) };
+			// le pantalon ne va pas avec la veste
+			string bas = tenue == "terre" || tenue == "ocre" ? "ardoise" : tenue == "ardoise" ? "ocre" : "terre";
+			m[1] = Matiere("Soldat_Garde_m4_diff_" + bas, 0.22f);
+			if (c.Length > 2)
+			{
+				m.Add(Laine(c[2]));
+			}
+			skin.sharedMesh = habit;
+			return m.ToArray();
+		}
+
+		private static Material Matiere(string texture, float lisse)
+		{
+			Material m = Mats.Lit(Color.white, lisse);
+			Mats.Albedo(m, Resources.Load<Texture2D>("Characters/" + texture));
+			m.name = texture;
+			return m;
+		}
+
+		private static Material Laine(string couleur)
+		{
+			Material m = Matiere("civil_maille_" + couleur, 0.06f);
+			Mats.Normal(m, Resources.Load<Texture2D>("Characters/civil_maille_normal"), 0.9f);
+			return m;
 		}
 
 		private void FitHeight(float height, float groundY)

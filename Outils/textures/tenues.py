@@ -8,9 +8,12 @@ TENUES = {  # variante : (modèle, couleur tissu, couleur sangles/cuir, usure)
  "noir": ("Soldat_Mercenaire", (34, 35, 38), (24, 24, 26), .25),
  "brun": ("Soldat_Mercenaire", (76, 65, 54), (52, 40, 30), .8),
  "gris": ("Soldat_Mercenaire", (84, 88, 92), (46, 44, 42), .7),
- "bleu": ("Soldat_Garde", (50, 57, 68), (50, 42, 34), .8),
+ "bleu": ("Soldat_Garde", (54, 57, 62), (50, 42, 34), .8),
  "ocre": ("Soldat_Garde", (96, 84, 66), (58, 44, 32), .8),
- "vert": ("Soldat_Garde", (66, 70, 56), (54, 46, 34), .6)}
+ "vert": ("Soldat_Garde", (66, 70, 56), (54, 46, 34), .6),
+ "terre": ("Soldat_Garde", (80, 62, 48), (48, 38, 30), .8),
+ "ardoise": ("Soldat_Garde", (72, 74, 76), (44, 40, 36), .7)}
+if len(sys.argv) > 2: TENUES = {k: TENUES[k] for k in sys.argv[2].split(",")}
 PEAU = {"Soldat_Garde": ("m1", "m5"), "Soldat_Mercenaire": ("m1",)}
 MATS = {"Soldat_Garde": ("m0", "m2", "m3", "m4"), "Soldat_Mercenaire": ("m0", "m2", "m3")}
 r = np.random.RandomState(4)

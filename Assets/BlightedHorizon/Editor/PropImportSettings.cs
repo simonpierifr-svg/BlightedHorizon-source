@@ -61,7 +61,7 @@ namespace BlightedHorizon.EditorTools
 
 		void OnPreprocessTexture()
 		{
-			if (!(InProps(assetPath) && FbxFolder(assetPath)) && !InWeapons(assetPath) && !NewFacade(assetPath)) return;
+			if (!(InProps(assetPath) && FbxFolder(assetPath)) && !InWeapons(assetPath) && !NewFacade(assetPath) && !assetPath.Contains("/Resources/Characters/civil_")) return;
 			var ti = (TextureImporter)assetImporter;
 			string n = System.IO.Path.GetFileNameWithoutExtension(assetPath);
 			ti.mipmapEnabled = true;

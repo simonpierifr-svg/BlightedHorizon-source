@@ -18,3 +18,4 @@ Soldats réalistes — Sketchfab, licence CC Attribution 4.0 (https://creativeco
 - Animations des deux (attente, marche, course, tir, mort) : « Modern Army Soldier with +24 pro Animations » par abdlilah ben (m152027350) —
   https://sketchfab.com/3d-models/modern-army-soldier-with-24-pro-animations-37566d930fa7404f87847b7fca8dca97
   Modifications : animations transférées sur les deux squelettes, os renommés, maillages fusionnés, conversion FBX, teinte assombrie en jeu pour les mercenaires.
+- Habitants civils : dérivés de Soldat_Garde (42manako, CC BY 4.0) — casque et sac retirés, visage retouché, bonnet et foulard ajoutés, tenues unies. Les faces des deux soldats, inversées à l'import, ont été remises à l'endroit.

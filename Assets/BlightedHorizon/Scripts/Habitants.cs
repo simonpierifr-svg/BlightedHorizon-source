@@ -13,7 +13,7 @@ namespace BlightedHorizon
         public float rayon;             // 0 : reste à sa place
         public Vector3 maison;
         public float lacet;
-        public string modele, tenue;
+        public string modele, tenue, civil;
         public bool masque;
 
         CharacterRig rig;
@@ -39,7 +39,7 @@ namespace BlightedHorizon
             }
             if (rig == null)
             {
-                rig = CharacterRig.Spawn(modele, transform, 1.68f + Mathf.Abs(id.GetHashCode() % 12) * 0.012f, null, tenue);
+                rig = CharacterRig.Spawn(modele, transform, 1.68f + Mathf.Abs(id.GetHashCode() % 12) * 0.012f, null, tenue, civil);
                 if (rig == null) { enabled = false; return; }
             }
             if (masque && visage == null && rig.Fitted && rig.head != null) Masquer();
@@ -155,27 +155,27 @@ namespace BlightedHorizon
                 switch (p.id)
                 {
                     case "camp":
-                        Poser("marthe", "Marthe", p.position + new Vector3(3.2f, 0f, 7.6f), 250f, "Soldat_Garde", "bleu", false, 0f, RienDePlus);
-                        Poser("camp_a", "Tomas", p.position + new Vector3(-0.6f, 0f, 9.4f), 120f, "Soldat_Mercenaire", "brun", true, 0f,
+                        Poser("marthe", "Marthe", p.position + new Vector3(3.2f, 0f, 7.6f), 250f, "Soldat_Garde", "bleu", "clair,ecru,rouille", 0f, RienDePlus);
+                        Poser("camp_a", "Tomas", p.position + new Vector3(-0.6f, 0f, 9.4f), 120f, "Soldat_Garde", "terre", "barbu,marine", 0f,
                             "Le feu, on l'éteint avant minuit. La lumière les attire.", "J'étais grutier au port. Maintenant je compte les jours.", "Si tu trouves de la ferraille, les Nomades l'échangent.");
                         break;
                     case "nomades":
-                        Poser("idris", "Idris", p.position + new Vector3(2.6f, 0f, 2f), 180f, "Soldat_Mercenaire", "gris", false, 0f, RienDePlus);
+                        Poser("idris", "Idris", p.position + new Vector3(2.6f, 0f, 2f), 180f, "Soldat_Garde", "ardoise", "mat,rouille", 0f, RienDePlus);
                         Foule(p, 5, new[] { "On ne tire pas ici. C'est la seule règle.", "J'ai vu un largage passer au nord. Trop de monde dessus.", "Le recycleur prend tout, même les vieux circuits.", "Tu as l'air crevé. Assieds-toi, mange.", "On repartira quand les routes seront sûres. Jamais, donc." });
                         break;
                     case "ranch":
-                        Poser("solene", "Solène", p.position + new Vector3(2.4f, 0f, 5.2f), 200f, "Soldat_Garde", "ocre", false, 0f, RienDePlus);
+                        Poser("solene", "Solène", p.position + new Vector3(2.4f, 0f, 5.2f), 200f, "Soldat_Garde", "ocre", "hale,gris,olive", 0f, RienDePlus);
                         Foule(p, 3, new[] { "Les clôtures arrêtent les bêtes. Eux, elles les ralentissent.", "La grange tient bon. On dort à six dedans.", "Avant, on entendait les vaches. Maintenant, on écoute." });
                         break;
                     case "pecheurs":
-                        Poser("yann", "Yann", p.position + new Vector3(2.2f, 0f, 2.8f), 150f, "Soldat_Garde", "vert", false, 0f, RienDePlus);
+                        Poser("yann", "Yann", p.position + new Vector3(2.2f, 0f, 2.8f), 150f, "Soldat_Garde", "vert", "hale,noir", 0f, RienDePlus);
                         Foule(p, 3, new[] { "Ils ne savent pas nager. Retiens ça, ça te sauvera.", "La barque prend l'eau, mais elle flotte.", "Au large, on voit la plateforme s'allumer la nuit." });
                         break;
                 }
             }
             foreach (WorldGenerator.Fixture f in w.Fixtures)
                 if (f.kind == "comptoir")
-                    Poser("marchand_" + tous.Count, "Marchand", f.pos - Quaternion.Euler(0f, f.yaw, 0f) * Vector3.forward * 0.95f, f.yaw, "Soldat_Mercenaire", "brun", true, 0f, "Le comptoir est ouvert. Regarde, touche pas.", "Les bons, c'est tout ce qui vaut encore quelque chose.");
+                    Poser("marchand_" + tous.Count, "Marchand", f.pos - Quaternion.Euler(0f, f.yaw, 0f) * Vector3.forward * 0.95f, f.yaw, "Soldat_Mercenaire", "brun", null, 0f, "Le comptoir est ouvert. Regarde, touche pas.", "Les bons, c'est tout ce qui vaut encore quelque chose.");
             Cadavres.Poser(w);
             Documents.Poser(w);
         }
@@ -185,17 +185,21 @@ namespace BlightedHorizon
         static void Foule(Poi p, int n, string[] phrases)
         {
             string[] noms = { "Aïcha", "Bastien", "Lina", "Marek", "Nour", "Paul", "Rose", "Samir", "Vera", "Hugo", "Inès" };
-            string[] tenues = { "bleu", "ocre", "vert", "brun", "gris" };
+            string[] tenues = { "bleu", "ocre", "vert", "terre", "ardoise" }, peaux = { "clair", "hale", "mat", "barbu" }, laines = { "gris", "marine", "rouille", "olive", "noir", "ecru" };
+            const string foulards = "Aïcha Lina Nour Rose Vera Inès";
             for (int i = 0; i < n; i++)
             {
                 float a = (i + 0.4f) * Mathf.PI * 2f / n;
-                string t = tenues[(i + p.id.Length) % 5];
-                Poser(p.id + "_" + i, noms[(tous.Count * 3 + i) % noms.Length], p.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * p.radius * 0.35f, a * Mathf.Rad2Deg, t == "brun" || t == "gris" ? "Soldat_Mercenaire" : "Soldat_Garde", t, i % 3 == 1, p.radius * 0.5f,
+                int k = i + p.id.Length;
+                string nom = noms[(tous.Count * 3 + i) % noms.Length];
+                bool foulard = foulards.Contains(nom);
+                string civil = peaux[k % (foulard ? 3 : 4)] + "," + laines[(k * 5 + i) % 6] + (foulard ? "," + laines[(k * 5 + i + 2) % 6] : "");
+                Poser(p.id + "_" + i, nom, p.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * p.radius * 0.35f, a * Mathf.Rad2Deg, "Soldat_Garde", tenues[k % 5], civil, p.radius * 0.5f,
                     phrases[i % phrases.Length], phrases[(i + 1) % phrases.Length], phrases[(i + 2) % phrases.Length]);
             }
         }
 
-        static void Poser(string id, string nom, Vector3 pos, float lacet, string modele, string tenue, bool masque, float rayon, params string[] phrases)
+        static void Poser(string id, string nom, Vector3 pos, float lacet, string modele, string tenue, string civil, float rayon, params string[] phrases)
         {
             // place libre la plus proche
             Vector3 ici = pos;
@@ -215,7 +219,7 @@ namespace BlightedHorizon
             var c = go.AddComponent<CapsuleCollider>();
             c.height = 1.78f; c.radius = 0.3f; c.center = new Vector3(0f, 0.89f, 0f);
             var h = go.AddComponent<Habitant>();
-            h.id = id; h.nom = nom; h.phrases = phrases; h.rayon = rayon; h.maison = ici; h.lacet = lacet; h.modele = modele; h.tenue = tenue; h.masque = masque;
+            h.id = id; h.nom = nom; h.phrases = phrases; h.rayon = rayon; h.maison = ici; h.lacet = lacet; h.modele = modele; h.tenue = tenue; h.civil = civil; h.masque = civil == null;
             tous.Add(h);
             Physics.SyncTransforms();
         }
@@ -253,7 +257,7 @@ namespace BlightedHorizon
                 if (GameInput.Down(Act.Interact) && Quetes.Rendre(q, sac))
                 {
                     string r = "";
-                    foreach ((string id, int n) in q.recompense) r += (r.Length > 0 ? ", " : "") + n + " " + Quetes.NomObjet(id);
+                    foreach ((string id, int n) in q.recompense) r += (r.Length > 0 ? ", " : "") + (n > 1 ? n + " × " : "") + Quetes.NomObjet(id);
                     moi.Dire(h, q.merci + "\n<color=#E8B64C>Reçu : " + r + "</color>");
                     if (GameAudio.I != null) GameAudio.I.Play2D("Open", 0.5f);
                     return "";
@@ -295,11 +299,11 @@ namespace BlightedHorizon
             groupe.interactable = groupe.blocksRaycasts = false;
             groupe.alpha = 0f;
             Vector2 bas = new Vector2(0.5f, 0f);
-            RectTransform p = UI.Panel(go.transform, "Fond", bas, bas, Vector2.zero, new Vector2(980f, 176f), new Color(0.02f, 0.025f, 0.03f, 0.78f));
+            RectTransform p = UI.Panel(go.transform, "Fond", bas, bas, Vector2.zero, new Vector2(980f, 160f), new Color(0.02f, 0.025f, 0.03f, 0.78f));
             p.pivot = bas;
-            p.anchoredPosition = new Vector2(0f, 236f);
+            p.anchoredPosition = new Vector2(0f, 222f);
             qui = UI.Label(p, "Nom", "", 24f, UI.Accent, new Vector2(30f, -18f), new Vector2(900f, 34f));
-            dit = UI.Label(p, "Texte", "", 25f, UI.Ink, new Vector2(30f, -54f), new Vector2(920f, 116f));
+            dit = UI.Label(p, "Texte", "", 25f, UI.Ink, new Vector2(30f, -54f), new Vector2(920f, 100f));
             dit.textWrappingMode = TextWrappingModes.Normal;
         }
 
