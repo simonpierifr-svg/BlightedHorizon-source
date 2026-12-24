@@ -129,6 +129,10 @@ namespace BlightedHorizon
 
 		public bool hasPlayer;
 
+		// vrai juste après le passage d'une ancienne sauvegarde aux nouveaux lieux
+		[NonSerialized]
+		public bool migre;
+
 		public Survivor Find(string name)
 		{
 			return survivors.Find((Survivor s) => s.name == name);

@@ -84,7 +84,7 @@ namespace BlightedHorizon
 					zones.Add(new Z
 					{
 						c = poi.position,
-						r = poi.radius + 10f,
+						r = WorldGenerator.RayonZone(poi, poi.radius + 10f),
 						safe = true,
 						id = poi.id,
 						name = poi.displayName

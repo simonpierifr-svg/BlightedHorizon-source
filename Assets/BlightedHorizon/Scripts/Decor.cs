@@ -30,7 +30,7 @@ namespace BlightedHorizon
             Physics.SyncTransforms();
             foreach (Bati b in batis) { ContreLesMurs(b, h, g); Cour(b, h, g); }
             foreach (Poi p in Pois)
-                if (p.id == "usine" || p.id == "centrale" || p.id == "epuration" || p.id == "garde") Enceinte(p, h, g);
+                if (p.id == "usine" || p.id == "centrale" || p.id == "epuration" || (p.id == "garde" && !plans.ContainsKey("garde"))) Enceinte(p, h, g);
             foreach (List<Vector3> route in Roads) { Ligne(route, h, g); BordDeRoute(route, h, g); }
             Chantiers(new System.Random(seed * 6151 + 29));
             Souches(h, g);

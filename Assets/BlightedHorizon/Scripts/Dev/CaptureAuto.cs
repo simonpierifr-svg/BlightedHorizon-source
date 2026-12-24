@@ -13,6 +13,7 @@ namespace BlightedHorizon
     /// Lancement : -solo -marche-auto -captures &lt;dossier&gt; [-captures-n 8] [-captures-dt 6] [-captures-attente 30]
     ///             [-heure &lt;temps du cycle&gt;] [-sans-arcade] [-sans-nuages] [-regard-soleil] [-inventaire] [-expo-fixe &lt;EV&gt;]
     /// </summary>
+    [DefaultExecutionOrder(32000)]
     public class CaptureAuto : MonoBehaviour
     {
         string dir; int count = 8; float dt = 6f, wait = 30f, time = -1f, fixedEv = float.NaN; bool noArcade, noClouds, lookSun, inventory;
@@ -79,6 +80,7 @@ namespace BlightedHorizon
                 else if (a[i] == "-mesure" && more) { var q = a[i + 1].Split(':'); MesuresAudit.Quoi = q[0]; if (q.Length > 1) MesuresAudit.Dossier = q[1]; }
                 else if (a[i] == "-heures" && more) heures = Array.ConvertAll(a[i + 1].Split(','), F);
                 else if (a[i] == "-qualite" && more) { var q = a[i + 1].Split(':'); forceQ = (int)F(q[0]); if (q.Length > 1) forceD = (int)F(q[1]); }
+                else if (a[i] == "-tour" && more) tour = a[i + 1];
                 else if (a[i] == "-lieu" && more) { var q = a[i + 1].Split(':'); lieu = q[0]; if (q.Length > 1) lieuDist = F(q[1]); if (q.Length > 2) camHaut = F(q[2]); }
             }
             if (string.IsNullOrEmpty(d)) return;
@@ -168,6 +170,28 @@ namespace BlightedHorizon
                 Vector3 p = but + main.transform.TransformVector(Vues[v]);
                 camMains[v].transform.SetPositionAndRotation(p, Quaternion.LookRotation(but - p, main.transform.up));
             }
+        }
+
+        static string tour;
+
+        // -tour "garde@0,60,-110>0,0,0;…" : une image par point de vue, dans le repère du plan de chaque lieu (x, hauteur, z)
+        IEnumerator Tour()
+        {
+            WorldGenerator w = GameManager.I.world; PlayerController pl = GameManager.I.LocalPlayer; int n = 0;
+            Vector3 V(string t) { string[] c = t.Split(','); return new Vector3(F(c[0]), F(c[1]), F(c[2])); }
+            foreach (string vue in tour.Split(';'))
+            {
+                string[] q = vue.Split('@', '>'); if (q.Length < 3) continue;
+                string f0 = System.IO.Path.Combine(dir, "capture_0" + n.ToString("00") + "_" + q[0] + ".png"); if (System.IO.File.Exists(f0)) { n++; continue; }
+                camPos = w.DuPlan(q[0], V(q[1])); camRot = Quaternion.LookRotation(w.DuPlan(q[0], V(q[2])) - camPos); camLibre = false;
+                Vector3 s = new Vector3(camPos.x, Mathf.Max(w.HeightAt(camPos.x, camPos.z), 1.4f) + 0.3f, camPos.z);
+                if (sansHud) foreach (var cv in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) cv.enabled = false;
+                pl.Teleport(s); camLibre = true; pl.SetLook(camRot.eulerAngles.y, 0f);
+                for (int f = 0; f < 8; f++) yield return null;
+                ScreenCapture.CaptureScreenshot(f0); Log("vue " + n++ + " " + vue + " caméra " + camPos.ToString("F1"));
+                for (int f = 0; f < 3; f++) yield return null;
+            }
+            Application.Quit();
         }
 
         // -cinema a,b : joue les scènes et prend une image au milieu de chaque plan
@@ -706,6 +730,7 @@ namespace BlightedHorizon
                 GraphicsOptions.I.Apply();
                 Log("qualité imposée : " + GraphicsOptions.QualityNames[GraphicsOptions.I.quality] + " distance " + GraphicsOptions.I.distance);
             }
+            if (tour != null) { yield return Tour(); yield break; }
             Vector3 cible = Vector3.zero;
             if (foret)
             {

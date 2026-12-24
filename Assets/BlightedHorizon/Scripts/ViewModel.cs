@@ -139,12 +139,16 @@ namespace BlightedHorizon
 		// œil dans le repère du bras et recul de l'épaule : mêmes valeurs que le rendu hors moteur
 		private static readonly Vector3 GripEye = new Vector3(0.03f, -0.035f, 0.03f);
 		private static readonly Vector3 GripShoulder = new Vector3(0.05f, -0.12f, -0.05f);
-		private static readonly Vector3 GripAxis = new Vector3(-0.33f, 0.94f, -0.09f);
-		private static readonly Vector3 GripBack = new Vector3(0.94f, 0.54f, 0.06f);
-		// outils à manche : coude écarté et épaule reculée, le poignet reste sous 30° d'inclinaison (il montait à 74°)
-		private static readonly Vector3 MancheCoude = new Vector3(0.83f, -0.52f, -0.19f);
-		private static readonly Vector3 MancheEpaule = new Vector3(0.02f, 0.04f, -0.13f);
-		private static readonly Vector3 GripHandle = new Vector3(0.14f, -0.15f, 0.35f);
+		private static readonly Vector3 GripAxis = new Vector3(-0.3f, 0.9f, -0.32f);
+		private static readonly Vector3 GripBack = new Vector3(0.93f, 0.3f, -0.1f);
+		// outils à manche : le coude reste sous la main, l'avant-bras monte du bas de l'image au lieu d'entrer par le côté
+		private static readonly Vector3 MancheCoude = new Vector3(0.2f, -1f, 0f);
+		private static readonly Vector3 MancheEpaule = new Vector3(0.03f, -0.18f, 0.03f);
+		private static readonly Vector3 GripHandle = new Vector3(0.13f, -0.17f, 0.42f);
+		// outil long (pioche, hache, batte, torche) : penché vers l'avant, sinon sa tête sort de l'image par le haut
+		private static readonly Vector3 LongAxis = new Vector3(-0.42f, 0.68f, 0.5f);
+		private static readonly Vector3 LongHandle = new Vector3(0.15f, -0.21f, 0.42f);
+		private bool LongManche => gripKind == 1 && itemBounds.size.z > 0.42f;
 		private static readonly Quaternion RotRound = Quaternion.Euler(-15f, 25f, 0f);
 		private static readonly Vector3 GripPalm = new Vector3(0.12f, -0.15f, 0.36f);
 		private static readonly float[] KPalm = new float[5] { 0.7f, 0.3f, 0.33f, 0.4f, 0.48f };
@@ -159,10 +163,10 @@ namespace BlightedHorizon
 
 		private static readonly Vector3 GripHang = new Vector3(0.17f, -0.17f, 0.42f);
 		private static readonly Vector3 GripRound = new Vector3(0.13f, -0.14f, 0.37f);
-		private static readonly Vector3 GripPistol = new Vector3(0.068f, -0.155f, 0.268f);
+		private static readonly Vector3 GripPistol = new Vector3(0.05f, -0.15f, 0.46f);
 		private static readonly float[] KPistolR = new float[8] { 0.4f, 0.5f, 0.85f, 0.85f, 0.85f, 0.35f, 0.5f, 0.4f };
 		private static readonly float[] KPistolL = new float[5] { 0.25f, 0.75f, 0.75f, 0.75f, 0.8f };
-		private static readonly Vector3 GripRifle = new Vector3(0.10f, -0.15f, 0.17f);
+		private static readonly Vector3 GripRifle = new Vector3(0.12f, -0.2f, 0.17f);
 		private static readonly Vector3 GripCross = new Vector3(0.1f, -0.18f, 0.24f);
 		private static readonly float[] KCrossHook = new float[5] { 0.35f, 0.7f, 0.72f, 0.72f, 0.74f };
 		private static readonly float[] KRifleR = new float[8] { 0.5f, 0.5f, 0.9f, 0.9f, 0.9f, 0.35f, 0.5f, 0.4f };
@@ -1120,17 +1124,18 @@ namespace BlightedHorizon
 				{
 					// l'arme se lève et montre son puits de chargeur ou sa culasse ; petite secousse quand la pièce s'enclenche
 					item.rotation *= Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(plan.tilt), sway.tilt) * Quaternion.Euler(-1.5f * sway.jolt, 0f, 0f);
-					hipAt += plan.lift * sway.tilt + new Vector3(0f, 0.006f * sway.jolt, (longGun ? -0.45f : 0f) * plan.aimBack);
+					// arme longue : elle s'éloigne un peu de l'œil, sinon le gant droit bouche le bas de l'image
+					hipAt += (plan.lift + (longGun ? new Vector3(0f, 0.01f, 0.09f) : new Vector3(0f, 0f, -0.1f))) * sway.tilt + new Vector3(0f, 0.006f * sway.jolt, (longGun ? -0.45f : 0f) * plan.aimBack);
 				}
 				Vector3 rest = rig.TransformPoint(hipAt + off) - item.rotation * gripPoint;
 				item.position = rest;
 				if (aimT > 0f)
 				{
-					// en visée, l'arme de poing reste à bout de bras (10 cm plus loin qu'avant) pour que les mains
+					// en visée, l'arme de poing reste à bout de bras (20 cm devant l'épaulé) pour que les mains
 					// l'atteignent ; l'arme longue a la crosse à l'épaule, 2 cm derrière l'œil
 					// arme longue : la poignée reste au moins 15 cm sous l'œil (13 pour l'arbalète), sinon l'avant-bras droit passe devant
 					float ay = longGun ? Mathf.Min(0f - gunTop - 0.012f, ((plan != null) ? -0.15f : -0.13f) - gripPoint.y) : (0f - gunTop - 0.012f);
-					Vector3 b = base.transform.TransformPoint(new Vector3(0f, ay, gunBack + (longGun ? (-0.02f - ((plan != null) ? plan.aimBack : 0f)) : 0.1f)) + kick * 0.5f);
+					Vector3 b = base.transform.TransformPoint(new Vector3(0f, ay, gunBack + (longGun ? (-0.02f - ((plan != null) ? plan.aimBack : 0f)) : 0.2f)) + kick * 0.5f);
 					item.position = Vector3.Lerp(rest, b, aimS);
 				}
 				return;
@@ -1156,9 +1161,9 @@ namespace BlightedHorizon
 			}
 			else
 			{
-				Vector3 ax = Ess("ha", GripAxis).normalized;
+				Vector3 ax = Ess("ha", LongManche ? LongAxis : GripAxis).normalized;
 				rot = Quaternion.LookRotation(ax, Vector3.ProjectOnPlane(Ess("hr", new Vector3(-0.45f, 0f, 1f)), ax).normalized);
-				at = Ess("hg", GripHandle);
+				at = Ess("hg", LongManche ? LongHandle : GripHandle);
 			}
 			item.localRotation = rot;
 			item.localPosition = at + o - rot * gripPoint;
@@ -1373,7 +1378,8 @@ namespace BlightedHorizon
 				Vector3 g = item.TransformPoint(gripPoint);
 				Vector3 ax = item.TransformDirection(new Vector3(0f, 0.96f, 0.28f));
 				HandGrip.Curl(r, KPistolR, w, poseR, 1f);
-				HandGrip.Hold(r, g, ax, item.TransformDirection(Vector3.right), 0.016f + Palm(poseR), w, rig.TransformDirection(Ess("rp", RightPole)), Ess("rw", 0f));
+				HandGrip.Shift(r, rig.TransformVector(Ess("gs", new Vector3(0.03f, -0.12f, 0.05f)) * w));
+				HandGrip.Hold(r, g, ax, item.TransformDirection(Vector3.right), 0.016f + Palm(poseR), w, rig.TransformDirection(Ess("rp", new Vector3(0.6f, -0.8f, 0f))), Ess("rw", 1f));
 				if (plan != null)
 				{
 					GripLeft(w, longGun: false);
@@ -1455,7 +1461,7 @@ namespace BlightedHorizon
 				}
 				HandGrip.Curl(r, kBuf, w, poseR, 1f);
 				HandGrip.Shift(r, rig.TransformVector(Ess("hs", MancheEpaule) * w));
-				HandGrip.Hold(r, item.TransformPoint(gripPoint), rig.TransformDirection(Ess("ha", GripAxis).normalized), rig.TransformDirection(Ess("hb", GripBack)), gripRadius + Palm(poseR), w, rig.TransformDirection(Ess("hp", MancheCoude)), Ess("hw", 1f));
+				HandGrip.Hold(r, item.TransformPoint(gripPoint), rig.TransformDirection(Ess("ha", LongManche ? LongAxis : GripAxis).normalized), rig.TransformDirection(Ess("hb", GripBack)), gripRadius + Palm(poseR), w, rig.TransformDirection(Ess("hp", MancheCoude)), Ess("hw", 1f));
 			}
 			if (r.shoulder != null)
 			{
@@ -1612,7 +1618,7 @@ namespace BlightedHorizon
 				at += Vector3.back * (slide * plan.open * len * (1f - h.hold));
 			}
 			// l'épaule gauche avance vers le fût (tireur de profil) ; arme de poing : seulement pendant le rechargement
-			HandGrip.Shift(l, rig.TransformVector((longGun ? Ess("fs", ForeShift) : new Vector3(0f, -0.06f, 0.19f)) * (w * (longGun ? 1f : h.tilt))));
+			HandGrip.Shift(l, rig.TransformVector(longGun ? Ess("fs", ForeShift) * w : Vector3.Lerp(Ess("gls", new Vector3(-0.02f, -0.12f, 0.08f)), new Vector3(0f, -0.06f, 0.19f), h.tilt) * w));
 			float[] rest = longGun ? KRifleL : KPistolL;
 			float[] shut = (plan.feed == GunReload.Feed.Magazine) ? KMag : KPinch;
 			for (int i = 0; i < 5; i++)
@@ -1620,11 +1626,11 @@ namespace BlightedHorizon
 				kBuf[i] = Mathf.Lerp(rest[i] + (longGun ? Ess("fk", 0f) : 0f), shut[i], h.hold) * (1f - Mathf.Clamp01(h.open));
 			}
 			HandGrip.Curl(l, kBuf, w, poseL, 1f - h.hold, Mathf.Clamp01(h.open));
-			Vector3 pole = Vector3.Lerp(longGun ? Ess("fp", ForePole) : new Vector3(-0.4f, -0.9f, 0f), new Vector3(-1f, -0.75f, 0f), h.hold);
+			Vector3 pole = Vector3.Lerp(longGun ? Ess("fp", ForePole) : Ess("glp", new Vector3(-0.4f, -0.9f, 0f)), new Vector3(-1f, -0.75f, 0f), h.hold);
 			// en sortant l'arme, la main gauche arrive d'en bas après la droite
 			float arrive = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(closeT / 0.75f));
 			Vector3 come = rig.TransformVector(new Vector3(-0.06f, -0.15f, -0.05f) * arrive);
-			HandGrip.Hold(l, item.TransformPoint(at) + come, item.TransformDirection(h.axis), item.TransformDirection(h.back), h.radius + Palm(poseL) * (1f - h.hold), w, rig.TransformDirection(pole), longGun ? 1f : 0f);
+			HandGrip.Hold(l, item.TransformPoint(at) + come, item.TransformDirection(h.axis), item.TransformDirection(h.back), h.radius + Palm(poseL) * (1f - h.hold), w, rig.TransformDirection(pole), longGun ? 1f : Ess("glw", 1f));
 			MovePart(h, port, slide, len);
 			ShowShell(h);
 		}
