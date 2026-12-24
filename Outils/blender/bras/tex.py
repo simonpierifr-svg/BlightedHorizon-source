@@ -81,10 +81,10 @@ def peau():
     col=col*(1-paume[:,None]*.55)+np.array([.78,.575,.475])*(paume[:,None]*.55)
     r=np.clip(rouge,0,1)[:,None]*.55; col=col*(1-r)+col*np.array([1.04,.80,.76])*r
     v=veine[:,None]*.30; col=col*(1-v)+col*np.array([.80,.90,.96])*v
-    tr=lisse(bruit(p,330,2),.69,.77)*lisse(dors,-.2,.4); col*=1-tr[:,None]*np.array([.22,.32,.38])   # taches de rousseur
+    tr=.6*lisse(bruit(p,420,2),.72,.80)*lisse(dors,-.2,.4); col*=1-tr[:,None]*np.array([.22,.32,.38])   # taches de rousseur
     col*=(1+.10*(fin-.5)*2)[:,None]; cr=np.clip(-h/.00035,0,1); col*=1-cr[:,None]*np.array([.30,.42,.46])
     # terre et crasse dans les creux et par plaques
-    sale=np.clip(lisse(bruit(p,60,4),.47,.66)*.55+lisse(bruit(p+3,160,3),.5,.7)*.25+pli*.22,0,1); sale=np.clip(sale+.25*np.exp(-(db/.012)**2),0,1); col=col*(1-.52*sale[:,None])+np.array([.23,.17,.12])*(.52*sale[:,None])
+    sale=np.clip(lisse(bruit(p,60,4),.47,.66)*.55+lisse(bruit(p+3,160,3),.5,.7)*.25+pli*.22,0,1); sale=np.clip(sale+.25*np.exp(-(db/.012)**2),0,1)*(1-.55*bras); col=col*(1-.52*sale[:,None])+np.array([.23,.17,.12])*(.52*sale[:,None])
     # ongle : rose pâle, lunule, liseré terreux
     on=ongle[:,None]; lun=0; co=np.array([.78,.60,.52])*(1+.08*(fin-.5))[:,None]; strie=.5+.5*np.sin((p@C)*9000); co=co*(1-.05*strie[:,None]); bordn=np.exp(-(d_in/.00045)**2)[:,None]; co=co*(1-.55*bordn)+np.array([.16,.11,.08])*.55*bordn; co=co*(1-.18*sale[:,None])
     col=col*(1-on)+co*on; h=h*(1-ongle)+ongle*(.00012*np.minimum(d_in/.0008,1)); cut=np.exp(-(d_out/.0007)**2)*(1-ongle); h-=(.00016*cut).astype('f4'); col*=1-.20*cut[:,None]*np.array([.7,1,1])
@@ -95,7 +95,7 @@ def peau():
         x,y=xs[i],ys[i]; L=(rng.uniform(3.,8.)/1000/e2 if bras[i] else rng.uniform(3.,6.)/1000/e1); a=(rng.normal(np.pi+.25,.35) if bras[i] else rng.normal(np.pi*.5,.4)); c=rng.normal(0,.35); pt=[(x+L*t*np.cos(a+c*t),y+L*t*np.sin(a+c*t)) for t in np.linspace(0,1,6)]; dr.line(pt,fill=int(rng.uniform(60,190)),width=1)
     po=np.asarray(im,'f4')[m]/255; po*=lisse(dors,-.6,.1); col=col*(1-.45*po[:,None])+np.array([.17,.115,.075])*(.45*po[:,None]); h+=(po*.00005).astype('f4')
     # sang séché : éclaboussures et coulures
-    g=bruit(p*[1,1,1],75,4)*.72+bruit(p,300,2)*.28; zo=lisse(bruit(p+9,18,2),.50,.70); sg=lisse(g,.57,.70)*zo; gout=lisse(bruit(p+5,240,1),.88,.95)*.7; sg=np.clip(sg*(.6+.6*bruit(p+1,700,2))+gout*zo,0,1)*(1-.5*ongle); col=col*(1-.86*sg[:,None])+np.array([.225,.052,.034])*(.86*sg*(.75+.5*fin))[:,None]; h+=(sg*.00005).astype('f4')
+    g=bruit(p*[1,1,1],75,4)*.72+bruit(p,300,2)*.28; zo=lisse(bruit(p+9,18,2),.50,.70); zo=zo*(.35+.65*(~bras)); sg=lisse(g,.57,.70)*zo; gout=lisse(bruit(p+5,240,1),.90,.96)*.5*(~bras); sg=np.clip(sg*(.6+.6*bruit(p+1,700,2))+gout*zo,0,1)*(1-.5*ongle); col=col*(1-.86*sg[:,None])+np.array([.225,.052,.034])*(.86*sg*(.75+.5*fin))[:,None]; h+=(sg*.00005).astype('f4')
     lis=.40+.10*(tache-.5)-.12*sale+.05*rouge.clip(0,1)+.22*ongle*(1-.5*sale)+.18*sg-.12*cr+.05*(fin-.5); ao=1-.45*cr
     E=np.full((R,R),e1,'f4'); E[:int(R*.28)]=e2
     ecrire('Bras_peau',m,plein(m,np.clip(col,0,1).astype('f4')),plein(m,h),plein(m,lis.astype('f4')),plein(m,ao.astype('f4'),1),E)

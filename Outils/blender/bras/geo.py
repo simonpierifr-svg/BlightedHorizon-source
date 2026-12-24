@@ -116,7 +116,7 @@ for _ in range(1):
 R=len(SV); P=SV.reshape(-1,3); U=SU.reshape(-1,2); T=[]
 for i in range(R-1):
     for k in range(N): a=i*(N+1)+k; T+=[(a,a+1,a+N+2),(a,a+N+2,a+N+1)]
-T=np.array(T); dd,ii=kd.query(P,k=12); ww=(Wf[ii]*(1/(dd+.004))[...,None]).sum(1); ww/=ww.sum(1,keepdims=True)
+T=np.array(T)[:,::-1]; dd,ii=kd.query(P,k=12); ww=(Wf[ii]*(1/(dd+.004))[...,None]).sum(1); ww/=ww.sum(1,keepdims=True)
 S=(P,ww,T,U[T])
 # --- montre (poignet gauche)
 MP=[];MU=[];MT=[]
@@ -139,6 +139,10 @@ bp=[(.0195,-.001),(.0212,.0008),(.0215,.0060),(.0208,.0074),(.0200,.0078),(.0198
 tour(bp,lambda i,r,t:[.52+.46*(t/2/np.pi),.02+.44*i/(len(bp)-1)])
 tour([(.0166,.0092),(.0100,.0093),(.00001,.0093)],lambda i,r,t:[.25+.24*(r/.0166)*math.cos(t),.25-.24*(r/.0166)*math.sin(t)])
 MP=np.array(MP)[:,0]; MU=np.array(MU)[:,0]; MT=np.array(MT); wm=np.zeros((len(MP),len(noms))); wm[:,noms.index('Arm_2')]=1
+# faces tournées vers l'extérieur (bracelet : vers le dehors du bras ; boîtier et cadran : vers le haut ou loin de son axe)
+mc=MP[MT].mean(1); mf=np.cross(MP[MT[:,1]]-MP[MT[:,0]],MP[MT[:,2]]-MP[MT[:,0]]); nb=7*49; br=MT[:,0]<nb; ca=np.array([centre(.070)[0]]*len(MT)); d1=mc-ca; d1-=np.outer(d1@ax,ax); d2=mc-base; d2=d2+0; d2-=np.outer(d2@n_,n_)*.0; ref=np.where(br[:,None],d1,d2-n_*.0)
+inv=(mf*ref).sum(1)<0
+MT[inv]=MT[inv][:,::-1]
 M=(MP,wm,MT,MU[MT])
 # --- peau : on retire ce qui est caché
 c=Xf[Tf].mean(1); cache=np.zeros(len(Tf),bool); main=np.ones(len(Tf),bool)
