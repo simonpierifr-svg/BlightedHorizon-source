@@ -17,7 +17,7 @@ namespace BlightedHorizon
         static readonly Plane[] plans = new Plane[6];
         static Vector3 oeil; static bool connu;
 
-        readonly Renderer[] rendus; readonly Bounds boite; readonly bool nuit;
+        readonly Renderer[] rendus; readonly List<Collider> durs = new List<Collider>(); readonly Bounds boite; readonly bool nuit;
 
         public bool Visible { get; private set; }
         /// 0 = absent, 1 = là depuis plus de 1,5 s.
@@ -27,6 +27,8 @@ namespace BlightedHorizon
         {
             this.nuit = nuit; rendus = l.ToArray();
             if (rendus.Length > 0) { boite = rendus[0].bounds; foreach (Renderer r in rendus) boite.Encapsulate(r.bounds); }
+            // les boîtes d'un objet absent sont coupées ; celles que son modèle avait déjà éteintes le restent
+            foreach (Renderer r in rendus) foreach (Collider k in r.GetComponentsInParent<Collider>(true)) if (k.enabled && k is BoxCollider && k.name.EndsWith("(rue)") && !durs.Contains(k)) durs.Add(k);
             boite.Expand(2f * Marge);
             Montrer(false); tous.Add(this);
         }
@@ -49,6 +51,7 @@ namespace BlightedHorizon
             Visible = oui; Presence = 0f;
             // coupe image et ombre sans toucher à « enabled », que l'élément garde pour lui
             for (int i = 0; i < rendus.Length; i++) if (rendus[i] != null) rendus[i].forceRenderingOff = !oui;
+            foreach (Collider k in durs) if (k != null) k.enabled = oui;
         }
 
         /// Chaque image, même rue endormie. voulu : la rue est allumée ; saut : l'heure ou la météo vient de changer d'un coup.
@@ -60,6 +63,8 @@ namespace BlightedHorizon
             for (int i = 0; i < tous.Count; i++)
             {
                 SolideRue s = tous[i]; bool but = voulu && (!s.nuit || nuit > 0.02f);
+                // jamais un objet dur sur le joueur
+                if (but && !s.Visible && s.durs.Count > 0 && s.boite.Contains(p)) continue;
                 if (but != s.Visible)
                 {
                     if (!libre && !lus) { lus = true; GeometryUtility.CalculateFrustumPlanes(cam, plans); }
@@ -71,7 +76,7 @@ namespace BlightedHorizon
 
         public static string Bilan()
         {
-            int n = 0; foreach (SolideRue s in tous) if (s.Visible) n++; return n + "/" + tous.Count;
+            int n = 0, d = 0; foreach (SolideRue s in tous) { if (s.Visible) n++; foreach (Collider k in s.durs) if (k != null && k.enabled) d++; } return n + "/" + tous.Count + ", boîtes " + d;
         }
     }
 }
