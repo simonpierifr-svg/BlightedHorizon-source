@@ -358,7 +358,8 @@ namespace BlightedHorizon
 
 		private static Material PartMat(string id, string part, Material src = null)
 		{
-			if (part.Length == 0)
+			// modèle cuit d'une seule pièce (Outils/Blender) : ses trois images, jamais la couleur unie du fichier
+			if (part.Length == 0 || Scanne(id))
 			{
 				return Mat(id);
 			}

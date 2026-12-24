@@ -146,6 +146,24 @@ namespace BlightedHorizon
 			}
 		}
 
+		/// Numéros de tout ce qui pousse ou affleure à moins de `r` mètres d'une des positions.
+		public static List<int> Autour(List<Vector3> positions, float r)
+		{
+			var l = new List<int>();
+			foreach (Node n in nodes.Values)
+			{
+				foreach (Vector3 p in positions)
+				{
+					if ((new Vector2(p.x, p.z) - new Vector2(n.pos.x, n.pos.z)).sqrMagnitude < r * r)
+					{
+						l.Add(n.id);
+						break;
+					}
+				}
+			}
+			return l;
+		}
+
 		private static void RefreshCollider()
 		{
 			if (!(terrain == null))

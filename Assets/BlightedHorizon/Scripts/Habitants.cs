@@ -135,6 +135,8 @@ namespace BlightedHorizon
         {
             GameManager g = GameManager.I;
             float t = g.world.HeightAt(p.x, p.z);
+            // au-dessus de l'eau, le sol est le ponton
+            if (t < 0.6f) t = Physics.Raycast(new Vector3(p.x, 3.4f, p.z), Vector3.down, out RaycastHit e, 3f, ~0, QueryTriggerInteraction.Ignore) && e.normal.y > 0.7f ? e.point.y : t;
             // une dalle ou un plancher juste au-dessus du terrain compte comme sol
             if (Physics.Raycast(new Vector3(p.x, t + 1.1f, p.z), Vector3.down, out RaycastHit k, 1.4f, ~0, QueryTriggerInteraction.Ignore) && k.normal.y > 0.7f && k.collider.GetComponentInParent<Habitant>() == null) return k.point.y;
             return t;
@@ -173,6 +175,9 @@ namespace BlightedHorizon
                         break;
                 }
             }
+            string[] metiers = { "Le filet, ça se ravaude tous les soirs. Sinon, on ne mange pas.", "Sur pilotis, on dort tranquille. L'eau, ils n'aiment pas.", "Le chalutier démarre encore. C'est le gazole qui manque.", "Marée basse, on voit les fers du vieux ponton. Attention à la coque." };
+            for (int i = 0; i < w.Postes.Count; i++)
+                Poser(w.Postes[i].lieu + "_poste_" + i, new[] { "Loïc", "Maël", "Anouk", "Erwan" }[i % 4], w.Postes[i].pos, w.Postes[i].lacet, "Soldat_Garde", new[] { "ocre", "bleu", "vert", "ardoise" }[i % 4], new[] { "hale,marine", "barbu,rouille", "clair,olive", "mat,gris" }[i % 4], 0f, metiers[i % 4], metiers[(i + 1) % 4], metiers[(i + 2) % 4]);
             foreach (WorldGenerator.Fixture f in w.Fixtures)
                 if (f.kind == "comptoir")
                     Poser("marchand_" + tous.Count, "Marchand", f.pos - Quaternion.Euler(0f, f.yaw, 0f) * Vector3.forward * 0.95f, f.yaw, "Soldat_Mercenaire", "brun", null, 0f, "Le comptoir est ouvert. Regarde, touche pas.", "Les bons, c'est tout ce qui vaut encore quelque chose.");

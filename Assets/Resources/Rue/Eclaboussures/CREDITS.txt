@@ -1,0 +1,1 @@
+couronnes.png, goutte.png, brume.png : fabriquées pour ce projet par simulation (Python, numpy), sans source extérieure. Domaine public (CC0).

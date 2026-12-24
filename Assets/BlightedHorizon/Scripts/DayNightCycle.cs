@@ -110,6 +110,13 @@ namespace BlightedHorizon
 		private float cielRetenu;
 		private int oubliImages, sautImages;
 
+		/// Captures : l'œil s'adapte tout de suite, et la lumière gardée en mémoire est vidée.
+		public void OeilNeuf(int images)
+		{
+			sautImages = images;
+			oubliImages = 2;
+		}
+
 		private void OublierLeJour(float ciel)
 		{
 			if (!Application.isPlaying) return;
@@ -229,7 +236,7 @@ namespace BlightedHorizon
 			sun.transform.rotation = Quaternion.LookRotation(-normalized);
 			float num6 = Mathf.Max((time < dayLength) ? ((Kenney.On ? 110000f : ReglagesLumiere.Valeurs.soleil) * Mathf.Pow(Mathf.Clamp01(num5), 1.2f)) : 0f, Mathf.Lerp(400f, Kenney.On ? 400f : 20f, num3));
 			float num7 = ((num3 <= 0f) ? num6 : Mathf.Exp(Mathf.Lerp(Mathf.Log(num6), Mathf.Log(0.3f), num3))) * (1f - weatherDark * 0.8f);
-			float num8 = (Kenney.On ? moonLux : ReglagesLumiere.Valeurs.lune) * num3 * (1f - weatherDark * 0.7f);
+			float num8 = (Kenney.On ? moonLux : ReglagesLumiere.Valeurs.lune * Mathf.Lerp(1f, ReglagesRue.Valeurs.lune, RuePluie.NuitRue)) * num3 * (1f - weatherDark * 0.7f);
 			sun.color = Color.Lerp(Palette.SunDay, Palette.SunDusk, Smooth(0.45f, 0.05f, num5) * 0.6f);
 			if (sunData != null)
 			{
@@ -301,7 +308,7 @@ namespace BlightedHorizon
 					// baisse en puissance, comme un vrai crépuscule ; temps couvert : le ciel éclaire plus, le soleil moins
 					ReglagesLumiere l = ReglagesLumiere.Valeurs;
 					float bas = Mathf.Lerp(0.18f, 1f, Smooth(0f, 0.45f, num5));
-					grad.desiredLuxValue.Override(Mathf.Exp(Mathf.Lerp(Mathf.Log(l.cielJour * bas), Mathf.Log(l.cielNuit), Smooth(0f, 1f, num3))) * (1f + 0.8f * weatherDark * (1f - num3)));
+					grad.desiredLuxValue.Override(Mathf.Exp(Mathf.Lerp(Mathf.Log(l.cielJour * bas), Mathf.Log(Mathf.Lerp(l.cielNuit, ReglagesRue.Valeurs.ciel, RuePluie.NuitRue)), Smooth(0f, 1f, num3))) * (1f + 0.8f * weatherDark * (1f - num3)));
 					OublierLeJour(grad.desiredLuxValue.value);
 					if (expo != null)
 					{

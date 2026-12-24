@@ -567,7 +567,7 @@ namespace BlightedHorizon
 			NetGame component = gameObject.GetComponent<NetGame>();
 			gameObject.GetComponent<NetworkObject>().Spawn();
 			component.seed.Value = seed;
-			component.monde.Value = monde;
+			component.monde.Value = worldGenerator.monde;
 			for (int i = 0; i < 3; i++)
 			{
 				component.barricadeHealth.Add(0f);

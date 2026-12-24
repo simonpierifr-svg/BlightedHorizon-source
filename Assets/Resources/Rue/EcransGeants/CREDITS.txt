@@ -1,0 +1,2 @@
+Toutes les images (affiches, lettres du fronton, diodes, tôle) : dessins originaux faits pour Blighted Horizon par script Python (PIL, numpy).
+Polices utilisées pour le dessin : Barlow Condensed (OFL), Caladea (Apache 2.0), GNU Unifont (OFL). Aucune marque réelle.

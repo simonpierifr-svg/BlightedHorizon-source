@@ -132,6 +132,8 @@ namespace BlightedHorizon
 
 		private Vector3 mantleTo;
 
+		private Vector3 mantleBord;
+
 		public PlayerStats Stats { get; private set; }
 
 		public PlayerInventory Inventory { get; private set; }
@@ -683,7 +685,7 @@ namespace BlightedHorizon
 				mantleT -= deltaTime;
 				float num6 = Mathf.Clamp01(1f - mantleT / mantleDur);
 				float t = num6 * num6 * (3f - 2f * num6);
-				Vector3 position2 = Vector3.Lerp(mantleFrom, mantleTo, t);
+				Vector3 position2 = Vector3.Lerp(Vector3.Lerp(mantleFrom, mantleBord, num6 * 3f), mantleTo, t);
 				position2.y = Mathf.Lerp(mantleFrom.y, mantleTo.y, Mathf.Clamp01(num6 * 1.6f)) + Mathf.Sin(num6 * MathF.PI) * 0.12f;
 				cc.enabled = false;
 				transform.position = position2;
@@ -851,6 +853,25 @@ namespace BlightedHorizon
 			{
 				wall = Physics.SphereCast(position + Vector3.up * h, 0.18f, fwd, out hitInfo, 0.75f, layerMask, QueryTriggerInteraction.Ignore);
 			}
+			// le nageur a glissé sous le bord : on recule jusqu'à l'air libre, puis on cherche le bord depuis là
+			Vector3 depart = position;
+			if (reach > 1.7f && (!wall || Physics.Raycast(position + Vector3.up, Vector3.up, 1.4f, layerMask, QueryTriggerInteraction.Ignore)))
+			{
+				wall = false;
+				for (float recul = 0.2f; !wall && recul < 1.5f; recul += 0.2f)
+				{
+					Vector3 q = depart - fwd * recul;
+					if (Physics.Raycast(q + Vector3.up, Vector3.up, reach, layerMask, QueryTriggerInteraction.Ignore) || Physics.CheckSphere(q + Vector3.up * 1.4f, cc.radius, layerMask, QueryTriggerInteraction.Ignore))
+					{
+						continue;
+					}
+					for (float h = 1.05f; !wall && h < reach; h += 0.2f)
+					{
+						wall = Physics.SphereCast(q + Vector3.up * h, 0.12f, fwd, out hitInfo, 0.9f, layerMask, QueryTriggerInteraction.Ignore);
+					}
+					position = q;
+				}
+			}
 			if (!wall)
 			{
 				return false;
@@ -878,7 +899,8 @@ namespace BlightedHorizon
 			{
 				return false;
 			}
-			mantleFrom = position;
+			mantleFrom = depart;
+			mantleBord = position;
 			mantleTo = vector;
 			mantleDur = 0.32f * Mathf.Lerp(0.8f, 1.3f, Mathf.InverseLerp(0.5f, 1.7f, num)) * ((reach > 1.7f) ? 2f : 1f);
 			mantleT = mantleDur;
