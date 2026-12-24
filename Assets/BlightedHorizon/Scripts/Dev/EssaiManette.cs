@@ -316,7 +316,7 @@ namespace BlightedHorizon
             }
             IEnumerator Photo(string nom) { ScreenCapture.CaptureScreenshot(Path.Combine(dir, "gens_" + nom + ".png")); yield return Attendre(1f); }
             int n = 0;
-            foreach (string id in new[] { "marthe", "camp_a", "idris", "nomades_1", "solene", "yann" })
+            foreach (string id in Environment.GetEnvironmentVariable("BH_DOCUMENT") != null ? new[] { "camp_a" } : new[] { "marthe", "camp_a", "idris", "nomades_1", "solene", "yann" })
             {
                 Habitant h = Habitants.Celui(id);
                 Note("habitant présent : " + id, h != null);
@@ -348,7 +348,7 @@ namespace BlightedHorizon
             Note("documents posés", docs.Length >= 5, docs.Length.ToString());
             if (docs.Length > 0)
             {
-                yield return Face(docs[0].transform, 1.3f, 0.75f);
+                yield return Face(docs[0].transform, 1.2f, 0.06f);
                 yield return Photo(n++ + "_document");
                 yield return Appui(pad.buttonWest, 0.6f);
                 yield return Attendre(2f);

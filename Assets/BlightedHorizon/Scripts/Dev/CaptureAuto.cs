@@ -836,6 +836,7 @@ namespace BlightedHorizon
             if (essaiGens) { yield return EssaiManette.Gens(Log, dir); count = 0; }
             if (essaiSac) { yield return EssaiManette.Sac(Log, dir); count = 0; }
             if (essaiNage) { yield return EssaiManette.Nage(Log, dir); count = 0; }
+            if (essaiGens || essaiSac || essaiNage) { yield return null; Application.Quit(); yield break; }
             if (essaiMort) { yield return EssaiManette.Mort(Log, dir); count = 0; }
             if (infecte && GameManager.I != null && GameManager.I.LocalPlayer != null && NetBoot.I != null)
             {
