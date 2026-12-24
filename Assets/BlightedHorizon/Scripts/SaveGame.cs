@@ -80,6 +80,7 @@ namespace BlightedHorizon
 			Data data = new Data
 			{
 				seed = i.seed.Value,
+				monde = i.monde.Value,
 				day = i2.cycle.day,
 				time = i2.cycle.time,
 				nights = i.nights.Value,

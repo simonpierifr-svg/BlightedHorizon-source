@@ -10,6 +10,8 @@ namespace BlightedHorizon
 	{
 		public readonly NetworkVariable<int> seed = new NetworkVariable<int>(1717);
 
+		public readonly NetworkVariable<int> monde = new NetworkVariable<int>(WorldGenerator.Monde);
+
 		public readonly NetworkVariable<float> clock = new NetworkVariable<float>(150f);
 
 		public readonly NetworkVariable<int> day = new NetworkVariable<int>(1);

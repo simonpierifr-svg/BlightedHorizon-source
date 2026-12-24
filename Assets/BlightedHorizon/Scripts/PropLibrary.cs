@@ -448,6 +448,10 @@ namespace BlightedHorizon
 			GameObject gameObject2 = UnityEngine.Object.Instantiate(gameObject, parent, worldPositionStays: false);
 			gameObject2.name = id;
 			gameObject2.hideFlags = flags;
+			if (ControleMonde.On)
+			{
+				ControleMonde.Objets.Add((gameObject2, id));
+			}
 			if (Alias(id) != null && gameObject.transform.localRotation != Quaternion.identity)
 			{
 				GameObject gameObject3 = new GameObject(id)

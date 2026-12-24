@@ -92,6 +92,9 @@ namespace BlightedHorizon
 
 		public int seed;
 
+		// règles de génération de l'île : 0 = sauvegardes d'avant les bâtiments manquants, qui gardent leur île telle quelle
+		public int monde;
+
 		public int day;
 
 		public int nights;
