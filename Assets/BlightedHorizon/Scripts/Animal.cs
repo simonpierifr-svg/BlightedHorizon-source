@@ -408,6 +408,7 @@ namespace BlightedHorizon
 				base.transform.rotation = rotation;
 				modelRot = model.localRotation;
 				modelPos = model.localPosition;
+				if (Kind == "loup" && !Kenney.On && (clipAttack == null || clipDie == null)) gestes = GestesLoup.Creer(model);
 				body = base.gameObject.AddComponent<CapsuleCollider>();
 				body.direction = 2;
 				body.radius = Height * 0.32f;
@@ -637,6 +638,14 @@ namespace BlightedHorizon
 		
 		}
 
+		private GestesLoup gestes;
+
+		// morsure et chute du loup : le modèle n'a pas ces mouvements, ils s'ajoutent aux os après l'animation de repos
+		private void LateUpdate()
+		{
+			if (gestes != null && model != null && IsSpawned) gestes.Appliquer(transform, Dead ? 0f : (attackVar.Value ? 1f : 0f), fallT, Time.deltaTime);
+		}
+
 		private IEnumerator DespawnSoon()
 		{
 			yield return new WaitForSeconds(3f);
@@ -673,7 +682,7 @@ namespace BlightedHorizon
 					}
 				}
 				model.localRotation = Quaternion.Euler(0f, 0f, 88f * fallT * fallT) * modelRot;
-				model.localPosition = modelPos + Vector3.up * (Height * 0.22f * fallT);
+				model.localPosition = modelPos + Vector3.up * (Height * (gestes != null ? 0.15f : 0.22f) * fallT);
 			}
 			if (!Dead)
 			{
@@ -684,7 +693,8 @@ namespace BlightedHorizon
 				}
 				else if (attackVar.Value)
 				{
-					Play(clipRun, 0.1f, 0.7f);
+					if (gestes != null) { Play(clipIdle, 0.12f, 1.4f); }
+					else { Play(clipRun, 0.1f, 0.7f); }
 				}
 				else if (stalkVar.Value && clipCreep != null && value > 0.2f)
 				{

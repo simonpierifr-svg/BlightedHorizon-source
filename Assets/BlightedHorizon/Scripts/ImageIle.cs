@@ -11,6 +11,8 @@ namespace BlightedHorizon
         const float Priorite = 51f, DureeInterieur = 1.5f;
         /// Part du ciel et de la lune de Harlow rendue au reste de l'île : un peu plus sombre qu'en ville, les lampes gardent leur importance.
         const float PartCiel = 0.4f, PartLune = 0.18f;
+        /// Par nuit sèche, aucun sol mouillé ne renvoie la lumière : ciel et lune comptent davantage, sinon tout disparaît loin des lampes.
+        const float CielSec = 0.75f, LuneSec = 0.42f;
         /// Libre parcours de la brume de pluie (m) : plus clair qu'en ville, on doit voir venir de loin.
         const float Parcours = 150f;
 
@@ -77,7 +79,7 @@ namespace BlightedHorizon
             }
             float n = sousTerre ? 0f : cy.Night01, pluie = Weather.I != null ? Mathf.Clamp01(Weather.I.Rain / 0.6f) : 0f;
             mouille = Mathf.MoveTowards(mouille, pluie, Time.deltaTime / (pluie > mouille ? 20f : 120f));
-            Nuit = n * Mathf.Lerp(PartCiel + 0.14f, PartCiel, mouille); Lune = n * PartLune;
+            Nuit = n * Mathf.Lerp(CielSec, PartCiel, mouille); Lune = n * Mathf.Lerp(LuneSec, PartLune, mouille);
             Poser(nuit, n); Poser(jour, sousTerre ? 0f : (1f - n) * mouille); Poser(brume, n * mouille);
             dedans = Mathf.MoveTowards(dedans, abri ? 1f : 0f, Time.deltaTime / DureeInterieur);
             expo.limitMin.value = r.expo - r.marge - 0.4f - r.interieur * dedans;

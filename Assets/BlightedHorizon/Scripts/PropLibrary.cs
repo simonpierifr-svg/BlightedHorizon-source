@@ -286,7 +286,7 @@ namespace BlightedHorizon
 		private static Texture2D PropTex(string id, string suffix)
 		{
 			string text = Folder(id);
-			Texture2D texture2D = Resources.Load<Texture2D>("Props/" + text + "/" + id + suffix);
+			Texture2D texture2D = Lot.Charger<Texture2D>("Props/" + text + "/" + id + suffix);
 			if (texture2D == null && text != id)
 			{
 				texture2D = Resources.Load<Texture2D>("Props/" + text + "/" + text + suffix);
@@ -350,6 +350,11 @@ namespace BlightedHorizon
 			if (id.StartsWith("shrub_") || id.StartsWith("weed_") || id.StartsWith("grass_medium_01"))
 			{
 				Mats.Cutout(value, 0.5f);
+			}
+			if (id == "bh_barque" || id == "bh_monture_barque")
+			{
+				// coque d'une seule épaisseur : vue du dedans, on voyait la mer à travers
+				Mats.DoubleSided(value);
 			}
 			value.enableInstancing = true;
 			mats[id] = value;
@@ -639,8 +644,11 @@ namespace BlightedHorizon
 				}
 				lg.SetLODs(lODs);
 			}
-			lg.fadeMode = LODFadeMode.CrossFade;
-			lg.animateCrossFading = true;
+			// un seul niveau : l'objet disparaît quand il ne fait plus que quelques points. Le fondu animé, partagé entre toutes les caméras,
+			// ne se terminait jamais quand l'une le voyait et l'autre non : canapés, climatiseurs et chaises restaient troués de points.
+			bool plusieurs = lg.lodCount > 1;
+			lg.fadeMode = plusieurs ? LODFadeMode.CrossFade : LODFadeMode.None;
+			lg.animateCrossFading = plusieurs;
 			lg.RecalculateBounds();
 		}
 	}

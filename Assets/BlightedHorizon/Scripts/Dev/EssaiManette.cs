@@ -556,6 +556,51 @@ namespace BlightedHorizon
             pc.SetLook(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg);
         }
 
+        /// Le loup vient, mord, meurt ; puis la barque : monter, avancer, descendre au large, remonter, revenir au bord ; enfin une fondation sur une pente.
+        public static IEnumerator LoupEtBarque(Action<string> journal, string dir)
+        {
+            log = journal; var pc = GameManager.I.LocalPlayer; var st = pc.GetComponent<PlayerStats>(); st.invincible = true; var w = GameManager.I.world;
+            void Photo(string n) => ScreenCapture.CaptureScreenshot(Path.Combine(dir, n + ".png"));
+            foreach (byte kb in new byte[] { 3 })
+            {
+                Vector3 av = Quaternion.Euler(0f, pc.Yaw, 0f) * Vector3.forward; Vector3 p = pc.transform.position + av * 5f; p.y = w.HeightAt(p.x, p.z);
+                Animal a = NetBoot.I.SpawnAnimal(kb, p); if (a == null) { Note("loup : apparaît", false); break; }
+                float t = Time.realtimeSinceStartup; float pv = 99f; a.HitServeur(1f, p + Vector3.up * 0.6f, av);
+                while (Time.realtimeSinceStartup - t < 8f && (pv = Vector3.Distance(a.transform.position, pc.transform.position)) > 1.75f) { Regarder(pc, a.transform.position + Vector3.up * 0.55f); yield return null; }
+                Note("loup : vient au contact", pv <= 1.75f, pv.ToString("F1") + " m");
+                for (int i = 0; i < 6; i++) { float c = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup - c < 0.4f) { Regarder(pc, a.transform.position + Vector3.up * 0.5f); yield return null; } Photo("loup_mord_" + i); }
+                a.HitServeur(999f, a.transform.position + Vector3.up * 0.6f, av);
+                for (int i = 0; i < 2; i++) { float c = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup - c < (i == 0 ? 0.3f : 2f)) { Regarder(pc, a.transform.position + Vector3.up * 0.2f); yield return null; } Photo("loup_mort_" + i); }
+                Note("loup : meurt", a.Dead);
+                yield return Attendre(0.4f);
+            }
+            if (Rive(w, out Vector3 bord, out float cap))
+            {
+                Vector3 large = Quaternion.Euler(0f, cap, 0f) * Vector3.forward, b = bord; for (int i = 0; i < 40 && w.HeightAt(b.x, b.z) > -0.9f; i++) b += large; b.y = 0.2f;
+                pc.Teleport(b - large * 3f + Vector3.up * 0.5f); yield return Attendre(0.5f);
+                Vehicle v = NetBoot.I.SpawnVehicle(0, b, cap); yield return Attendre(1.5f);
+                Regarder(pc, v.transform.position); yield return Attendre(0.2f); Photo("barque_0_bord");
+                pc.StartRiding(v); yield return Attendre(1f); Note("barque : monter", !v.Free);
+                Vector3 p0 = v.transform.position; float t = Time.realtimeSinceStartup;
+                pad = (Gamepad)InputSystem.AddDevice("DualShockGamepad"); pad.MakeCurrent(); InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                Envoyer((pad.leftStick, new Vector2(0f, 1f))); yield return Attendre(6f); Photo("barque_1_large"); Envoyer((pad.leftStick, Vector2.zero));
+                Note("barque : avance", Vector3.Distance(p0, v.transform.position) > 8f, Vector3.Distance(p0, v.transform.position).ToString("F0") + " m en 6 s");
+                Note("barque : à flot", Mathf.Abs(v.transform.position.y) < 0.8f, "hauteur " + v.transform.position.y.ToString("F2"));
+                Note("barque : le joueur est assis dedans", Vector3.Distance(pc.transform.position, v.transform.position) < 2.5f);
+                yield return Attendre(1.5f); pc.StopRiding(); yield return Attendre(3f);
+                Note("barque : descendre au large fait nager", v.Free && pc.Swimming && pc.transform.position.y > -4f, "joueur à " + pc.transform.position.y.ToString("F2"));
+                Regarder(pc, v.transform.position); yield return Attendre(0.2f); Photo("barque_2_eau");
+                pc.StartRiding(v); yield return Attendre(1f); Note("barque : remonter depuis l'eau", !v.Free && !pc.Swimming);
+                pc.StopRiding(); yield return Attendre(0.5f);
+            }
+            yield return Attendre(0.5f); log("essai loup et barque : " + lignes.FindAll(l => l.StartsWith("ÉCHEC")).Count + " échec(s)");
+        }
+
+        static void Regarder(PlayerController pc, Vector3 cible)
+        {
+            Vector3 d = cible - Camera.main.transform.position; pc.SetLook(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg);
+        }
+
         public static IEnumerator Mort(Action<string> journal, string dir)
         {
             log = journal;

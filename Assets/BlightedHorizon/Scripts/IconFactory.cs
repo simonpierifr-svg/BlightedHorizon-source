@@ -313,8 +313,13 @@ namespace BlightedHorizon
 			}
 			Vector3 vector = bounds.size;
 			gameObject.transform.rotation = Quaternion.identity;
-			bool flag;
-			if (model.StartsWith("bh_"))
+			bool flag = false;
+			if (model.StartsWith("V:") || model == "D:roue")
+			{
+				// monture et roue : debout, de trois quarts
+				gameObject.transform.rotation = Quaternion.Euler(0f, model == "V:ane" ? 82f : -32f, 0f);
+			}
+			else if (model.StartsWith("bh_"))
 			{
 				if (vector.z > vector.x && vector.z >= vector.y)
 				{

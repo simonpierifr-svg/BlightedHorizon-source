@@ -1579,12 +1579,15 @@ namespace BlightedHorizon
 				Vector3 c = (n + x) * (t == 0 ? 1.44f : 1.452f);
 				Coin(c, x, n);
 			}
+			// dessous fermé : sur une pente, on voyait à travers
+			Fond(new Plan(new Vector3(0f, -1.39f, 0f), Vector3.right, Vector3.forward, Vector3.down), -1.5f, 1.5f, -1.5f, 1.5f, -1.5f, 1.5f, 0f, t == 2 || t == 0 ? 1 : 0);
 		}
 
 		private void Triangle()
 		{
 			Plan haut = new Plan(Vector3.zero, Vector3.right, Vector3.forward, Vector3.up);
 			Dessus(haut, -1.5f, 1.5f, 0f, 0f, 0f, 2.598f);
+			Fond(new Plan(new Vector3(0f, -1.39f, 0f), Vector3.right, Vector3.forward, Vector3.down), -1.5f, 1.5f, 0f, 0f, 0f, 2.598f, 0f, t == 2 || t == 0 ? 1 : 0);
 			Vector3[] s = { new Vector3(1.5f, 0f, 0f), new Vector3(-1.5f, 0f, 0f), new Vector3(0f, 0f, 2.598f) };
 			Vector3 centre = new Vector3(0f, 0f, 0.866f);
 			for (int i = 0; i < 3; i++)

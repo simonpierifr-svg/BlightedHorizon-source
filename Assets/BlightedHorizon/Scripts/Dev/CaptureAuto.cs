@@ -64,6 +64,7 @@ namespace BlightedHorizon
                 else if (a[i] == "-essai-mort") essaiMort = true;
                 else if (a[i] == "-essai-combat") essaiCombat = true;
                 else if (a[i] == "-essai-nage") essaiNage = true;
+                else if (a[i] == "-essai-loup") essaiLoup = true;
                 else if (a[i] == "-essai-sac") essaiSac = true;
                 else if (a[i] == "-essai-gens") essaiGens = true;
                 else if (a[i] == "-cinema" && more) cinema = a[i + 1];
@@ -102,7 +103,7 @@ namespace BlightedHorizon
         static float lieuDist = -1f, camHaut = -1f;
         static bool camLibre;
         static int interieur = -1, intCoin;
-        static bool sansHud, planche, etapesArc, essaiMenu, essaiMort, essaiCombat, essaiNage, essaiSac, essaiGens;
+        static bool sansHud, planche, etapesArc, essaiMenu, essaiMort, essaiCombat, essaiNage, essaiSac, essaiGens, essaiLoup;
         static string mains, cinema;
         static int photo;
 
@@ -952,6 +953,7 @@ namespace BlightedHorizon
             if (cinema != null) { yield return Cinema(); count = 0; }
             if (essaiGens) { yield return EssaiManette.Gens(Log, dir); count = 0; }
             if (essaiSac) { yield return EssaiManette.Sac(Log, dir); count = 0; }
+            if (essaiLoup) { yield return EssaiManette.LoupEtBarque(Log, dir); yield return null; Application.Quit(); yield break; }
             if (essaiNage) { yield return EssaiManette.Nage(Log, dir); count = 0; }
             if (essaiGens || essaiSac || essaiNage) { yield return null; Application.Quit(); yield break; }
             if (essaiCombat) { yield return EssaiManette.Combat(Log, dir); yield break; }
