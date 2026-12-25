@@ -5422,6 +5422,7 @@ namespace BlightedHorizon
 			PluieIle.Creer(this, _root);
 			LampesIle.Creer(this, _root);
 			LueursIle.Creer(this, _root);
+			ImageIle.Creer(this, _root);
 			ImpactsIle.Creer(_root);
 		}
 
