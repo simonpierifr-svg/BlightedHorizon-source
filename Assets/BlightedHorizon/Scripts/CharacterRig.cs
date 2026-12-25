@@ -637,6 +637,11 @@ namespace BlightedHorizon
 			return result;
 		}
 
+		private static long Arete(int a, int b)
+		{
+			return (a < b) ? (((long)a << 32) | (uint)b) : (((long)b << 32) | (uint)a);
+		}
+
 		public GameObject Sever(Transform bone, Vector3 impulse)
 		{
 			if (bone == null || skin == null || hidden.Contains(bone))
@@ -667,6 +672,22 @@ namespace BlightedHorizon
 			Dictionary<int, int> dictionary = new Dictionary<int, int>();
 			List<Vector3> list = new List<Vector3>();
 			List<Vector3> list2 = new List<Vector3>();
+			// texture et relief d'origine : sans eux le membre n'a qu'une couleur unie
+			Vector2[] uv = sharedMesh.uv;
+			Vector4[] tangents = mesh.tangents;
+			List<Vector2> uvs = new List<Vector2>();
+			List<Vector4> tans = new List<Vector4>();
+			Dictionary<Vector3, int> soudes = new Dictionary<Vector3, int>();
+			int[] soude = new int[vertices.Length];
+			for (int i = 0; i < vertices.Length; i++)
+			{
+				if (!soudes.TryGetValue(vertices[i], out soude[i]))
+				{
+					soude[i] = soudes[vertices[i]] = soudes.Count;
+				}
+			}
+			HashSet<long> dehors = new HashSet<long>();
+			List<int> bords = new List<int>();
 			List<List<int>> list3 = new List<List<int>>();
 			List<Material> list4 = new List<Material>();
 			Vector3 position = bone.position;
@@ -688,8 +709,15 @@ namespace BlightedHorizon
 					}
 					if (!flag)
 					{
+						for (int l = 0; l < 3; l++)
+						{
+							dehors.Add(Arete(soude[triangles[k + l]], soude[triangles[k + (l + 1) % 3]]));
+						}
 						continue;
 					}
+					bords.Add(triangles[k]);
+					bords.Add(triangles[k + 1]);
+					bords.Add(triangles[k + 2]);
 					for (int m = 0; m < 3; m++)
 					{
 						int num = triangles[k + m];
@@ -698,6 +726,10 @@ namespace BlightedHorizon
 							value = (dictionary[num] = list.Count);
 							list.Add(transform.position + transform.rotation * vertices[num] - position);
 							list2.Add((transform.rotation * normals[num]).normalized);
+							uvs.Add(uv.Length > num ? uv[num] : Vector2.zero);
+							Vector4 tg = tangents.Length > num ? tangents[num] : new Vector4(1f, 0f, 0f, 1f);
+							Vector3 td = transform.rotation * new Vector3(tg.x, tg.y, tg.z);
+							tans.Add(new Vector4(td.x, td.y, td.z, tg.w));
 						}
 						list5.Add(value);
 					}
@@ -705,7 +737,8 @@ namespace BlightedHorizon
 				if (list5.Count > 0)
 				{
 					list3.Add(list5);
-					list4.Add(skin.sharedMaterials[Mathf.Min(j, skin.sharedMaterials.Length - 1)]);
+					// copie : la matière du corps est détruite avec lui, le membre lui survit
+					list4.Add(new Material(skin.sharedMaterials[Mathf.Min(j, skin.sharedMaterials.Length - 1)]));
 				}
 			}
 			UnityEngine.Object.Destroy(mesh);
@@ -715,12 +748,61 @@ namespace BlightedHorizon
 			{
 				return null;
 			}
+			// la coupe : on referme le trou, sinon le membre est creux
+			List<int> coupe = new List<int>();
+			Vector3 milieu = Vector3.zero;
+			for (int i = 0; i < bords.Count; i += 3)
+			{
+				for (int l = 0; l < 3; l++)
+				{
+					int a = bords[i + l], b = bords[i + (l + 1) % 3];
+					if (dehors.Contains(Arete(soude[a], soude[b])))
+					{
+						coupe.Add(dictionary[b]);
+						coupe.Add(dictionary[a]);
+						milieu += list[dictionary[a]] + list[dictionary[b]];
+					}
+				}
+			}
+			if (coupe.Count >= 6)
+			{
+				milieu /= coupe.Count;
+				Vector3 centre = Vector3.zero;
+				foreach (Vector3 p in list)
+				{
+					centre += p;
+				}
+				Vector3 face = (milieu - centre / list.Count).normalized;
+				List<int> chair = new List<int>();
+				int depart = list.Count;
+				list.Add(milieu);
+				foreach (int p in coupe)
+				{
+					list.Add(list[p]);
+				}
+				for (int i = 0; i < coupe.Count; i += 2)
+				{
+					chair.Add(depart + 1 + i);
+					chair.Add(depart + 2 + i);
+					chair.Add(depart);
+				}
+				for (int i = 0; i <= coupe.Count; i++)
+				{
+					list2.Add(face);
+					uvs.Add(Vector2.zero);
+					tans.Add(new Vector4(1f, 0f, 0f, 1f));
+				}
+				list3.Add(chair);
+				list4.Add(Mats.Lit(new Color(0.16f, 0.02f, 0.015f), 0.45f));
+			}
 			Mesh mesh2 = new Mesh
 			{
 				name = "Membre"
 			};
 			mesh2.SetVertices(list);
 			mesh2.SetNormals(list2);
+			mesh2.SetUVs(0, uvs);
+			mesh2.SetTangents(tans);
 			mesh2.subMeshCount = list3.Count;
 			for (int n = 0; n < list3.Count; n++)
 			{
@@ -740,7 +822,9 @@ namespace BlightedHorizon
 			rigidbody.angularDamping = 0.5f;
 			rigidbody.AddForce(impulse, ForceMode.VelocityChange);
 			rigidbody.AddTorque(UnityEngine.Random.insideUnitSphere * 6f, ForceMode.VelocityChange);
-			gameObject.AddComponent<Gib>().mesh = mesh2;
+			Gib gib = gameObject.AddComponent<Gib>();
+			gib.mesh = mesh2;
+			gib.mats = list4;
 			return gameObject;
 		}
 	}

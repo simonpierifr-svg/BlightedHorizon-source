@@ -6,6 +6,8 @@ namespace BlightedHorizon
 	{
 		public Mesh mesh;
 
+		public System.Collections.Generic.List<Material> mats;
+
 		private float life = 40f;
 
 		private float dripT;
@@ -38,6 +40,13 @@ namespace BlightedHorizon
 			if (mesh != null)
 			{
 				Object.Destroy(mesh);
+			}
+			if (mats != null)
+			{
+				foreach (Material m in mats)
+				{
+					Object.Destroy(m);
+				}
 			}
 		}
 	}

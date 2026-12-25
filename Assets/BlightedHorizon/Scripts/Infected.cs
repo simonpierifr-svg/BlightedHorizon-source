@@ -336,6 +336,8 @@ namespace BlightedHorizon
 			return null;
 		}
 
+		public Transform Os(int i) => Bone(i);
+
 		public int BoneIndex(Transform t)
 		{
 			for (int i = 0; i < 5; i++)

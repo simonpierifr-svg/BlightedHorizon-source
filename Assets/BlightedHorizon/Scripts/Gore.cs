@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 
 namespace BlightedHorizon
 {
@@ -10,8 +11,6 @@ namespace BlightedHorizon
 		private static ParticleSystem burst;
 
 		private static Material particleMat;
-
-		private static Material decalMat;
 
 		private static readonly Queue<GameObject> decals = new Queue<GameObject>();
 
@@ -54,47 +53,6 @@ namespace BlightedHorizon
 			texture2D.SetPixels32(array);
 			texture2D.Apply();
 			return texture2D;
-		}
-
-		private static Texture2D Splat()
-		{
-			Texture2D texture2D = new Texture2D(128, 128, TextureFormat.RGBA32, mipChain: true)
-			{
-				wrapMode = TextureWrapMode.Clamp
-			};
-			float[] a = new float[16384];
-			System.Random random = new System.Random(77);
-			Blob(64f, 64f, 26f);
-			for (int i = 0; i < 16; i++)
-			{
-				float f = (float)random.NextDouble() * 6.283f;
-				float num = 24f + (float)random.NextDouble() * 34f;
-				Blob(64f + Mathf.Cos(f) * num, 64f + Mathf.Sin(f) * num, 2f + (float)random.NextDouble() * 7f);
-			}
-			Color32[] array = new Color32[16384];
-			for (int j = 0; j < array.Length; j++)
-			{
-				float num2 = 0.75f + 0.25f * Mathf.PerlinNoise((float)(j % 128) * 0.08f, (float)(j / 128) * 0.08f);
-				array[j] = new Color(num2, num2, num2, a[j] * 0.92f);
-			}
-			texture2D.SetPixels32(array);
-			texture2D.Apply(updateMipmaps: true);
-			return texture2D;
-			void Blob(float cx, float cy, float r)
-			{
-				for (int k = 0; k < 128; k++)
-				{
-					for (int l = 0; l < 128; l++)
-					{
-						float magnitude = new Vector2((float)l - cx, (float)k - cy).magnitude;
-						float num3 = Mathf.PerlinNoise((float)l * 0.11f + cx, (float)k * 0.11f + cy) * r * 0.45f;
-						if (magnitude < r + num3)
-						{
-							a[k * 128 + l] = Mathf.Max(a[k * 128 + l], Mathf.Clamp01((r + num3 - magnitude) / 6f));
-						}
-					}
-				}
-			}
 		}
 
 		private static void Init()
@@ -141,10 +99,6 @@ namespace BlightedHorizon
 				component.velocityScale = 0.04f;
 				component.lengthScale = 1.2f;
 				burst.Play();
-				decalMat = Mats.Lit(Blood * 0.8f, 0.32f);
-				decalMat.name = "Tache de sang";
-				Mats.Albedo(decalMat, Splat());
-				Mats.Cutout(decalMat, 0.3f, doubleSided: false);
 			}
 		}
 
@@ -352,22 +306,81 @@ namespace BlightedHorizon
 			{
 				gameObject = NewDecal();
 			}
-			gameObject.transform.position = hitInfo.point + hitInfo.normal * (0.012f + (float)decals.Count * 0.0002f);
-			gameObject.transform.rotation = Quaternion.LookRotation(-hitInfo.normal) * Quaternion.Euler(0f, 0f, UnityEngine.Random.value * 360f);
-			gameObject.transform.localScale = Vector3.one * size;
+			if (gameObject == null)
+			{
+				return;
+			}
+			gameObject.transform.SetPositionAndRotation(hitInfo.point, Quaternion.LookRotation(-hitInfo.normal) * Quaternion.Euler(0f, 0f, UnityEngine.Random.value * 360f));
+			DecalProjector d = gameObject.GetComponent<DecalProjector>();
+			d.size = new Vector3(size * 1.5f, size * 1.5f, 0.3f);
 			decals.Enqueue(gameObject);
 		}
 
 		private static GameObject NewDecal()
 		{
-			GameObject gameObject = GameObject.CreatePrimitive(PrimitiveType.Quad);
-			gameObject.name = "Tache de sang";
-			UnityEngine.Object.Destroy(gameObject.GetComponent<Collider>());
-			MeshRenderer component = gameObject.GetComponent<MeshRenderer>();
-			component.sharedMaterial = decalMat;
-			component.shadowCastingMode = ShadowCastingMode.Off;
-			component.receiveShadows = true;
-			return gameObject;
+			Transform t = Tache(Sang(UnityEngine.Random.Range(0, NbSangs)), 1f, 50f);
+			return t != null ? t.gameObject : null;
 		}
+
+        /// Tache projetée : elle épouse le sol et ne reflète pas le ciel comme le faisait une plaque.
+        public static Transform Tache(Material m, float taille, float portee)
+        {
+            if (m == null) return null;
+            var go = new GameObject("Tache de sang");
+            go.SetActive(false);
+            var d = go.AddComponent<DecalProjector>();
+            d.material = m; d.size = new Vector3(taille, taille, 0.34f); d.pivot = Vector3.zero;
+            d.drawDistance = portee; d.fadeScale = 0.8f;
+            // seulement ce qui est à plat : pas de coulures étirées sur les flancs
+            d.startAngleFade = 55f; d.endAngleFade = 85f;
+            go.SetActive(true);
+            return go.transform;
+        }
+
+        public const int NbSangs = 3;
+
+        static readonly Material[] sangs = new Material[NbSangs];
+
+        /// Sang séché, dessiné une fois puis partagé par les corps, les coups et les membres.
+        public static Material Sang(int n)
+        {
+            if (sangs[n] != null) return sangs[n];
+            Material source = Resources.Load<Material>("Materiaux/D_tache");
+            if (source == null) return null;
+            const int T = 512;
+            var h = new System.Random(811 + n * 97);
+            var px = new Color32[T * T];
+            float g = 13f + n * 21f;
+            // gouttes projetées autour de la mare
+            var jet = new float[T * T];
+            for (int i = 0; i < 70; i++)
+            {
+                float a = (float)h.NextDouble() * Mathf.PI * 2f, d = 0.45f + 0.5f * Mathf.Pow((float)h.NextDouble(), 1.4f);
+                float cx = (Mathf.Cos(a) * d + 1f) * T * 0.5f, cy = (Mathf.Sin(a) * d + 1f) * T * 0.5f, rg = (0.006f + 0.028f * Mathf.Pow((float)h.NextDouble(), 3f)) * T * 0.5f;
+                for (int y = Mathf.Max(0, (int)(cy - rg)); y <= Mathf.Min(T - 1, (int)(cy + rg) + 1); y++)
+                    for (int x = Mathf.Max(0, (int)(cx - rg)); x <= Mathf.Min(T - 1, (int)(cx + rg) + 1); x++)
+                        jet[y * T + x] = Mathf.Max(jet[y * T + x], 0.85f * Mathf.Clamp01((rg - Mathf.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy))) / 1.5f));
+            }
+            for (int y = 0; y < T; y++)
+                for (int x = 0; x < T; x++)
+                {
+                    float u = x * 2f / T - 1f, v = y * 2f / T - 1f, d = Mathf.Sqrt(u * u + v * v);
+                    float bord = 0.22f + 0.5f * Mathf.PerlinNoise(g + u * 1.7f + 5f, g + v * 1.7f + 5f) + 0.12f * (Mathf.PerlinNoise(g + u * 7f + 20f, g + v * 7f + 20f) - 0.5f) + 0.05f * (Mathf.PerlinNoise(g + u * 26f + 60f, g + v * 26f + 60f) - 0.5f);
+                    float dedans = bord - d, alpha = Mathf.SmoothStep(0f, 1f, dedans / 0.035f);
+                    // le liseré sèche en premier : plus sombre au bord, bu par la terre au centre
+                    float lisere = Mathf.Exp(-Mathf.Pow((dedans - 0.03f) / 0.03f, 2f));
+                    float bu = 0.62f + 0.38f * Mathf.PerlinNoise(g + u * 11f + 90f, g + v * 11f + 90f);
+                    alpha *= Mathf.Lerp(0.88f * bu, 0.95f, lisere);
+                    alpha = Mathf.Max(alpha, jet[y * T + x]);
+                    alpha *= Mathf.Clamp01((1f - d) / 0.04f);
+                    float s = Mathf.Lerp(1f, 0.6f, lisere) * (0.8f + 0.4f * Mathf.PerlinNoise(g + u * 5f + 40f, g + v * 5f + 40f));
+                    px[y * T + x] = new Color(0.2f * s, 0.048f * s, 0.032f * s, alpha);
+                }
+            var t = new Texture2D(T, T, TextureFormat.RGBA32, true, false) { name = "Sang " + n, wrapMode = TextureWrapMode.Clamp };
+            t.SetPixels32(px); t.Apply(true, true);
+            var m = new Material(source) { name = "Sang " + n };
+            m.SetTexture("_BaseColorMap", t);
+            return sangs[n] = m;
+        }
 	}
 }

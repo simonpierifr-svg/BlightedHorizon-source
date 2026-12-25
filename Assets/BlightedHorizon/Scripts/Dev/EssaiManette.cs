@@ -493,6 +493,69 @@ namespace BlightedHorizon
             File.WriteAllLines(Path.Combine(dir, "manette.txt"), lignes);
         }
 
+        /// -essai-combat : chaque modèle d'infecté attaque, est frappé au caillou à la manette jusqu'à la mort, puis un autre perd la tête.
+        public static IEnumerator Combat(Action<string> journal, string dir)
+        {
+            log = journal;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            pad = (Gamepad)InputSystem.AddDevice("DualShockGamepad");
+            pad.MakeCurrent();
+            var pc = GameManager.I.LocalPlayer;
+            var stats = pc.GetComponent<PlayerStats>();
+            Vector3 depart = pc.transform.position;
+            string[] noms = { "Rodeur", "Soldat", "Femme", "Ouvrier", "Hazmat", "Ecorche" };
+            for (int m = 0; m < 6; m++)
+            {
+                foreach (var v in UnityEngine.Object.FindObjectsByType<Infected>(FindObjectsSortMode.None)) if (v.NetworkObject.IsSpawned) v.NetworkObject.Despawn();
+                pc.Teleport(depart); stats.invincible = false; stats.health = 100f;
+                yield return Attendre(0.5f);
+                Vector3 av = Quaternion.Euler(0f, pc.Yaw, 0f) * Vector3.forward;
+                Infected.ModeleImpose = m; var inf = NetBoot.I.SpawnInfected(false, pc.transform.position + av * 4f); Infected.ModeleImpose = -1;
+                yield return Attendre(0.3f);
+                if (inf == null) { Note(noms[m] + " : apparaît", false); continue; }
+                int os = 0; for (int b = 0; b < 5; b++) if (inf.Os(b) != null) os++;
+                Note(noms[m] + " : tête et membres repérés", os == 5, os + " sur 5");
+                Vector3 p0 = inf.transform.position; inf.Hear(pc.transform.position, 30f);
+                // il vient et mord
+                float t = Time.realtimeSinceStartup, proche = 99f;
+                while (Time.realtimeSinceStartup - t < 9f && stats.health > 97f && !inf.Dead) { Viser(pc, inf); proche = Mathf.Min(proche, Vector3.Distance(inf.transform.position, pc.transform.position)); yield return null; }
+                Note(noms[m] + " : marche vers le joueur", Vector3.Distance(inf.transform.position, p0) > 1f, "au plus près " + proche.ToString("F1") + " m");
+                Note(noms[m] + " : attaque", stats.health < 97f, "santé " + stats.health.ToString("F0") + " après " + (Time.realtimeSinceStartup - t).ToString("F1") + " s");
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, "combat_" + m + "_attaque.png"));
+                yield return Attendre(0.2f);
+                stats.invincible = true; t = Time.realtimeSinceStartup; int coups = 0; bool vu = false;
+                while (!inf.Dead && Time.realtimeSinceStartup - t < 25f)
+                {
+                    Viser(pc, inf); Envoyer((pad.rightTrigger, 1f)); yield return null; yield return null; Envoyer((pad.rightTrigger, 0f)); coups++;
+                    float c = Time.realtimeSinceStartup;
+                    while (Time.realtimeSinceStartup - c < 0.45f) { Viser(pc, inf); if (!vu && coups == 2 && Time.realtimeSinceStartup - c > 0.25f) { vu = true; ScreenCapture.CaptureScreenshot(Path.Combine(dir, "combat_" + m + "_coup.png")); } yield return null; }
+                }
+                Note(noms[m] + " : meurt sous les coups", inf.Dead, coups + " coups, " + (Time.realtimeSinceStartup - t).ToString("F1") + " s");
+                pc.SetLook(pc.Yaw, 32f); yield return Attendre(2.5f);
+                var peau = inf.GetComponentInChildren<SkinnedMeshRenderer>();
+                Note(noms[m] + " : couché au sol", inf.Os(0) != null && inf.Os(0).position.y - inf.transform.position.y < 0.7f, "tête à " + (inf.Os(0) != null ? (inf.Os(0).position.y - inf.transform.position.y).ToString("F2") : "?") + " m" + (peau == null ? ", sans peau" : ""));
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, "combat_" + m + "_mort.png"));
+                yield return Attendre(0.5f);
+                // décapité
+                Infected.ModeleImpose = m; var i2 = NetBoot.I.SpawnInfected(false, pc.transform.position + Quaternion.Euler(0f, pc.Yaw, 0f) * new Vector3(0.6f, 0f, 2.2f)); Infected.ModeleImpose = -1;
+                yield return Attendre(0.4f);
+                if (i2 != null && i2.Os(0) != null) { i2.Hit(50f, 0, true, i2.Os(0).position, av); pc.SetLook(pc.Yaw, 15f); yield return Attendre(0.35f); ScreenCapture.CaptureScreenshot(Path.Combine(dir, "combat_" + m + "_tete.png")); yield return Attendre(0.3f); Note(noms[m] + " : tué net par la tête", i2.Dead); }
+            }
+            // trace d'explosion : une fois la fumée retombée
+            pc.Teleport(depart); pc.SetLook(pc.Yaw, 20f); yield return Attendre(0.5f);
+            Fx.Explosion(pc.transform.position + Quaternion.Euler(0f, pc.Yaw, 0f) * Vector3.forward * 5f, 2.5f);
+            yield return Attendre(18f);
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "explosion_trace.png"));
+            yield return Attendre(1f);
+            Application.Quit();
+        }
+
+        static void Viser(PlayerController pc, Infected i)
+        {
+            Vector3 d = i.transform.position + Vector3.up * 1.35f - (pc.transform.position + Vector3.up * 1.6f);
+            pc.SetLook(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg);
+        }
+
         public static IEnumerator Mort(Action<string> journal, string dir)
         {
             log = journal;

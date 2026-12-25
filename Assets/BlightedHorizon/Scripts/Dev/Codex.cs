@@ -20,7 +20,7 @@ namespace BlightedHorizon
     public class Codex : MonoBehaviour
     {
         const int Couche = 31;
-        const int Px = 900;
+        static readonly int Px = int.TryParse(Environment.GetEnvironmentVariable("BH_CODEX_PX"), out int px0) ? px0 : 900;
         static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
         string dir;
         bool monde;

@@ -13,7 +13,6 @@ namespace BlightedHorizon
         sealed class Pose { public Mesh mesh; public Material[] mats; }
 
         static Cadavres moi;
-        static Material sang;
         static readonly List<Pose> poses = new List<Pose>();
 
         public static void Poser(WorldGenerator w)
@@ -23,11 +22,28 @@ namespace BlightedHorizon
             moi.StartCoroutine(moi.Figer(w));
         }
 
+        /// Un mort de plusieurs semaines : peau et tissus ternis, plus aucun reflet de plastique.
+        static Material[] Morts(Material[] vifs)
+        {
+            var r = new Material[vifs.Length];
+            for (int i = 0; i < r.Length; i++)
+            {
+                if (vifs[i] == null) continue;
+                r[i] = new Material(vifs[i]);
+                Color c = r[i].GetColor("_BaseColor"); r[i].SetColor("_BaseColor", new Color(c.r * 0.84f, c.g * 0.79f, c.b * 0.72f, c.a));
+                r[i].SetFloat("_Smoothness", 0.06f); r[i].SetFloat("_SmoothnessRemapMax", 0.12f); r[i].SetFloat("_NormalScale", 1.3f);
+            }
+            return r;
+        }
+
+        /// Le n-ième corps posé, pour les captures.
+        public static Transform Numero(int n) => moi != null && moi.transform.childCount > 0 ? moi.transform.GetChild(n % moi.transform.childCount) : null;
+
         IEnumerator Figer(WorldGenerator w)
         {
             if (poses.Count == 0)
             {
-                foreach ((string modele, string tenue, string civil, float t) in new[] { ("Soldat_Garde", "bleu", "clair,gris", 1f), ("Soldat_Mercenaire", "brun", null, 1f), ("Soldat_Garde", "terre", "barbu,noir", 1f), ("Infecte_Rodeur", null, null, 1f), ("Infecte_Soldat", null, null, 1f), ("Soldat_Mercenaire", "noir", null, 1f) })
+                foreach ((string modele, string tenue, string civil, float t) in new (string, string, string, float)[] { ("Soldat_Mercenaire", "brun", null, 1f), ("Infecte_Rodeur", null, null, 1f), ("Infecte_Soldat", null, null, 1f), ("Infecte_Femme", null, null, 1f), ("Infecte_Ouvrier", null, null, 1f), ("Infecte_Hazmat", null, null, 1f), ("Soldat_Mercenaire", "noir", null, 1f) })
                 {
                     var g = new GameObject("Pose");
                     g.transform.position = new Vector3(0f, -500f, 0f);
@@ -58,13 +74,13 @@ namespace BlightedHorizon
                     brut.RecalculateBounds(); brut.RecalculateTangents();
                     brut.name = "Corps " + modele;
                     // un corps encore debout (pas d'animation de chute) n'a rien à faire au sol
-                    if (bb.size.y < 1.1f) poses.Add(new Pose { mesh = brut, mats = r.skin.sharedMaterials });
+                    if (bb.size.y < 1.1f) poses.Add(new Pose { mesh = brut, mats = Morts(r.skin.sharedMaterials) });
                     Destroy(g);
                     yield return null;
                 }
             }
             if (poses.Count == 0 || w == null) yield break;
-            if (sang == null) sang = Mats.Lit(new Color(0.075f, 0.007f, 0.005f), 0.5f);
+            for (int i = 0; i < Gore.NbSangs; i++) { Gore.Sang(i); yield return null; }
             var h = new System.Random(w.GeneratedSeed * 31337 + 5);
             Physics.SyncTransforms();
             int total = 0;
@@ -108,43 +124,13 @@ namespace BlightedHorizon
             return true;
         }
 
-        /// Mare au contour irrégulier qui épouse le terrain.
+        /// Sang séché, projeté sur le sol et le bas du corps : il épouse la matière au lieu de la couvrir d'une plaque lisse.
         void Mare(WorldGenerator w, System.Random h, Transform parent, Vector3 c, float r)
         {
-            const int N = 40, K = 4;
-            float g1 = (float)h.NextDouble() * 50f;
-            var v = new List<Vector3>(); var no = new List<Vector3>(); var t = new List<int>();
-            void P(float x, float z, float e) { v.Add(new Vector3(x - c.x, w.HeightAt(x, z) + e - c.y, z - c.z)); no.Add(Vector3.up); }
-            P(c.x, c.z, 0.016f);
-            for (int k = 1; k <= K; k++)
-                for (int i = 0; i < N; i++)
-                {
-                    float a = i * Mathf.PI * 2f / N;
-                    float b = r * (0.55f + 0.75f * Mathf.PerlinNoise(g1 + Mathf.Cos(a) * 1.3f, g1 + Mathf.Sin(a) * 1.3f) + 0.16f * Mathf.PerlinNoise(g1 + Mathf.Cos(a) * 5f, g1 + Mathf.Sin(a) * 5f)) * k / K;
-                    P(c.x + Mathf.Cos(a) * b, c.z + Mathf.Sin(a) * b, k == K ? -0.004f : 0.014f);
-                }
-            for (int i = 0; i < N; i++)
-            {
-                int j = (i + 1) % N;
-                t.Add(0); t.Add(1 + j); t.Add(1 + i);
-                for (int k = 0; k < K - 1; k++)
-                {
-                    int a = 1 + k * N + i, b = 1 + k * N + j;
-                    t.Add(a); t.Add(b); t.Add(a + N); t.Add(b); t.Add(b + N); t.Add(a + N);
-                }
-            }
-            var m = new Mesh { name = "Mare" };
-            m.SetVertices(v); m.SetNormals(no); m.SetTriangles(t, 0); m.RecalculateBounds();
-            var go = new GameObject("Mare de sang");
-            go.transform.SetParent(transform, false);
-            go.transform.position = c;
-            go.AddComponent<MeshFilter>().sharedMesh = m;
-            var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = sang;
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            var l = go.AddComponent<LODGroup>();
-            l.SetLODs(new[] { new LOD(0.02f, new Renderer[] { mr }) });
-            l.RecalculateBounds();
+            Transform t = Gore.Tache(Gore.Sang(h.Next(Gore.NbSangs)), r * 3f, 70f);
+            if (t == null) return;
+            t.SetParent(parent, true);
+            t.SetPositionAndRotation(new Vector3(c.x, w.HeightAt(c.x, c.z), c.z), Quaternion.LookRotation(-parent.up, Quaternion.Euler(0f, h.Next(360), 0f) * Vector3.forward));
         }
     }
 }

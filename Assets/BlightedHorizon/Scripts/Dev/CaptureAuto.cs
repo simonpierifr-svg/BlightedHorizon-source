@@ -62,6 +62,7 @@ namespace BlightedHorizon
                 else if (a[i] == "-essai-manette") essaiManette = true;
                 else if (a[i] == "-essai-menu") essaiMenu = true;
                 else if (a[i] == "-essai-mort") essaiMort = true;
+                else if (a[i] == "-essai-combat") essaiCombat = true;
                 else if (a[i] == "-essai-nage") essaiNage = true;
                 else if (a[i] == "-essai-sac") essaiSac = true;
                 else if (a[i] == "-essai-gens") essaiGens = true;
@@ -101,7 +102,7 @@ namespace BlightedHorizon
         static float lieuDist = -1f, camHaut = -1f;
         static bool camLibre;
         static int interieur = -1, intCoin;
-        static bool sansHud, planche, etapesArc, essaiMenu, essaiMort, essaiNage, essaiSac, essaiGens;
+        static bool sansHud, planche, etapesArc, essaiMenu, essaiMort, essaiCombat, essaiNage, essaiSac, essaiGens;
         static string mains, cinema;
         static int photo;
 
@@ -136,6 +137,7 @@ namespace BlightedHorizon
         static string[] essais;
         static bool essaisVisee;
         static bool reglerDoigts;
+        static int arret;
         static bool essaiManette, infecte;
 
         // « fa=0,1,0 fr=0.02 » → réglages d'un essai
@@ -221,6 +223,10 @@ namespace BlightedHorizon
                 string[] q = vue.Split('@', '>'); if (q.Length < 3) continue;
                 string f0 = System.IO.Path.Combine(dir, "capture_0" + n.ToString("00") + "_" + q[0] + ".png"); if (DejaPrise(f0)) { n++; continue; } File.Delete(f0);
                 camPos = w.DuPlan(q[0], V(q[1])); camRot = Quaternion.LookRotation(w.DuPlan(q[0], V(q[2])) - camPos); camLibre = false;
+                // « corps@n,recul,hauteur>0,0,0 » : devant le n-ième mort
+                // -essais-mains pendant une visite : une prise différente à chaque arrêt
+                if (essais != null) ViewModel.Essai = LireEssai(essais[arret++ % essais.Length]);
+                if (q[0] == "corps") { Vector3 c0 = V(q[1]); Transform mort = Cadavres.Numero((int)c0.x); if (mort == null) continue; camPos = mort.position + mort.forward * c0.y + Vector3.up * c0.z; camRot = Quaternion.LookRotation(mort.position + Vector3.up * 0.1f - camPos); }
                 Vector3 s = new Vector3(camPos.x, Mathf.Max(w.HeightAt(camPos.x, camPos.z), 1.4f) + 0.3f, camPos.z);
                 if (sansHud) foreach (var cv in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) cv.enabled = false;
                 pl.Teleport(s); camLibre = true; pl.SetLook(camRot.eulerAngles.y, 0f);
@@ -948,6 +954,7 @@ namespace BlightedHorizon
             if (essaiSac) { yield return EssaiManette.Sac(Log, dir); count = 0; }
             if (essaiNage) { yield return EssaiManette.Nage(Log, dir); count = 0; }
             if (essaiGens || essaiSac || essaiNage) { yield return null; Application.Quit(); yield break; }
+            if (essaiCombat) { yield return EssaiManette.Combat(Log, dir); yield break; }
             if (essaiMort) { yield return EssaiManette.Mort(Log, dir); count = 0; }
             if (infecte && GameManager.I != null && GameManager.I.LocalPlayer != null && NetBoot.I != null)
             {

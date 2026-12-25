@@ -448,19 +448,18 @@ namespace BlightedHorizon
 			}
 			if (scorchMat == null)
 			{
-				scorchMat = Mats.Lit(new Color(0.05f, 0.045f, 0.04f), 0.05f);
-				Mats.Albedo(scorchMat, SoftTex());
-				Mats.Cutout(scorchMat, 0.25f, doubleSided: false);
+				Material source = Resources.Load<Material>("Materiaux/D_tache");
+				if (source == null)
+				{
+					return;
+				}
+				scorchMat = new Material(source) { name = "Trace d'explosion" };
+				scorchMat.SetTexture("_BaseColorMap", SoftTex());
+				scorchMat.SetColor("_BaseColor", new Color(0.03f, 0.027f, 0.024f, 0.92f));
 			}
-			GameObject gameObject = GameObject.CreatePrimitive(PrimitiveType.Quad);
-			UnityEngine.Object.Destroy(gameObject.GetComponent<Collider>());
+			GameObject gameObject = Gore.Tache(scorchMat, size * 2.4f, 90f).gameObject;
 			gameObject.name = "Trace d'explosion";
-			gameObject.transform.position = hitInfo.point + hitInfo.normal * 0.03f;
-			gameObject.transform.rotation = Quaternion.LookRotation(-hitInfo.normal) * Quaternion.Euler(0f, 0f, UnityEngine.Random.value * 360f);
-			gameObject.transform.localScale = Vector3.one * size * 2f;
-			MeshRenderer component = gameObject.GetComponent<MeshRenderer>();
-			component.sharedMaterial = scorchMat;
-			component.shadowCastingMode = ShadowCastingMode.Off;
+			gameObject.transform.SetPositionAndRotation(hitInfo.point, Quaternion.LookRotation(-hitInfo.normal) * Quaternion.Euler(0f, 0f, UnityEngine.Random.value * 360f));
 			scorches.Enqueue(gameObject);
 			while (scorches.Count > 30)
 			{

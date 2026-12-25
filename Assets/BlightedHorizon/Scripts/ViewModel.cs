@@ -1457,6 +1457,7 @@ namespace BlightedHorizon
 				{
 					kBuf[i] = Mathf.Clamp01(kBuf[i] + Ess("pk", 0f));
 				}
+				poseR = EssDoigts(poseR);
 				HandGrip.Curl(r, kBuf, w, poseR, 1f);
 				Epauler(r, Vector3.zero);
 				HandGrip.Hold(r, item.TransformPoint(gripPoint), geste * rig.TransformDirection(Ess("pa", RoundAxis).normalized), geste * rig.TransformDirection(Ess("pb", RoundBack)), gripRadius + Palm(poseR), w, rig.TransformDirection(Ess("pp", new Vector3(0.6f, -0.8f, 0f))), Ess("pw", 0f));
@@ -1884,6 +1885,13 @@ namespace BlightedHorizon
 		private static Vector3 Ess(string k, Vector3 d)
 		{
 			return (Essai != null && Essai.TryGetValue(k, out float[] a) && a.Length > 2) ? new Vector3(a[0], a[1], a[2]) : d;
+		}
+
+		// « doigts=12 angles » et « paume=recul,pouce » : une pose de main droite à l'essai
+		private static HandPose EssDoigts(HandPose d)
+		{
+			if (Essai == null || !Essai.TryGetValue("doigts", out float[] a) || a.Length < 12) return d;
+			return new HandPose { bend = a, palm = Essai.TryGetValue("paume", out float[] b) ? b[0] : d?.palm ?? 0f, thumb = b != null && b.Length > 1 ? b[1] : d?.thumb ?? 0.5f };
 		}
 
 		private static float Ess(string k, float d)
