@@ -118,7 +118,7 @@ namespace BlightedHorizon
 		{
 			I = this;
 			Load();
-			DynamicResolutionHandler.SetDynamicResScaler(() => ScalePct[scale], DynamicResScalePolicyType.ReturnsPercentage);
+			DynamicResolutionHandler.SetDynamicResScaler(() => ScalePct[scale], DynamicResScalePolicyType.ReturnsPercentage); gameObject.AddComponent<BudgetImages>();
 		}
 
 		private void Start()
@@ -268,7 +268,7 @@ namespace BlightedHorizon
 			if (profile != null)
 			{
 				profile.TryGet<HDShadowSettings>(out var component);
-				component.maxShadowDistance.Override((new float[5] { 80f, 130f, 170f, 210f, 280f })[num]);
+				BudgetImages.OmbresVoulues = (new float[5] { 80f, 130f, 170f, 210f, 280f })[num]; BudgetImages.Ombres = component; component.maxShadowDistance.Override(BudgetImages.OmbresVoulues);
 				profile.TryGet<ScreenSpaceAmbientOcclusion>(out var component2);
 				component2.active = num >= 1;
 				component2.quality.Override((num >= 3) ? 2 : ((num >= 2) ? 1 : 0));
@@ -278,7 +278,7 @@ namespace BlightedHorizon
 				profile.TryGet<Fog>(out var component4);
 				component4.active = true;
 				component4.enableVolumetricFog.Override(num >= 1);
-				component4.quality.Override((num >= 3) ? 2 : ((num >= 2) ? 1 : 0));
+				component4.quality.Override((num >= 3) ? 1 : 0); // « haute » : 30 millions de points et 460 Mo à 2560×1600, la moitié du temps de la carte pour le même halo
 				profile.TryGet<ScreenSpaceReflection>(out var component5);
 				component5.active = true;
 				component5.enabled.Override(num >= 2);
@@ -289,7 +289,7 @@ namespace BlightedHorizon
 				profile.TryGet<GlobalIllumination>(out var component7);
 				component7.active = true;
 				component7.enable.Override(num >= 3);
-				component7.quality.Override((num >= 3 && !Kenney.On) ? 2 : 1);
+				component7.quality.Override(1);
 				component7.fullResolutionSS.Override(x: false);
 				int rays = RayTracingBoot.Active ? rayTracing : 0;
 				// mixte : d'abord l'image à l'écran (arbres et herbe, absents de la scène de rayons), puis les rayons
@@ -331,7 +331,7 @@ namespace BlightedHorizon
 			float num2 = Distances[distance];
 			if (terrain != null)
 			{
-				terrain.detailObjectDistance = (new float[5] { 45f, 60f, 75f, 85f, 115f })[num] * Mathf.Min(1.1f, num2);
+				BudgetImages.HerbeVoulue = (new float[5] { 45f, 60f, 75f, 85f, 115f })[num] * Mathf.Min(1.1f, num2); terrain.detailObjectDistance = BudgetImages.HerbeVoulue * BudgetImages.FacteurHerbe;
 				terrain.detailObjectDensity = (new float[5] { 0.45f, 0.65f, 0.8f, 0.9f, 1f })[num];
 				terrain.treeDistance = Mathf.Min(1400f, 1000f * num2);
 				terrain.heightmapPixelError = (new float[5] { 10f, 7f, 5f, 3f, 2f })[num];
@@ -374,11 +374,12 @@ namespace BlightedHorizon
 			HDAdditionalLightData hDAdditionalLightData = ((sun != null) ? sun.GetComponent<HDAdditionalLightData>() : null);
 			if (hDAdditionalLightData != null)
 			{
-				hDAdditionalLightData.SetShadowResolution((new int[5] { 1024, 2048, 2048, 4096, 4096 })[num]);
+				hDAdditionalLightData.SetShadowResolution((new int[5] { 1024, 2048, 2048, 3072, SystemInfo.graphicsMemorySize < 10000 ? 3072 : 4096 })[num]);
 			}
 			QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
+			// mesuré sur 8 Go à 2560×1600 : mémoire de la carte pleine, la même vue passe de 60 à 18 images/s ; les textures gardent donc une part bornée
 			QualitySettings.streamingMipmapsActive = true;
-			QualitySettings.streamingMipmapsMemoryBudget = Mathf.Clamp((float)SystemInfo.graphicsMemorySize * 0.45f, 512f, 6000f) * (new float[5] { 0.5f, 0.7f, 0.85f, 1f, 1f })[num];
+			QualitySettings.streamingMipmapsMemoryBudget = Mathf.Clamp((float)SystemInfo.graphicsMemorySize * 0.22f, 512f, 6000f) * (new float[5] { 0.5f, 0.7f, 0.85f, 1f, 1f })[num];
 			QualitySettings.streamingMipmapsMaxLevelReduction = 3;
 			QualitySettings.globalTextureMipmapLimit = Mathf.Max((num == 0) ? 1 : 0, Application.isEditor ? PlayerPrefs.GetInt("gfx.mip_test", 0) : 0);
 			QualitySettings.vSyncCount = (vsync ? 1 : 0);
