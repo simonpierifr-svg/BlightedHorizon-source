@@ -295,7 +295,7 @@ namespace BlightedHorizon
 				Color c = Color.Lerp(Color.Lerp(k ? new Color(0.16f, 0.45f, 0.95f) : new Color(0.2f, 0.44f, 0.86f), k ? new Color(0.22f, 0.27f, 0.62f) : new Color(0.24f, 0.28f, 0.52f), num9 * 0.6f), new Color(0.02f, 0.03f, 0.1f), num3);
 				Color c2 = Color.Lerp(Color.Lerp(k ? new Color(0.5f, 0.78f, 1f) : new Color(0.6f, 0.76f, 0.94f), k ? new Color(1f, 0.55f, 0.35f) : new Color(0.98f, 0.6f, 0.4f), Mathf.Max(num9 * 0.7f, b)), new Color(0.07f, 0.09f, 0.22f), num3 * num3);
 				Color c3 = Color.Lerp(Color.Lerp(k ? new Color(0.95f, 0.92f, 0.8f) : new Color(0.88f, 0.83f, 0.74f), k ? new Color(1f, 0.72f, 0.45f) : new Color(0.96f, 0.72f, 0.5f), Mathf.Max(num9 * 0.6f, b)), new Color(0.1f, 0.11f, 0.24f), num3 * num3);
-				grey = Mathf.Max(weatherCloud * 0.7f, weatherFog * 0.6f);
+				grey = Mathf.Clamp01(Mathf.Max(weatherCloud * 0.7f, weatherFog * 0.6f) * (Kenney.On ? 1f : 1f + 0.6f * num3));
 				grad.top.Override(Gr(c));
 				grad.middle.Override(Gr(c2));
 				grad.bottom.Override(Gr(c3));
@@ -308,7 +308,7 @@ namespace BlightedHorizon
 					// baisse en puissance, comme un vrai crépuscule ; temps couvert : le ciel éclaire plus, le soleil moins
 					ReglagesLumiere l = ReglagesLumiere.Valeurs;
 					float bas = Mathf.Lerp(0.18f, 1f, Smooth(0f, 0.45f, num5));
-					grad.desiredLuxValue.Override(Mathf.Exp(Mathf.Lerp(Mathf.Log(l.cielJour * bas), Mathf.Log(Mathf.Lerp(l.cielNuit, ReglagesRue.Valeurs.ciel, RuePluie.NuitRue)), Smooth(0f, 1f, num3))) * (1f + 0.8f * weatherDark * (1f - num3)));
+					grad.desiredLuxValue.Override(Mathf.Exp(Mathf.Lerp(Mathf.Log(l.cielJour * bas), Mathf.Log(Mathf.Lerp(l.cielNuit, ReglagesRue.Valeurs.ciel, RuePluie.NuitRue)), Smooth(0f, 1f, num3))) * (1f + 0.8f * weatherDark * (1f - num3) + (Kenney.On ? 0f : 0.7f * num3 * Smooth(0.3f, 0.65f, weatherCloud))));
 					OublierLeJour(grad.desiredLuxValue.value);
 					if (expo != null)
 					{
@@ -327,19 +327,12 @@ namespace BlightedHorizon
 			}
 			if (clouds != null)
 			{
-				VolumetricClouds.CloudPresets cloudPresets;
-				if (weatherCloud > 0.75f)
-				{
-					cloudPresets = VolumetricClouds.CloudPresets.Stormy;
-				}
-				else
-				{
-					cloudPresets = ((weatherCloud > 0.45f) ? VolumetricClouds.CloudPresets.Overcast : ((weatherCloud > 0.2f) ? VolumetricClouds.CloudPresets.Cloudy : VolumetricClouds.CloudPresets.Sparse));
-				}
-				if (clouds.cloudPreset != cloudPresets)
-				{
-					clouds.cloudPreset = cloudPresets;
-				}
+				// les préréglages de HDRP écrivent des valeurs jamais activées : le ciel gardait les mêmes nuages par tous les temps.
+				// ici on règle les valeurs elles-mêmes, en continu : le ciel se bouche peu à peu avant la pluie
+				float t = Smooth(0.3f, 0.65f, weatherCloud);
+				clouds.shapeFactor.Override(Mathf.Lerp(0.9f, 0.46f, t));
+				clouds.erosionFactor.Override(Mathf.Lerp(0.8f, 0.55f, t));
+				clouds.densityMultiplier.Override(Mathf.Lerp(0.4f, 0.3f + 0.15f * weatherDark, t));
 			}
 			Color Gr(Color a)
 			{

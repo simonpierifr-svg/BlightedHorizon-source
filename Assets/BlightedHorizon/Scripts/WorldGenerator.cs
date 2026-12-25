@@ -5242,7 +5242,7 @@ namespace BlightedHorizon
 			return (Biome)biome[num2, num];
 		}
 
-		private float RoadDistAt(float x, float z)
+		internal float RoadDistAt(float x, float z)
 		{
 			int num = Mathf.Clamp((int)((x + half) / size * (float)alphaRes), 0, alphaRes - 1);
 			int num2 = Mathf.Clamp((int)((z + half) / size * (float)alphaRes), 0, alphaRes - 1);
@@ -6589,7 +6589,7 @@ namespace BlightedHorizon
 			gameObject.transform.SetParent(g, worldPositionStays: false);
 			gameObject.transform.position = new Vector3(cx, y + 2.4f, cz);
 			Lights.Point(gameObject, Palette.SunDusk, 0f, 11f, shadows: true);
-			gameObject.AddComponent<NightLight>();
+			gameObject.AddComponent<NightLight>().nightIntensity = (Kenney.On ? 600f : 110f);
 			for (int l = 0; l < 4; l++)
 			{
 				TryPlace(poi, 4.6f, 3.6f, (float x, float z) =>

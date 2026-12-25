@@ -194,7 +194,7 @@ namespace BlightedHorizon
             Fin("Hangar voûté", mb, g, sol, r);
             Emprise(sol, r, L, P);
             dalles.Add((sol + Vector3.up * 0.08f, r, L - 0.4f, P - 0.2f));
-            Eclairer(sol + r * new Vector3(0f, porteH + 0.4f, z0 - 0.8f), 2600f, 20f, g);
+            Eclairer(sol + r * new Vector3(0f, porteH + 0.4f, z0 - 0.8f), 2600f, 20f, g, r * new Vector3(0f, 0.35f, 0.82f));
         }
 
         void Emprise(Vector3 c, Quaternion r, float l, float p)
@@ -204,12 +204,13 @@ namespace BlightedHorizon
             footprints.Add(new Rect(c.x - ex, c.z - ez, ex * 2f, ez * 2f));
         }
 
-        void Eclairer(Vector3 p, float force, float portee, Transform g)
+        void Eclairer(Vector3 p, float force, float portee, Transform g, Vector3 attache = default)
         {
             var go = new GameObject("Lampe") { hideFlags = Hide };
             go.transform.SetParent(g, false); go.transform.position = p;
-            Lights.Point(go, new Color(1f, 0.78f, 0.5f), 0f, portee, shadows: false);
-            go.AddComponent<NightLight>().nightIntensity = force;
+            // l'ancienne valeur partait en candelas dans toutes les directions : dix fois trop, le lieu était brûlé autour d'un point blanc
+            if (Kenney.On) { Lights.Point(go, new Color(1f, 0.78f, 0.5f), 0f, portee, shadows: false); go.AddComponent<NightLight>().nightIntensity = force; return; }
+            LampeDeLieu l = go.AddComponent<LampeDeLieu>(); l.lumens = 2200f + force * 1.1f; l.portee = portee; l.attache = attache;
         }
 
         // ------------------------------------------------------------ escalier métallique à volées croisées
@@ -405,7 +406,7 @@ namespace BlightedHorizon
             }
             Vector3 sb = p + r * new Vector3(x + 1.6f, 0f, 2.4f);
             Sandbags(sb.x, sb.z, dehors + 90f, g);
-            Eclairer(p + r * new Vector3(0f, h + 1.4f, 1f), 3000f, 24f, g);
+            Eclairer(p + r * new Vector3(0f, h + 1.4f, 1f), 3000f, 24f, g, r * new Vector3(0f, -1.4f, -0.9f));
         }
 
         // ------------------------------------------------------------ mirador en acier et tôle

@@ -26,7 +26,7 @@ namespace BlightedHorizon
 			}
 			if (material == null)
 			{
-				Shader shader = Resources.Load<Shader>("Shaders/CielNuit");
+				Shader shader = Lot.Charger<Shader>("Shaders/CielNuit");
 				if (shader == null)
 				{
 					enabled = false;
@@ -39,7 +39,7 @@ namespace BlightedHorizon
 			material.SetVector(MoonDir, cycle.MoonDirection);
 			material.SetFloat(Nuit, cycle.Night01 * cycle.Night01);
 			material.SetFloat(Nits, ReglagesLumiere.Valeurs.etoiles);
-			material.SetFloat(Clair, Mathf.Clamp01(1f - Mathf.Max(cycle.weatherCloud * 1.15f, cycle.weatherFog)));
+			material.SetFloat(Clair, Mathf.Clamp01(1f - Mathf.Max(cycle.weatherCloud * 1.55f, cycle.weatherFog)));
 			material.SetFloat(Tour, (cycle.day * 0.35f) + cycle.NightProgress * 0.9f);
 			RenderParams rp = new RenderParams(material)
 			{

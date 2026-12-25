@@ -272,7 +272,7 @@ namespace BlightedHorizon
         }
 
         /// Gamelle émaillée ronde, verre bombé dessous. Origine : la pince sur le câble porteur.
-        static Mesh Cloche()
+        internal static Mesh Cloche()
         {
             var m = new MeshBuilder(3); const int t = 20;
             Boite(m, 0, Vector3.zero, new Vector3(0.05f, 0.07f, 0.09f));

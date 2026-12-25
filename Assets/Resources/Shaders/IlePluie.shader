@@ -106,8 +106,8 @@ Shader "BlightedHorizon/IlePluie"
                 float gros = Bruit(p.xz * 0.23 + 5.3), moyen = Bruit(p.xz * 0.71 + 31.7), fin = Bruit(p.xz * 4.1 + 11.1);
                 // creux du sol : grandes nappes sur le dur, presque rien dans l'herbe
                 float fond = 0.62 * gros + 0.30 * moyen + 0.08 * fin;
-                float seuil = lerp(1.05, lerp(0.86, 0.565, carte.z), _IleEau.y);
-                float plat = smoothstep(0.955, 0.992, n.y) * step(abs(p.y - carte.x), 0.4);
+                float seuil = lerp(1.05, lerp(0.84, 0.545, carte.z), _IleEau.y);
+                float plat = smoothstep(0.955, 0.992, n.y) * step(abs(p.y - carte.y), 0.4);
                 float flaque = smoothstep(0.0, 0.03, fond - seuil) * plat * film;
                 float rive = smoothstep(-0.16, 0.0, fond - seuil) * plat;
 
@@ -116,7 +116,7 @@ Shader "BlightedHorizon/IlePluie"
                 float bande = Bruit(float2((p.x * n.z - p.z * n.x) * 3.1, p.y * 0.22 + 3.0)) * 0.7 + 0.3 * Bruit(float2((p.x * n.z - p.z * n.x) * 9.0, p.y * 0.5));
                 float mur = lerp(1.0, 0.35 + 0.75 * bande, cote);
 
-                float sombre = film * mur * lerp(0.30, 0.44, rive);
+                float sombre = film * mur * lerp(0.24, 0.42, rive);
                 sombre = lerp(sombre, 0.55, flaque);
 
                 float lisse = lerp(0.50, 0.66, saturate(0.6 * rive + 0.5 * fin)) - 0.08 * cote;
