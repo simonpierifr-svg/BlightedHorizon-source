@@ -1,0 +1,20 @@
+---
+tags: [codex, textures]
+état: bon
+identifiant: "I_garage"
+---
+# Sol de garage
+
+![[textures_I_garage.jpg]]
+
+
+
+**État : bon.** Vraie photo.
+
+| Détail | Valeur |
+|---|---|
+| Taille | 2048 × 2048 px |
+
+Source : Poly Haven ou ambientCG, CC0
+
+Retour : [[Codex Textures]]

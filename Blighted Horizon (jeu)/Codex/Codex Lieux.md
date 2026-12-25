@@ -1,0 +1,55 @@
+# Codex Lieux
+
+44 éléments : 25 bon, 13 moyen, 6 à refaire.
+
+## À refaire
+- [[Camp de quarantaine]]
+- [[Camp des Nomades]]
+- [[Plateforme Delta-3]]
+- [[Plateforme Delta-7]]
+- [[Station d'épuration]]
+- [[Station radio]]
+
+## Moyen
+- [[Cargo échoué]]
+- [[Carrière Saint-Roch]]
+- [[Complexe Helix Biotech]]
+- [[Décharge]]
+- [[Gare de triage]]
+- [[Hôpital St-Agnes]]
+- [[Laboratoire sous-marin Abysse]]
+- [[Le Dôme]]
+- [[Marais]]
+- [[Montagne enneigée]]
+- [[Ranch des Trois-Chênes]]
+- [[Supermarché]]
+- [[Zone aride]]
+
+## Bon
+- [[Antenne satellite]]
+- [[Avant-poste Nord]]
+- [[Avant-poste Sud]]
+- [[Aérodrome de Valmont]]
+- [[Base de la Garde]]
+- [[Bunker de Vauclair]]
+- [[Centrale électrique]]
+- [[Excavatrice géante]]
+- [[Ferme des Aulnes]]
+- [[Forêt]]
+- [[Hameau de Morvan]]
+- [[Phare de la Pointe]]
+- [[Port de pêche]]
+- [[Prairie (lieux)]]
+- [[Rochers]]
+- [[Site de lancement Orion]]
+- [[Station de métro Est]]
+- [[Station de métro Nord]]
+- [[Station de métro Ouest]]
+- [[Station-service des dunes]]
+- [[Station-service du col]]
+- [[Terminal maritime]]
+- [[Usine chimique]]
+- [[Village de pêcheurs]]
+- [[Ville de Harlow]]
+
+Retour : [[Accueil]]
