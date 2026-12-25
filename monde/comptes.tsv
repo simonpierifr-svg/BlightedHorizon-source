@@ -1,0 +1,564 @@
+objet	Abat-jour	5
+objet	Accent	60
+objet	Acrotère	248
+objet	Aide	7
+objet	Amanites	234
+objet	Antenne radar	4
+objet	Applique	73
+objet	ArmChair_01	12
+objet	Arme du soldat	74
+objet	Avion léger	4
+objet	Baies	920
+objet	Balcons	7
+objet	Bandeau	5
+objet	Bandeau de l'édicule	5
+objet	Barque échouée	25
+objet	Barrel_01	130
+objet	Barrel_02	154
+objet	Bassin	4
+objet	Blockhaus	4
+objet	Bordure du croisement	4
+objet	Bordure et caniveau	6
+objet	Botte ronde	18
+objet	Bouche de métro	4
+objet	Bras de lampe	202
+objet	Buisson de baies	920
+objet	Cadre	35
+objet	Caisse	65
+objet	Caisse (Basique)	85
+objet	Caisse (Elite)	13
+objet	Caisse (Industriel)	20
+objet	Caisse (Maison)	21
+objet	Caisse (Medical)	17
+objet	Caisse (Militaire)	44
+objet	Caisse (Nature)	6
+objet	Caisse (Outils)	96
+objet	Caisse (Vivres)	42
+objet	Caisse (cargo)	4
+objet	Caisse (nature)	80
+objet	Caisse (plateforme)	6
+objet	Caisse (salle_bleue)	15
+objet	Caisse (salle_rouge)	9
+objet	Caisse (salle_verte)	10
+objet	Casiers à homards	8
+objet	Chalutier	9
+objet	Chambranle	1014
+objet	Champ de chaume	4
+objet	Chape	72
+objet	Chariot	8
+objet	Cheminée	41
+objet	Chevron	5
+objet	Château d'eau	4
+objet	Citerne	10
+objet	ClassicNightstand_01	13
+objet	Climatiseur	165
+objet	Clôture	4
+objet	Commode	125
+objet	Conduite	4
+objet	Conteneur	114
+objet	Corps	215
+objet	Couloir de l'escalier	4
+objet	Couloir de l'escalier (paroi)	8
+objet	Couloir de l'escalier (plafond)	4
+objet	Cube	58
+objet	Cuve	11
+objet	Câbles	218
+objet	Cèpes	966
+objet	Cône	8
+objet	Dalle	148
+objet	Dalle du quai	4
+objet	Dalle effondrée	24
+objet	Dalles	6
+objet	Dalles du croisement	4
+objet	Doublage	4716
+objet	Eau	4
+objet	En main : Fusil d'assaut	32
+objet	En main : Fusil à pompe	21
+objet	En main : Pistolet	21
+objet	Enceinte	16
+objet	Enceinte barbelée	12
+objet	Enseigne	48
+objet	Escalier	5
+objet	Exclusion de l'eau	5
+objet	Façade	136
+objet	Faïence	24
+objet	Fenêtre éclairée	48
+objet	Feuille	17
+objet	Feuille qui file	8
+objet	Filets qui sèchent	5
+objet	Filon	1360
+objet	Filon de soufre	1040
+objet	Fist.R	78
+objet	Flotteur	4
+objet	Fond	16
+objet	Fond de la cage	5
+objet	Fusion (Caoutchouc)	21
+objet	Fusion (Garde-corps)	6
+objet	Fusion (Lit)	600
+objet	Fusion (M_enseignes)	18
+objet	Fusion (M_metal)	40
+objet	Fusion (M_peint_blanc)	29
+objet	Fusion (M_peint_jaune)	24
+objet	Fusion (M_peint_rouge)	19
+objet	Fusion (M_peint_vert)	22
+objet	Fusion (M_rouille)	13
+objet	Fusion (M_tole_grise)	17
+objet	Fusion (M_tole_verte)	9
+objet	Fusion (Plinthe)	41
+objet	Fusion (Toile)	5
+objet	Fusion (Vitre sombre)	22
+objet	Garde-corps	16
+objet	GothicBed_01	9
+objet	GothicCommode_01	53
+objet	GothicCommode_01_door01	53
+objet	GothicCommode_01_door02	53
+objet	GothicCommode_01_door03	53
+objet	Gravats	471
+objet	GreenChair_01	8
+objet	Hall (paroi)	5
+objet	Hall (plafond)	4
+objet	Halle	6
+objet	Hangar voûté	16
+objet	Head	78
+objet	Hips	78
+objet	Hélicoptère	5
+objet	Icone	6
+objet	Icône	36
+objet	Immeuble	7
+objet	Imposteur	15
+objet	Lampe	264
+objet	Lampe de l'escalier	37
+objet	Lampe de tunnel	73
+objet	Lantern_01	7
+objet	Lecteur de carte	15
+objet	Linteau	18
+objet	LowerArm.L	78
+objet	LowerArm.R	78
+objet	Lueur	6
+objet	Lueur du feu	4
+objet	Lumière	4
+objet	Lumière de réverbère	10
+objet	Lumière de tube	7
+objet	Maison	20
+objet	Maison sur pilotis	10
+objet	Marchand	4
+objet	Marche	26
+objet	Marquage d'hélisurface	4
+objet	Marquise	6
+objet	Mirador	13
+objet	Modèle Soldat_Garde	16
+objet	Modèle Soldat_Mercenaire	59
+objet	Montant	38
+objet	Monticule de ferraille	12
+objet	Mur	5101
+objet	Mur cassé	96
+objet	Mur d'enceinte	12
+objet	Mur du quai	32
+objet	Mât	15
+objet	Neck	78
+objet	Niveau	5
+objet	Nom	12
+objet	Néon	4
+objet	Object_11	75
+objet	Object_4	76
+objet	Object_8	4
+objet	ObjetPose(Clone)	26
+objet	Orties	960
+objet	Ottoman_01	19
+objet	Palier	117
+objet	Palier d'entrée	5
+objet	Palissade de jardin	4
+objet	Paroi	8
+objet	Paroi de la cage	25
+objet	Passerelle	15
+objet	Perron	176
+objet	Pied	13
+objet	Pilier	16
+objet	Pilier du quai	16
+objet	Pilotis	4
+objet	Plafond	199
+objet	Plafond du quai	4
+objet	Planche	1158
+objet	Plancher	142
+objet	Plate-forme sur pilotis	11
+objet	Plateforme de la bouée	4
+objet	Plinthe	3684
+objet	Pompe	4
+objet	Ponton	8
+objet	Portail	10
+objet	Porte blindée	15
+objet	Poteau	12
+objet	Projecteur	14
+objet	Projecteur (lumière)	14
+objet	Quai	6
+objet	Quantité	35
+objet	Rail	18
+objet	Rambarde	30
+objet	Rempart	32
+objet	Rive	4
+objet	Rockingchair_01	24
+objet	Salissure	1615
+objet	SchoolChair_01	177
+objet	SchoolDesk_01	273
+objet	Shelf_01	23
+objet	Silo à grain	6
+objet	Socle de radar	4
+objet	Sofa_01	25
+objet	Sol	19
+objet	Soldat(Clone)	74
+objet	Soubassement	13
+objet	Support d'enseigne	48
+objet	Tache de sang	213
+objet	Tas de bois	4
+objet	Tas de gravier	7
+objet	Television_01	88
+objet	Texte	71
+objet	Titre	8
+objet	Toit	53
+objet	Toit de l'édicule	5
+objet	Tombe	12
+objet	Torso	78
+objet	Touche	12
+objet	Tour de refroidissement	4
+objet	Trait	12
+objet	Trottoir	4
+objet	Tubes	6
+objet	Tôle	6
+objet	UpperArm.L	78
+objet	UpperArm.R	78
+objet	Valeur	8
+objet	Veines	3760
+objet	Voile	4
+objet	Volée	112
+objet	Voyant	15
+objet	Voûte	4
+objet	Wagon	11
+objet	WetFloorSign_01	7
+objet	WoodenTable_01	114
+objet	_rootJoint	79
+objet	ammo_box	4
+objet	barrel_03	288
+objet	barrel_stove	4
+objet	bh_avion	2
+objet	bh_bache	1
+objet	bh_caisse_verrouillee	3
+objet	bh_comptoir	4
+objet	bh_pupitre	1
+objet	bh_recycleur	16
+objet	bh_roue_disque	1
+objet	bh_roue_pied	1
+objet	bh_sac_couchage	13
+objet	bh_sacs_sable	92
+objet	bh_sacs_sable (rue)	8
+objet	bh_table_cartes	1
+objet	bleach_bottle	99
+objet	book_encyclopedia_set_01	1
+objet	boombox	44
+objet	boulder_01	361
+objet	brass_pot_01	8
+objet	cadre (détaillé)	136
+objet	cadre (simple)	136
+objet	can_rusted	157
+objet	cardboard_box_01	218
+objet	cement_bag	113
+objet	chinese_cabinet	22
+objet	coffee_table_round_01	54
+objet	compost_bags	40
+objet	concrete_road_barrier	47
+objet	concrete_road_barrier (rue)	5
+objet	concrete_road_barrier_02	83
+objet	covered_car	7
+objet	dead_tree_trunk	86
+objet	dead_tree_trunk_02	200
+objet	dining_table	24
+objet	dining_table_cloth	12
+objet	drawer_cabinet	141
+objet	drill_press_01	44
+objet	electric_stove	52
+objet	exterior_aircon_unit__a	92
+objet	exterior_aircon_unit__b	96
+objet	fire_hydrant	10
+objet	fond (détaillé)	75
+objet	fond (simple)	75
+objet	fusil_a_pompe	21
+objet	fusil_assaut	32
+objet	hand_truck	82
+objet	handsaw_wood	18
+objet	industrial_pastic_container	84
+objet	industrial_storage_cart	42
+objet	industrial_wall_lamp	124
+objet	korean_public_payphone_01	1
+objet	medical_box	39
+objet	medical_box_handle	28
+objet	medical_box_latch	28
+objet	medical_box_latch_rings	28
+objet	medical_box_lid	28
+objet	metal (détaillé)	136
+objet	metal (simple)	136
+objet	metal_jerrycan	72
+objet	metal_jerrycan_green	82
+objet	metal_stool_01	15
+objet	metal_tool_chest	68
+objet	metal_trash_can	20
+objet	mixamorig:HeadTop_End_07	75
+objet	mixamorig:LeftFoot_00	59
+objet	mixamorig:LeftFoot_057	16
+objet	mixamorig:LeftHandIndex1_016	75
+objet	mixamorig:LeftHandIndex2_017	75
+objet	mixamorig:LeftHandIndex3_018	75
+objet	mixamorig:LeftHandIndex4_019	75
+objet	mixamorig:LeftHandMiddle1_020	75
+objet	mixamorig:LeftHandMiddle2_021	75
+objet	mixamorig:LeftHandMiddle3_022	75
+objet	mixamorig:LeftHandMiddle4_023	75
+objet	mixamorig:LeftHandPinky1_028	75
+objet	mixamorig:LeftHandPinky2_029	75
+objet	mixamorig:LeftHandPinky3_030	75
+objet	mixamorig:LeftHandPinky4_031	75
+objet	mixamorig:LeftHandRing1_024	75
+objet	mixamorig:LeftHandRing2_025	75
+objet	mixamorig:LeftHandRing3_026	75
+objet	mixamorig:LeftHandRing4_027	75
+objet	mixamorig:LeftHandThumb1_012	75
+objet	mixamorig:LeftHandThumb2_013	75
+objet	mixamorig:LeftHandThumb3_014	75
+objet	mixamorig:LeftHandThumb4_015	75
+objet	mixamorig:LeftHand_011	75
+objet	mixamorig:LeftLeg_056	16
+objet	mixamorig:LeftLeg_057	59
+objet	mixamorig:LeftShoulder_08	75
+objet	mixamorig:LeftToeBase_058	75
+objet	mixamorig:LeftToe_End_059	75
+objet	mixamorig:LeftUpLeg_00	16
+objet	mixamorig:LeftUpLeg_056	59
+objet	mixamorig:RightFoot_062	75
+objet	mixamorig:RightHandIndex1_040	75
+objet	mixamorig:RightHandIndex2_041	75
+objet	mixamorig:RightHandIndex3_042	75
+objet	mixamorig:RightHandIndex4_043	75
+objet	mixamorig:RightHandMiddle1_044	75
+objet	mixamorig:RightHandMiddle2_045	75
+objet	mixamorig:RightHandMiddle3_046	75
+objet	mixamorig:RightHandMiddle4_047	75
+objet	mixamorig:RightHandPinky1_052	75
+objet	mixamorig:RightHandPinky2_053	75
+objet	mixamorig:RightHandPinky3_054	75
+objet	mixamorig:RightHandPinky4_055	75
+objet	mixamorig:RightHandRing1_048	75
+objet	mixamorig:RightHandRing2_049	75
+objet	mixamorig:RightHandRing3_050	75
+objet	mixamorig:RightHandRing4_051	75
+objet	mixamorig:RightHandThumb1_036	75
+objet	mixamorig:RightHandThumb2_037	75
+objet	mixamorig:RightHandThumb3_038	75
+objet	mixamorig:RightHandThumb4_039	75
+objet	mixamorig:RightLeg_061	75
+objet	mixamorig:RightShoulder_032	75
+objet	mixamorig:RightToeBase_063	75
+objet	mixamorig:RightToe_End_064	75
+objet	mixamorig:RightUpLeg_060	75
+objet	mixamorig:Spine1_03	75
+objet	mixamorig:Spine_02	75
+objet	modern_arm_chair_01	4
+objet	modular_chainlink_fence__pan	667
+objet	modular_chainlink_fence__poteau	718
+objet	namaqualand_boulder_02	182
+objet	namaqualand_boulder_04	153
+objet	namaqualand_boulder_05	166
+objet	namaqualand_cliff_01	107
+objet	namaqualand_cliff_02	90
+objet	oil_tin	88
+objet	oil_tin_handle	44
+objet	old_bed_frame	64
+objet	old_military_compressor	28
+objet	old_military_crate__a	73
+objet	old_military_crate__b	66
+objet	old_tyre	175
+objet	ortie	1955
+objet	outdoor_table_chair_set_01	20
+objet	painted_wooden_bench	22
+objet	painted_wooden_cabinet	72
+objet	painted_wooden_cabinet_door_01	72
+objet	painted_wooden_cabinet_door_02	72
+objet	painted_wooden_cabinet_drawer_01	72
+objet	painted_wooden_cabinet_drawer_02	72
+objet	painted_wooden_chair_01	68
+objet	painted_wooden_chair_02	89
+objet	painted_wooden_nightstand	126
+objet	painted_wooden_nightstand_drawer	63
+objet	painted_wooden_table	10
+objet	pierre (détaillé)	136
+objet	pierre (simple)	136
+objet	pine_roots__a	198
+objet	pine_roots__b	184
+objet	pipe_wrench	11
+objet	pistolet	21
+objet	planche (détaillé)	71
+objet	planche (simple)	71
+objet	plastic_bottle_gallon	23
+objet	plastic_container	77
+objet	plastic_crate_01	72
+objet	plastic_crate_02	169
+objet	plastic_jerrycan	63
+objet	plastic_monobloc_chair_01	135
+objet	portable_generator	102
+objet	portable_welding_cart	15
+objet	pot_enamel_01	16
+objet	poteau_elec_a	61
+objet	poteau_elec_b	216
+objet	potted_plant_01	44
+objet	potted_plant_02	34
+objet	potted_plant_04	17
+objet	power_box_01	42
+objet	propane_tank	179
+objet	rock_07	19
+objet	rock_face_01	136
+objet	rock_face_02	110
+objet	rock_moss_set_01	176
+objet	rock_moss_set_02__rock07	218
+objet	rock_moss_set_02__rock08	217
+objet	rock_moss_set_02__rock09	263
+objet	rock_moss_set_02__rock10	229
+objet	rock_moss_set_02__rock11	206
+objet	rock_moss_set_02__rock12	255
+objet	rock_moss_set_02__rock13	231
+objet	root_cluster_01	241
+objet	root_cluster_02__a	183
+objet	root_cluster_02__d	174
+objet	root_cluster_02__f	164
+objet	round_wooden_table_01	48
+objet	russian_food_cans_01	125
+objet	russian_food_cans_01_can_cond	125
+objet	russian_food_cans_01_can_fish	125
+objet	russian_food_cans_01_salt_box	125
+objet	rusted_wheel_rim_01	46
+objet	sf_amanite	424
+objet	sf_camion_ural	8
+objet	sf_cepe	1744
+objet	sf_epave_berline	18
+objet	sf_epave_berline2	6
+objet	sf_epave_pickup	13
+objet	sf_epave_pickup2	1
+objet	sf_epave_suv	12
+objet	sf_tente_bache	12
+objet	sf_tente_militaire	27
+objet	sf_tronc_tombe	311
+objet	shrub_02__a	641
+objet	shrub_02__b	656
+objet	shrub_02__c	616
+objet	shrub_02__d	669
+objet	side_table_01	80
+objet	single_root	159
+objet	sofa_02	33
+objet	sofa_02_Base	33
+objet	sofa_02_Seat	33
+objet	sofa_03	27
+objet	spray_paint_bottles	15
+objet	steel_frame_shelves_01	1261
+objet	steel_frame_shelves_02	183
+objet	steel_frame_shelves_03	6
+objet	stone_01	16
+objet	stone_fire_pit	14
+objet	street_lamp_01	4
+objet	street_lamp_02	1
+objet	television_02	63
+objet	tool_cart	21
+objet	trashbag	109
+objet	treasure_chest	4
+objet	tree_stump_01	268
+objet	tree_stump_02	601
+objet	utility_box_01	11
+objet	utility_box_02	27
+objet	verre (détaillé)	132
+objet	verre (simple)	74
+objet	vintage_cabinet_01	17
+objet	vintage_day_bed	9
+objet	vintage_microwave	33
+objet	vintage_oil_lamp	64
+objet	vintage_suitcase__a	81
+objet	vintage_suitcase__b	47
+objet	vintage_wooden_drawer_01	31
+objet	water_manhole_cover	9
+objet	watering_can_metal_01	22
+objet	wheelchair_01	43
+objet	wicker_basket_01	24
+objet	wine_barrel_01	27
+objet	wooden_barrels_01__a	33
+objet	wooden_barrels_01__b	20
+objet	wooden_barrels_01__c	23
+objet	wooden_barrels_01__d	21
+objet	wooden_bookshelf_worn	90
+objet	wooden_broom	15
+objet	wooden_bucket_01	87
+objet	wooden_crate_01	39
+objet	wooden_crate_02	1
+objet	wooden_display_shelves_01	38
+objet	wooden_display_shelves_01_drawer_01	19
+objet	wooden_display_shelves_01_drawer_02	19
+objet	wooden_display_shelves_01_drawer_03	19
+objet	wooden_ladder	24
+objet	wooden_lantern_01	21
+objet	wooden_military_crate	2
+objet	wooden_picnic_table	12
+objet	Échelon	16
+objet	Éclairage du quai	4
+objet	Édicule	23
+objet	Épave	69
+objet	Étages	75
+objet	Étal	10
+objet	Étanchéité	16
+objet	État	35
+arbre	Pin	0
+arbre	Pin enneigé	0
+arbre	Feuillu	0
+arbre	Feuillu sec	0
+arbre	pin_sylvestre_cotier	776
+arbre	Arbre mort	92
+arbre	Buisson	0
+arbre	fir_sapling_medium	0
+arbre	island_tree_02	610
+arbre	island_tree_02	295
+arbre	dead_tree_trunk_02	253
+arbre	sapin_a	553
+arbre	sapin_b	549
+arbre	sapin_c	532
+arbre	sapin_noble	532
+arbre	sapin_haut	537
+arbre	epicea	500
+arbre	pin_sylvestre	557
+arbre	bouleau_a	579
+arbre	bouleau_b	565
+arbre	bouleau_c	555
+arbre	arbre_mort_a	275
+arbre	arbre_mort_b	279
+arbre	pin_mort	290
+arbre	sapin_jeune	2025
+herbe	grass_medium_01__mid_a (détail)	695990
+herbe	grass_medium_01__large_a (détail)	391747
+herbe	grass_medium_01__tall_a (détail)	207242
+herbe	grass_medium_02 (détail)	532197
+herbe	fern_02 (détail)	129242
+herbe	dandelion_01 (détail)	30591
+herbe	bark_debris_01__a (détail)	8357
+herbe	bark_debris_01__b (détail)	8399
+herbe	bark_debris_01__c (détail)	8420
+herbe	bark_debris_01__d (détail)	8245
+herbe	dry_branches_medium_01__a (détail)	6835
+herbe	dry_branches_medium_01__b (détail)	8320
+herbe	dry_branches_medium_01__c (détail)	8294
+herbe	root_cluster_02__c (détail)	4184
+herbe	root_cluster_02__e (détail)	4167
+herbe	weed_plant_02__a (détail)	8309
+herbe	weed_plant_02__c (détail)	8350
+herbe	shrub_03__a (détail)	5713
+herbe	shrub_03__b (détail)	5808
+herbe	rock_07 (détail)	8345
+herbe	stone_01 (détail)	8135
+sol	T_forest	3.75
+sol	T_prairie	3.45
+sol	T_sand	5.25
+sol	T_rock	6
+sol	T_snow	6.75
+sol	T_mud	4.5
+sol	T_asphalt	3.75
+sol	T_leaves	3

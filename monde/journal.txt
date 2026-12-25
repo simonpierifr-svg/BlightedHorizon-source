@@ -1,0 +1,84 @@
+exemplaires comptés
+lieu	camp	Camp de quarantaine	28	-8	10.6	-117	Forest
+lieu	helix	Complexe Helix Biotech	40	-695	30.5	336	Snow
+lieu	port	Port de pêche	34	-383	2.3	148	Prairie
+lieu	radio	Station radio	20	-39	21.2	-305	Forest
+lieu	harlow	Ville de Harlow	62	148	7.1	117	Prairie
+lieu	hopital	Hôpital St-Agnes	38	-180	13.8	39	Prairie
+lieu	usine	Usine chimique	44	148	7.9	-430	Forest
+lieu	garde	Base de la Garde	52	555	13.8	367	Prairie
+lieu	avant_poste_n	Avant-poste Nord	28	-258	5.0	852	Snow
+lieu	avant_poste_s	Avant-poste Sud	28	-242	8.9	-617	Arid
+lieu	bunker	Bunker de Vauclair	30	-70	20.2	258	Snow
+lieu	cargo	Cargo échoué	46	539	1.9	-414	Arid
+lieu	plateforme	Plateforme Delta-7	30	-988	10.4	488	Beach
+lieu	ferme	Ferme des Aulnes	34	242	11.5	430	Snow
+lieu	village	Hameau de Morvan	46	305	3.8	-570	Arid
+lieu	carriere	Carrière Saint-Roch	40	-70	15.7	-508	Prairie
+lieu	nomades	Camp des Nomades	44	-445	6.0	-352	Arid
+lieu	pecheurs	Village de pêcheurs	34	133	2.3	617	Snow
+lieu	ranch	Ranch des Trois-Chênes	38	336	5.4	-336	Arid
+lieu	aerodrome	Aérodrome de Valmont	72	-430	5.8	-86	Prairie
+lieu	lancement	Site de lancement Orion	72	227	4.4	-180	Marsh
+lieu	centrale	Centrale électrique	56	-242	7.4	-180	Forest
+lieu	gare	Gare de triage	56	-258	4.4	-414	Arid
+lieu	epuration	Station d'épuration	44	-180	2.9	414	Marsh
+lieu	excavatrice	Excavatrice géante	46	414	15.5	-117	Forest
+lieu	terminal	Terminal maritime	50	570	2.3	102	Prairie
+lieu	petite_plateforme	Plateforme Delta-3	22	-815	10.4	-357	Beach
+lieu	supermarche	Supermarché	32	102	3.9	-617	Arid
+lieu	station_n	Station-service du col	22	23	5.2	461	Forest
+lieu	station_s	Station-service des dunes	22	398	3.6	258	Forest
+lieu	phare	Phare de la Pointe	20	-852	1.9	-70	Prairie
+lieu	antenne	Antenne satellite	28	-398	23.2	492	Snow
+lieu	decharge	Décharge	36	133	5.8	320	Forest
+lieu	dome	Le Dôme	26	117	10.0	-289	Forest
+lieu	metro_n	Station de métro Nord	14	-258	5.0	711	Snow
+lieu	metro_e	Station de métro Est	14	477	4.3	-258	Prairie
+lieu	metro_o	Station de métro Ouest	14	-570	4.1	-180	Marsh
+lieu	labo	Laboratoire sous-marin Abysse	20	672	10.4	738	Snow
+vue	biome_Forest	(-585, 3, -31)	78 s
+vue	biome_Prairie	(-226, 6, 165)	78 s
+vue	biome_Arid	(411, 7, -379)	78 s
+vue	biome_Snow	(-379, 31, 661)	79 s
+vue	biome_Marsh	(-241, 3, -518)	79 s
+vue	biome_Rock	(-728, 12, -147)	79 s
+vue	camp	(-8, 19, -83)	80 s
+vue	helix	(-739, 39, 354)	80 s
+vue	port	(-367, 13, 186)	80 s
+vue	radio	(-1, 27, -305)	80 s
+vue	harlow	(175, 24, 181)	81 s
+vue	hopital	(-163, 26, 80)	81 s
+vue	usine	(184, 22, -394)	81 s
+vue	garde	(577, 30, 422)	81 s
+vue	avant_poste_n	(-245, 14, 883)	82 s
+vue	avant_poste_s	(-229, 19, -585)	82 s
+vue	bunker	(-34, 30, 258)	82 s
+vue	cargo	(539, 16, -361)	82 s
+vue	plateforme	(-954, 14, 474)	82 s
+vue	ferme	(242, 22, 470)	83 s
+vue	village	(284, 19, -521)	83 s
+vue	carriere	(-27, 29, -490)	83 s
+vue	nomades	(-409, 20, -316)	84 s
+vue	pecheurs	(148, 13, 655)	84 s
+vue	ranch	(353, 18, -295)	84 s
+vue	aerodrome	(-399, 24, -13)	85 s
+vue	lancement	(227, 20, -100)	85 s
+vue	centrale	(-266, 24, -121)	85 s
+vue	gare	(-316, 20, -390)	85 s
+vue	epuration	(-199, 16, 461)	86 s
+vue	excavatrice	(414, 18, -40)	86 s
+vue	terminal	(627, 16, 102)	86 s
+vue	petite_plateforme	(-815, 8, -328)	86 s
+vue	supermarche	(116, 14, -581)	87 s
+vue	station_n	(52, 12, 461)	87 s
+vue	station_s	(398, 11, 286)	87 s
+vue	phare	(-824, 8, -43)	87 s
+vue	antenne	(-385, 31, 524)	88 s
+vue	decharge	(149, 19, 360)	88 s
+vue	dome	(70, 22, -289)	88 s
+vue	metro_n	(-275, 8, 728)	88 s
+vue	metro_e	(486, 9, -236)	89 s
+vue	metro_o	(-579, 9, -158)	89 s
+vue	labo	(682, 6, 763)	89 s
+CODEX_FINI 89 s
