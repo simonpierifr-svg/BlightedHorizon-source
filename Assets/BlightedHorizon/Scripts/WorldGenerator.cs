@@ -5389,6 +5389,9 @@ namespace BlightedHorizon
 			GeneratedSeed = seed;
 			generatedMonde = monde;
 			RuePluie.Creer(this, _root);
+			PluieIle.Creer(this, _root);
+			LampesIle.Creer(this, _root);
+			ImpactsIle.Creer(_root);
 		}
 
 		private void BuildHeights()

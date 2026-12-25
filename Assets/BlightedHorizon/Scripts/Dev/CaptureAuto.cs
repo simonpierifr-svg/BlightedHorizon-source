@@ -186,6 +186,7 @@ namespace BlightedHorizon
             RuePluie rue = RuePluie.I;
             for (int f = 0; f < 200 && rue != null && !rue.Prete; f++) yield return null;
             if (rue != null) rue.Mouiller();
+            if (PluieIle.I != null) PluieIle.I.Mouiller();
             yield return null;
             if (time >= 0f && DayNightCycle.Instance != null) DayNightCycle.Instance.OeilNeuf(premiere ? 24 : 14);
             string e = Environment.GetEnvironmentVariable("BH_RUE_ATTENTE");

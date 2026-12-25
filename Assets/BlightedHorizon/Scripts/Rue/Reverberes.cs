@@ -141,10 +141,10 @@ namespace BlightedHorizon
             return true;
         }
 
-        static Mesh Maillage(Renderer r) { var f = r.GetComponent<MeshFilter>(); return f != null ? f.sharedMesh : null; }
+        internal static Mesh Maillage(Renderer r) { var f = r.GetComponent<MeshFilter>(); return f != null ? f.sharedMesh : null; }
 
         /// Les lanternes du jeu ont trois morceaux : le poteau, le verre et l'ampoule, dans un ordre qui change selon le niveau de détail.
-        static bool Morceaux(Mesh m, out int ampoule, out int verre)
+        internal static bool Morceaux(Mesh m, out int ampoule, out int verre)
         {
             ampoule = verre = -1;
             if (m.subMeshCount != 3) return false;
@@ -191,9 +191,9 @@ namespace BlightedHorizon
             l.lumiere.enabled = false;
         }
 
-        static float Candelas(float lumens, float angle) => lumens / LightUnitUtils.GetSolidAngleFromSpotLight(angle);
+        internal static float Candelas(float lumens, float angle) => lumens / LightUnitUtils.GetSolidAngleFromSpotLight(angle);
 
-        static Material Lueur(Color fond, float lisse)
+        internal static Material Lueur(Color fond, float lisse)
         {
             Material modele = Resources.Load<Material>("Materiaux/LitLueur");
             Material m = modele != null ? new Material(modele) : Mats.Lit();
@@ -460,7 +460,7 @@ namespace BlightedHorizon
         }
 
         /// Tube mal amorcé : franc la plupart du temps, avec de courtes chutes groupées toutes les quelques secondes.
-        static float Gresillement(float temps)
+        internal static float Gresillement(float temps)
         {
             bool crise = Hasard(Mathf.Floor(temps / 1.3f) + 0.71f) > 0.72f;
             float grain = Hasard(Mathf.Floor(temps * 14f) + 0.19f);
