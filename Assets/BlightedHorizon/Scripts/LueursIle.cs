@@ -9,7 +9,7 @@ namespace BlightedHorizon
     public sealed class LueursIle : MonoBehaviour
     {
         /// Part des bâtiments où quelqu'un veille, luminance des points les plus clairs (nits), distance d'affichage et distance du décalage selon l'œil.
-        const float Habites = 0.45f, Nits = 5f, Loin = 260f, Pres = 45f, Clarte = 0.25f;
+        const float Habites = 0.75f, Nits = 5f, Loin = 260f, Pres = 45f, Clarte = 0.25f;
         const float Large = 1.1f, Haut = 1.35f, Devant = 0.0985f;
 
         /// Maisons et fermes : flammes derrière des rideaux ; hôpital, gare, bases : blocs de secours.
@@ -35,7 +35,7 @@ namespace BlightedHorizon
             foreach (var paire in par)
             {
                 List<(Vector3 bas, Vector3 dehors)> l = paire.Value; Poi lieu = monde.PoiAt(l[0].bas, 12f); bool service = lieu != null && (lieu.id.StartsWith("hopital") || lieu.id.StartsWith("gare") || lieu.id.StartsWith("garde") || lieu.id.StartsWith("aerodrome") || lieu.id.StartsWith("terminal"));
-                float tirage = (float)h.NextDouble(); int n = h.NextDouble() < 0.35 ? 2 : 1;
+                float tirage = (float)h.NextDouble(); int n = 1 + (int)(h.NextDouble() * Mathf.Clamp(l.Count / 5f, 1f, 4f));
                 if (lieu != null && lieu.id.StartsWith("harlow") || tirage > Habites) continue;
                 for (int k = 0; k < n && l.Count > 0; k++)
                 {
@@ -76,7 +76,7 @@ namespace BlightedHorizon
             Vector3 c = cam.transform.position; bool tri = Time.time >= prochain; if (tri) prochain = Time.time + 0.4f;
             if (tri) foreach (Lueur e in tout) { bool v = nuit > e.seuil && (e.t.position - c).sqrMagnitude < Loin * Loin && Vector3.Dot(c - e.t.position, e.t.forward) > 0f; if (e.rd.enabled != v) e.rd.enabled = v; }
             if (nuit < 0.15f) return;
-            foreach (Matiere a in matieres) { float n = Nits / Clarte * FenetresEclairees.Vaciller(a.feu, a.alea, Time.time) * Mathf.Clamp01(nuit * 2f - 0.3f); a.m.SetColor("_EmissiveColor", new Color(n, n, n, 1f)); }
+            foreach (Matiere a in matieres) { float n = (a.feu == FenetresEclairees.Feu.Secours ? 0.4f : 1f) * Nits / Clarte * FenetresEclairees.Vaciller(a.feu, a.alea, Time.time) * Mathf.Clamp01(nuit * 2f - 0.3f); a.m.SetColor("_EmissiveColor", new Color(n, n, n, 1f)); }
             if ((c - oeil).sqrMagnitude < 0.0009f) return;
             oeil = c;
             foreach (Lueur e in tout)

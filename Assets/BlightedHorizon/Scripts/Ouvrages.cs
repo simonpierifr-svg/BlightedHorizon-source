@@ -210,7 +210,7 @@ namespace BlightedHorizon
             go.transform.SetParent(g, false); go.transform.position = p;
             // l'ancienne valeur partait en candelas dans toutes les directions : dix fois trop, le lieu était brûlé autour d'un point blanc
             if (Kenney.On) { Lights.Point(go, new Color(1f, 0.78f, 0.5f), 0f, portee, shadows: false); go.AddComponent<NightLight>().nightIntensity = force; return; }
-            LampeDeLieu l = go.AddComponent<LampeDeLieu>(); l.lumens = 2200f + force * 1.1f; l.portee = portee; l.attache = attache;
+            LampeDeLieu l = go.AddComponent<LampeDeLieu>(); l.lumens = 1500f + force * 0.8f; l.portee = portee; l.attache = attache;
         }
 
         // ------------------------------------------------------------ escalier métallique à volées croisées

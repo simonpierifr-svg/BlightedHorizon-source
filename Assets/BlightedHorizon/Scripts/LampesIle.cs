@@ -30,7 +30,7 @@ namespace BlightedHorizon
 
         readonly List<Lampe> lampes = new List<Lampe>(); readonly List<Lampe> proches = new List<Lampe>(); Feu[] feux;
         Material eteint; readonly Material[] verre = new Material[4];      // froid, sodium, puis les mêmes grésillants
-        bool allumees; float choix;
+        bool allumees; float choix; Vector3 dernier = Vector3.one * 1e6f;
         public static LampesIle I { get; private set; }
 
         public static void Creer(WorldGenerator monde, Transform parent)
@@ -56,6 +56,7 @@ namespace BlightedHorizon
                 }
             foreach (Transform t in poteaux) Poteau(monde, t);
             foreach (LampeDeLieu l in racine.GetComponentsInChildren<LampeDeLieu>(true)) Lieu(l);
+            Facades(monde);
             feux = new Feu[Reserve];
             for (int i = 0; i < Reserve; i++)
             {
@@ -115,7 +116,7 @@ namespace BlightedHorizon
             if (w.RoadDistAt(p.x - d.x * 3f, p.z - d.z * 3f) < w.RoadDistAt(p.x + d.x * 3f, p.z + d.z * 3f)) d = -d;
             Quaternion r = Quaternion.LookRotation(d); Vector3 haut = p + t.up * HautBras; Objet("Bras de lampe", bras, haut, r, 1f, metal);
             bool vit = Tirage(p, 2) < (lieu ? 0.72f : 0.5f);
-            Suspension(haut + d * Bras + Vector3.up * hautBras, 0.72f, vit ? new Lampe { avant = Vector3.zero, sodium = Tirage(p, 3) < 0.7f, gresille = Tirage(p, 4) < Gresillent, phase = a * 60f, lumens = 2900f, portee = 15f } : null);
+            Suspension(haut + d * Bras + Vector3.up * hautBras, 0.72f, vit ? new Lampe { avant = Vector3.zero, sodium = Tirage(p, 3) < 0.7f, gresille = Tirage(p, 4) < Gresillent, phase = a * 60f, lumens = 1300f, portee = 15f } : null);
         }
 
         void Lieu(LampeDeLieu q)
@@ -127,6 +128,25 @@ namespace BlightedHorizon
                 Objet("Bras de lampe", m.Build("Bras de lampe"), fixe, Quaternion.identity, 1f, metal);
             }
             Suspension(pince, 0.7f, new Lampe { avant = Vector3.zero, sodium = true, phase = Tirage(p, 5) * 60f, lumens = q.lumens, portee = q.portee });
+        }
+
+        /// Appliques sous les fenêtres d'étage, là où aucune lampe n'éclaire à la ronde : bases, fermes, terminal, aérodrome.
+        void Facades(WorldGenerator w)
+        {
+            int n = 0; var bas = new Dictionary<Transform, float>();
+            foreach (var v in w.Vitres) if (v.batiment != null && (!bas.TryGetValue(v.batiment, out float y) || v.bas.y < y)) bas[v.batiment] = v.bas.y;
+            foreach (var v in w.Vitres)
+            {
+                if (v.batiment == null || v.bas.y > bas[v.batiment] + 0.5f || Tirage(v.bas, 6) > 0.8f) continue;
+                Vector3 fixe = v.bas + Vector3.down * 0.3f + v.dehors * 0.1f, pince = fixe + v.dehors * 0.65f + Vector3.up * 0.12f; Poi q = w.PoiAt(v.bas, 12f);
+                if (q != null && q.id.StartsWith("harlow", System.StringComparison.Ordinal)) continue;
+                bool pris = false; foreach (Lampe l in lampes) if ((l.tete - pince).sqrMagnitude < 19f * 19f) { pris = true; break; }
+                if (pris) continue;
+                var m = new MeshBuilder(1); m.Cylinder(0, Vector3.zero, pince - fixe, 0.022f, 0.022f, 7); m.Cylinder(0, Vector3.zero, v.dehors * 0.04f, 0.07f, 0.07f, 8);
+                Objet("Bras de lampe", m.Build("Bras de lampe"), fixe, Quaternion.identity, 1f, metal);
+                Suspension(pince, 0.62f, new Lampe { avant = v.dehors * 0.4f, sodium = Tirage(v.bas, 3) < 0.65f, gresille = Tirage(v.bas, 4) < Gresillent, phase = Tirage(v.bas, 5) * 60f, lumens = 1100f, portee = 14f }); n++;
+            }
+            Debug.Log("ILE appliques de façade : " + n);
         }
 
         void Ajouter(Transform t)
@@ -165,6 +185,9 @@ namespace BlightedHorizon
             {
                 Color e = ((i & 1) == 1 ? Sodium : Froid).linear * (Nits * nuit * (i >= 2 ? tremble : 1f)); e.a = 1f; verre[i].SetColor(IdLueur, e);
             }
+            // réapparition ou saut d'un lieu à l'autre : les lumières suivent tout de suite, sans fondu
+            Vector3 oeil = cam.transform.position; bool saut = (oeil - dernier).sqrMagnitude > 30f * 30f; dernier = oeil;
+            if (saut) { choix = 0f; foreach (Feu f in feux) { f.lampe = null; f.force = f.ombre = 0f; } }
             if (Time.unscaledTime >= choix) { choix = Time.unscaledTime + 0.3f; Choisir(cam.transform.position); }
             foreach (Feu f in feux)
             {
@@ -178,7 +201,7 @@ namespace BlightedHorizon
                     {
                         bool prise = false; foreach (Feu g in feux) if (g.lampe == l) prise = true;
                         if (prise) continue;
-                        f.lampe = l; f.l.color = l.sodium ? Sodium : Froid;
+                        f.lampe = l; if (saut) f.force = f.ombre = 1f; f.l.color = l.sodium ? Sodium : Froid;
                         f.l.transform.SetPositionAndRotation(l.tete + l.avant * 0.32f + Vector3.down * 0.05f, Quaternion.LookRotation((Vector3.down + l.avant * 0.3f).normalized, l.avant.sqrMagnitude > 0.1f ? l.avant : Vector3.forward)); f.l.range = l.portee;
                         break;
                     }
@@ -203,6 +226,14 @@ namespace BlightedHorizon
             proches.Sort((a, b) => a.distance.CompareTo(b.distance));
             int n = PlayerPrefsQualite >= 2 ? Reserve : ReserveBasse; if (proches.Count > n) proches.RemoveRange(n, proches.Count - n);
             for (int i = 0; i < proches.Count; i++) proches[i].rang = i;
+        }
+
+        /// Pour le journal des essais : chaque lumière, sa lampe, sa force.
+        public string Etat()
+        {
+            var b = new System.Text.StringBuilder(); Camera c = Camera.main; if (feux == null || c == null) return "";
+            foreach (Feu f in feux) b.Append(f.lampe == null ? " -" : " " + f.lampe.distance.ToString("0") + "m/r" + f.lampe.rang + "/f" + f.force.ToString("0.0") + "/o" + f.ombre.ToString("0.0") + "/" + f.l.intensity.ToString("0") + "cd" + (f.l.enabled ? "" : "!") + "/y" + (f.lampe.tete.y - c.transform.position.y).ToString("0.0"));
+            return b.ToString();
         }
 
         void OnDestroy() { if (I == this) I = null; foreach (Material m in verre) if (m != null) Destroy(m); }

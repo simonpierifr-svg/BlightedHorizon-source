@@ -228,7 +228,7 @@ namespace BlightedHorizon
                 if (sansHud) foreach (var cv in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) cv.enabled = false;
                 RuePluie rue = RuePluie.I; DayNightCycle cy = DayNightCycle.Instance;
                 ScreenCapture.CaptureScreenshot(f0); Log("vue " + n++ + " " + vue + " caméra " + camPos.ToString("F1") + (cy != null ? " heure " + cy.time.ToString("F1") + " nuit " + cy.Night01.ToString("F2") : "") + (Weather.I != null ? " météo " + Weather.I.Current + " pluie " + Weather.I.Rain.ToString("F2") : "")
-                    + (rue == null ? " rue absente" : " rue " + (rue.Active ? "active" : "endormie") + " force " + rue.Contexte.Force.ToString("F2") + " mouillé " + rue.Contexte.Mouille.ToString("F2") + (rue.Contexte.Abri ? " abri" : "")));
+                    + (rue == null ? " rue absente" : " rue " + (rue.Active ? "active" : "endormie") + " force " + rue.Contexte.Force.ToString("F2") + " mouillé " + rue.Contexte.Mouille.ToString("F2") + (rue.Contexte.Abri ? " abri" : "")) + (LampesIle.I != null ? " lampes" + LampesIle.I.Etat() : ""));
                 for (int f = 0; f < 3 || f < 60 && !DejaPrise(f0); f++) yield return null;
             }
             Application.Quit();

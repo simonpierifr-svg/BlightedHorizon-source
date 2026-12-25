@@ -308,7 +308,7 @@ namespace BlightedHorizon
 					// baisse en puissance, comme un vrai crépuscule ; temps couvert : le ciel éclaire plus, le soleil moins
 					ReglagesLumiere l = ReglagesLumiere.Valeurs;
 					float bas = Mathf.Lerp(0.18f, 1f, Smooth(0f, 0.45f, num5));
-					grad.desiredLuxValue.Override(Mathf.Exp(Mathf.Lerp(Mathf.Log(l.cielJour * bas), Mathf.Log(Mathf.Lerp(l.cielNuit, ReglagesRue.Valeurs.ciel, RuePluie.NuitRue)), Smooth(0f, 1f, num3))) * (1f + 0.8f * weatherDark * (1f - num3) + (Kenney.On ? 0f : 0.7f * num3 * Smooth(0.3f, 0.65f, weatherCloud))));
+					grad.desiredLuxValue.Override(Mathf.Exp(Mathf.Lerp(Mathf.Log(l.cielJour * bas), Mathf.Log(Mathf.Lerp(l.cielNuit, ReglagesRue.Valeurs.ciel, RuePluie.NuitRue)), Smooth(0f, 1f, num3))) * (1f + 0.8f * weatherDark * (1f - num3) + (Kenney.On ? 0f : 2.1f * num3 * Smooth(0.3f, 0.65f, weatherCloud))));
 					OublierLeJour(grad.desiredLuxValue.value);
 					if (expo != null)
 					{
