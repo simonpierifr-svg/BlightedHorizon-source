@@ -224,12 +224,34 @@ namespace BlightedHorizon
                 Vector3 s = new Vector3(camPos.x, Mathf.Max(w.HeightAt(camPos.x, camPos.z), 1.4f) + 0.3f, camPos.z);
                 if (sansHud) foreach (var cv in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) cv.enabled = false;
                 pl.Teleport(s); camLibre = true; pl.SetLook(camRot.eulerAngles.y, 0f);
+                if (infecte)
+                {
+                    // -infecte pendant une visite : les six modèles côte à côte à 3 m, face à la caméra
+                    foreach (var vieux in FindObjectsByType<Infected>(FindObjectsSortMode.None)) if (vieux.NetworkObject.IsSpawned) vieux.NetworkObject.Despawn();
+                    Quaternion q0 = Quaternion.Euler(0f, camRot.eulerAngles.y, 0f);
+                    for (int m = 0; m < 6; m++)
+                    {
+                        Vector3 pi = camPos + q0 * new Vector3((m - 2.5f) * 0.95f, 0f, m % 2 == 0 ? 3.2f : 2.7f);
+                        pi.y = Physics.Raycast(new Vector3(pi.x, camPos.y + 0.5f, pi.z), Vector3.down, out RaycastHit hi, 6f, ~0, QueryTriggerInteraction.Ignore) ? hi.point.y : w.HeightAt(pi.x, pi.z);
+                        Infected.ModeleImpose = m; var inf = NetBoot.I.SpawnInfected(false, pi); Infected.ModeleImpose = -1;
+                        if (inf == null) continue;
+                        yield return null; yield return null; inf.enabled = false;
+                        var ag = inf.GetComponent<UnityEngine.AI.NavMeshAgent>(); if (ag != null) ag.enabled = false;
+                        inf.transform.SetPositionAndRotation(pi, q0 * Quaternion.Euler(0f, 180f, 0f));
+                    }
+                }
                 yield return Poser(premiere); premiere = false;
                 if (sansHud) foreach (var cv in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) cv.enabled = false;
                 RuePluie rue = RuePluie.I; DayNightCycle cy = DayNightCycle.Instance;
                 ScreenCapture.CaptureScreenshot(f0); Log("vue " + n++ + " " + vue + " caméra " + camPos.ToString("F1") + (cy != null ? " heure " + cy.time.ToString("F1") + " nuit " + cy.Night01.ToString("F2") : "") + (Weather.I != null ? " météo " + Weather.I.Current + " pluie " + Weather.I.Rain.ToString("F2") : "")
                     + (rue == null ? " rue absente" : " rue " + (rue.Active ? "active" : "endormie") + " force " + rue.Contexte.Force.ToString("F2") + " mouillé " + rue.Contexte.Mouille.ToString("F2") + (rue.Contexte.Abri ? " abri" : "")) + (LampesIle.I != null ? " lampes" + LampesIle.I.Etat() : ""));
                 for (int f = 0; f < 3 || f < 60 && !DejaPrise(f0); f++) yield return null;
+                if (MesuresAudit.Quoi != "tour") continue;
+                // -mesure tour : temps par image à chaque vue, sans synchro verticale, sur 3 s après 1,5 s de calme
+                QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; yield return new WaitForSecondsRealtime(1.5f);
+                float t0 = Time.realtimeSinceStartup, av = t0, pire = 0f; int im = 0;
+                while (av - t0 < 3f) { yield return null; float t1 = Time.realtimeSinceStartup; pire = Mathf.Max(pire, t1 - av); av = t1; im++; }
+                Log("fluidité " + q[0] + " : " + (im / (av - t0)).ToString("F0") + " images/s, pire image " + (pire * 1000f).ToString("F0") + " ms, " + Screen.width + "x" + Screen.height + " | " + RenderStats.Log());
             }
             Application.Quit();
         }

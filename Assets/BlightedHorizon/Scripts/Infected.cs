@@ -22,6 +22,9 @@ namespace BlightedHorizon
 
 		private static readonly byte[] RunnerModels = new byte[4] { 2, 2, 5, 3 };
 
+		/// captures : modèle des prochains infectés (-1 = au hasard)
+		public static int ModeleImpose = -1;
+
 		private readonly NetworkVariable<byte> model = new NetworkVariable<byte>(0);
 
 		private readonly NetworkVariable<bool> runnerVar = new NetworkVariable<bool>(value: false);
@@ -149,7 +152,7 @@ namespace BlightedHorizon
 			if (IsServer)
 			{
 				runnerVar.Value = pendingRunner;
-				model.Value = (pendingRunner ? RunnerModels[UnityEngine.Random.Range(0, RunnerModels.Length)] : ((byte)UnityEngine.Random.Range(0, Models.Length)));
+				model.Value = ModeleImpose >= 0 ? (byte)ModeleImpose : (pendingRunner ? RunnerModels[UnityEngine.Random.Range(0, RunnerModels.Length)] : ((byte)UnityEngine.Random.Range(0, Models.Length)));
 				bruteVar.Value = pendingBrute;
 				if (pendingBrute)
 				{
@@ -232,6 +235,12 @@ namespace BlightedHorizon
 			if (m.HasProperty("_BaseColorMap") && m.GetTexture("_BaseColorMap") != null)
 			{
 				float num = UnityEngine.Random.Range(0.78f, 1f);
+				if (m.name == "corps")
+				{
+					// corps photographiés : la couleur est déjà la bonne, seule la lumière varie d'un infecté à l'autre
+					m.SetColor("_BaseColor", new Color(num, num * 0.97f, num * 0.92f, 1f));
+					return;
+				}
 				m.SetColor("_BaseColor", new Color(num * (runner ? 1f : 0.94f), num, num * (runner ? 0.9f : 0.92f), 1f));
 				return;
 			}

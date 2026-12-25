@@ -12,7 +12,7 @@ namespace BlightedHorizon
     /// </summary>
     public sealed class LampesIle : MonoBehaviour
     {
-        const int Reserve = 10, ReserveBasse = 5, Ombres = 3;
+        const int Reserve = 10, ReserveBasse = 5, Ombres = 2;
         const float Lumens = 4200f, Angle = 124f, Coeur = 40f, Portee = 14f, Loin = 95f, Nits = 130f;
         /// Lampe de poteau : hauteur du bras, avancée vers la route ; part de poteaux équipés près d'un lieu et en pleine route.
         const float HautBras = 4.75f, Bras = 1.5f, PresDunLieu = 0.8f, EnRoute = 0.16f;
@@ -209,7 +209,7 @@ namespace BlightedHorizon
                 bool vu = f.lampe != null && f.force > 0.004f;
                 if (f.l.enabled != vu) f.l.enabled = vu;
                 if (!vu) continue;
-                // ombres pour les trois plus proches seulement, en fondu
+                // ombres pour les deux plus proches seulement, en fondu
                 f.ombre = Mathf.MoveTowards(f.ombre, garde && f.lampe.rang < Ombres && PlayerPrefsQualite >= 1 ? 1f : 0f, Time.deltaTime * 1.5f);
                 LightShadows s = f.ombre > 0.01f ? LightShadows.Soft : LightShadows.None; if (f.l.shadows != s) f.l.shadows = s;
                 if (f.hd != null) { f.hd.shadowDimmer = f.ombre; f.hd.volumetricShadowDimmer = f.ombre; }
