@@ -14,13 +14,15 @@ namespace BlightedHorizon.EditorTools
         public static void Run()
         {
             string d = System.Environment.GetEnvironmentVariable("BH_OUT"); Directory.CreateDirectory(d);
-            foreach (string m in new[] { "Infecte_Rodeur", "Infecte_Hazmat", "Infecte_Ecorche", "Infecte_Soldat", "Infecte_Femme", "Soldat_Garde", "Soldat_Mercenaire", "Soldat_Garde:civil" })
+            // BH_POSES : « Infecte_Rodeur@walk@0.4,... » (part de l'animation) ; sinon tous les personnages au repos
+            string choix = System.Environment.GetEnvironmentVariable("BH_POSES");
+            foreach (string m in choix != null ? choix.Split(',') : new[] { "Infecte_Rodeur", "Infecte_Hazmat", "Infecte_Ecorche", "Infecte_Soldat", "Infecte_Femme", "Soldat_Garde", "Soldat_Mercenaire", "Soldat_Garde:civil" })
             {
-                string nom = m.Split(':')[0];
+                string nom = m.Split(':', '@')[0]; string[] choisi = m.Split('@'); string clip = choisi.Length > 1 ? choisi[1] : "idle"; float part = choisi.Length > 2 ? float.Parse(choisi[2], C) : -1f;
                 var go = Object.Instantiate(Resources.Load<GameObject>("Characters/" + nom));
                 var sk = go.GetComponentInChildren<SkinnedMeshRenderer>();
                 if (m.EndsWith(":civil")) sk.sharedMesh = Resources.Load<Mesh>("Characters/Soldat_Garde_civil");
-                foreach (AnimationState a in go.GetComponent<Animation>()) if (a.name.ToLowerInvariant().EndsWith("|idle")) a.clip.SampleAnimation(go, 0.3f);
+                foreach (AnimationState a in go.GetComponent<Animation>()) if (a.name.ToLowerInvariant().EndsWith("|" + clip)) a.clip.SampleAnimation(go, part < 0f ? 0.3f : a.clip.length * part);
                 var me = new Mesh(); sk.BakeMesh(me);
                 var s = new StringBuilder("mtllib x.mtl\n");
                 foreach (Vector3 v in me.vertices) { Vector3 w = sk.transform.rotation * v; s.Append("v " + (-w.x).ToString("F5", C) + " " + w.y.ToString("F5", C) + " " + w.z.ToString("F5", C) + "\n"); }

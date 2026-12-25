@@ -42,8 +42,8 @@ namespace BlightedHorizon.EditorTools
                     float accord = 0f;
                     for (int i = 0; i < nt; i++) { Vector3 c = Vector3.Cross(v[t[3 * i + 1]] - v[t[3 * i]], v[t[3 * i + 2]] - v[t[3 * i]]); accord += Vector3.Dot(c.normalized, no[t[3 * i]] + no[t[3 * i + 1]] + no[t[3 * i + 2]]); }
                     if (accord < 0f) for (int i = 0; i < nt; i++) (t[3 * i + 1], t[3 * i + 2]) = (t[3 * i + 2], t[3 * i + 1]);
+                    if (n < 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt16; // avant les triangles : le changer après les efface
                     m.vertices = v; m.normals = no; m.uv = uv; m.boneWeights = bw; m.triangles = t; m.bindposes = vieux.bindposes;
-                    if (n < 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt16;
                     m.RecalculateBounds(); m.RecalculateTangents();
                     Debug.Log("BH_GREFFE " + cible + " sur " + p[1] + " sommets " + n + " triangles " + nt + " accord " + accord.ToString("0") + " bornes " + m.bounds + " avant " + vieux.bounds);
                 }

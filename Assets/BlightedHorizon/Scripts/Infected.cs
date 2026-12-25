@@ -18,9 +18,9 @@ namespace BlightedHorizon
 
 		public static readonly List<Infected> All = new List<Infected>();
 
-		private static readonly string[] Models = new string[5] { "Infecte_Rodeur", "Infecte_Hazmat", "Infecte_Ecorche", "Infecte_Soldat", "Infecte_Femme" };
+		private static readonly string[] Models = new string[6] { "Infecte_Rodeur", "Infecte_Hazmat", "Infecte_Ecorche", "Infecte_Soldat", "Infecte_Femme", "Infecte_Ouvrier" };
 
-		private static readonly byte[] RunnerModels = new byte[4] { 2, 2, 0, 3 };
+		private static readonly byte[] RunnerModels = new byte[4] { 2, 2, 5, 3 };
 
 		private readonly NetworkVariable<byte> model = new NetworkVariable<byte>(0);
 

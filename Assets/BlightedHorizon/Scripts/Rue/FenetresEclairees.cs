@@ -22,9 +22,9 @@ namespace BlightedHorizon
         /// Recul apparent de la pièce derrière la vitre, et recul réel des étagères des vitrines (m).
         public static float Recul = 0.5f, ReculVitrine = 0.45f;
         const int Graine = 80817;
-        const float Piece = 2.1f, SousAppui = 0.1f, Clarte = 0.25f;   // taille réelle d'une case de l'atlas ; bas de fenêtre dans la case ; part de l'image donnée à la couleur de base
+        internal const float Piece = 2.1f, SousAppui = 0.1f, Clarte = 0.25f;   // taille réelle d'une case de l'atlas ; bas de fenêtre dans la case ; part de l'image donnée à la couleur de base
 
-        enum Feu { Flamme, Tele, Secours, Tube, Fixe }
+        internal enum Feu { Flamme, Tele, Secours, Tube, Fixe }
 
         // case de l'atlas (4 × 4, de gauche à droite puis de haut en bas) et façon de vaciller
         static readonly (int cas, Feu feu, bool rideau)[] Pieces =
@@ -42,7 +42,7 @@ namespace BlightedHorizon
             public SolideRue solide;
         }
 
-        struct Trou { public float x, y, plan, l, h; public bool entiere; }
+        internal struct Trou { public float x, y, plan, l, h; public bool entiere; }
 
         readonly List<Fenetre> tout = new List<Fenetre>();
         readonly RaycastHit[] touches = new RaycastHit[24];
@@ -169,7 +169,7 @@ namespace BlightedHorizon
             l.intensity = 0f; e.lampe = l; e.cd = cd;
         }
 
-        static void Rideaux(Dessin d, Trou t, System.Random h)
+        internal static void Rideaux(Dessin d, Trou t, System.Random h)
         {
             float Al(float a, float b) => a + (b - a) * (float)h.NextDouble();
             float z = t.plan + 0.006f; int g = h.Next(3);
@@ -264,10 +264,10 @@ namespace BlightedHorizon
 
         // ------------------------------------------------------------ maillage et matière
         /// Point de la case `cas` de l'atlas, u et v de 0 à 1 depuis le coin bas gauche.
-        static Vector2 Case(int cas, float u, float v) => new Vector2((cas % 4 + u) / 4f, (3 - cas / 4 + v) / 4f);
+        internal static Vector2 Case(int cas, float u, float v) => new Vector2((cas % 4 + u) / 4f, (3 - cas / 4 + v) / 4f);
 
         /// Sommets en (x du plan, y, distance vers la rue), faces vues de la rue seulement.
-        sealed class Dessin
+        internal sealed class Dessin
         {
             public float droite, vers;
             public readonly List<Vector3> V = new List<Vector3>(), N = new List<Vector3>(); public readonly List<Vector2> U = new List<Vector2>(); public readonly List<int> T = new List<int>();
@@ -331,18 +331,24 @@ namespace BlightedHorizon
         /// Place l'image de la pièce à `Recul` mètres derrière la vitre pour l'œil donné. Le plan étant parallèle à la vitre, c'est une simple mise à l'échelle.
         static void Reculer(Fenetre e, Vector3 cam)
         {
-            float loin = Mathf.Max(0.4f, cam.z * e.vers - e.plan), a = Recul / loin, d = -e.vers;
-            float l = Mathf.Min(e.l * (1f + a), Piece * 0.97f) / Piece, h = Mathf.Min(e.h * (1f + a), Piece * 0.97f) / Piece;
-            float u = 0.5f + d * (e.x - cam.x) * a / Piece, v = (SousAppui + e.h / 2f + (e.y + e.h / 2f - cam.y) * a) / Piece;
-            u = Mathf.Clamp(u, l / 2f + 0.012f, 1f - l / 2f - 0.012f); v = Mathf.Clamp(v, h / 2f + 0.012f, 1f - h / 2f - 0.012f);
-            e.uv[0] = Case(e.cas, u - l / 2f, v - h / 2f); e.uv[1] = Case(e.cas, u - l / 2f, v + h / 2f); e.uv[2] = Case(e.cas, u + l / 2f, v + h / 2f); e.uv[3] = Case(e.cas, u + l / 2f, v - h / 2f);
-            e.maille.SetUVs(0, e.uv);
+            Decaler(e.uv, e.cas, e.l, e.h, e.x - cam.x, e.y + e.h / 2f - cam.y, cam.z * e.vers - e.plan, -e.vers); e.maille.SetUVs(0, e.uv);
         }
 
-        static float Vaciller(Fenetre e, float t)
+        /// `ex`, `ey` : du regard au centre de la vitre ; `loin` : distance de l'œil au plan de la vitre ; `d` : sens de la droite.
+        internal static void Decaler(Vector2[] uv, int cas, float ll, float hh, float ex, float ey, float loin, float d)
         {
-            float a = e.alea;
-            switch (e.feu)
+            loin = Mathf.Max(0.4f, loin); float a = Recul / loin;
+            float l = Mathf.Min(ll * (1f + a), Piece * 0.97f) / Piece, h = Mathf.Min(hh * (1f + a), Piece * 0.97f) / Piece;
+            float u = 0.5f + d * ex * a / Piece, v = (SousAppui + hh / 2f + ey * a) / Piece;
+            u = Mathf.Clamp(u, l / 2f + 0.012f, 1f - l / 2f - 0.012f); v = Mathf.Clamp(v, h / 2f + 0.012f, 1f - h / 2f - 0.012f);
+            uv[0] = Case(cas, u - l / 2f, v - h / 2f); uv[1] = Case(cas, u - l / 2f, v + h / 2f); uv[2] = Case(cas, u + l / 2f, v + h / 2f); uv[3] = Case(cas, u + l / 2f, v - h / 2f);
+        }
+
+        static float Vaciller(Fenetre e, float t) => Vaciller(e.feu, e.alea, t);
+
+        internal static float Vaciller(Feu feu, float a, float t)
+        {
+            switch (feu)
             {
                 case Feu.Flamme: return 0.8f + 0.2f * Mathf.PerlinNoise(t * 2.3f, a) - 0.12f * Mathf.PerlinNoise(t * 9f, a + 3f);
                 case Feu.Tele: return 0.45f + 0.3f * Mathf.PerlinNoise(Mathf.Floor(t * 1.4f) * 3.7f, a) + 0.25f * Mathf.PerlinNoise(t * 17f, a);
