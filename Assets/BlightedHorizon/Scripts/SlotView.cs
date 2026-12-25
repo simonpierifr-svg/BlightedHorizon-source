@@ -31,11 +31,25 @@ namespace BlightedHorizon
 
 		private string shownId;
 
+		private int shownAmount = -1;
+
+		private float shownCond = -1f;
+
+		private bool shownSelected;
+
+		private float size;
+
+		// valeurs écrites en dur : une fonction de Unity n'est pas permise pendant la construction d'un composant
+		private static readonly Color Good = (Color)new Color32(0x6F, 0xA8, 0x6F, 0xFF), Bad = (Color)new Color32(0xC8, 0x47, 0x2F, 0xFF), Chosen = new Color(0.14f, 0.16f, 0.17f, 0.88f);
+
 		public static SlotView Make(InventoryUI ui, Transform parent, Vector2 pos, float size, InventoryUI.Owner owner, int index, string key)
 		{
 			RectTransform rectTransform = UI.Panel(parent, "Cadre", new Vector2(0f, 1f), new Vector2(0f, 1f), pos + new Vector2(-2f, 2f), new Vector2(size + 4f, size + 4f), UI.Accent);
 			Image component = rectTransform.GetComponent<Image>();
 			component.raycastTarget = false;
+			component.sprite = UI.Cadre;
+			component.type = Image.Type.Sliced;
+			component.fillCenter = false;
 			RectTransform rectTransform2 = UI.Panel(parent, (owner == InventoryUI.Owner.Container ? "Case coffre " : "Case ") + index, new Vector2(0f, 1f), new Vector2(0f, 1f), pos, new Vector2(size, size), UI.SlotColor);
 			SlotView slotView = rectTransform2.gameObject.AddComponent<SlotView>();
 			slotView.ui = ui;
@@ -50,67 +64,98 @@ namespace BlightedHorizon
 			slotView.icon.raycastTarget = false;
 			slotView.icon.enabled = false;
 			slotView.amount = UI.Label(rectTransform2, "Quantité", "", 20f, UI.Ink, new Vector2(0f, 0f - size + 28f), new Vector2(size - 8f, 26f), TextAlignmentOptions.BottomRight);
-			slotView.amount.outlineWidth = 0.2f;
-			slotView.amount.outlineColor = Color.black;
+			UI.Ombrer(slotView.amount);
 			if (key != null)
 			{
 				slotView.keyLabel = UI.Label(rectTransform2, "Touche", key, 16f, UI.Mute, new Vector2(6f, -4f), new Vector2(60f, 22f));
 			}
-			slotView.cond = UI.Panel(rectTransform2, "État", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(3f, 3f), new Vector2(5f, size - 6f), Palette.Hex("6FA86F"));
+			slotView.cond = UI.Panel(rectTransform2, "État", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(3f, 3f), new Vector2(5f, size - 6f), Good);
 			slotView.cond.pivot = Vector2.zero;
 			slotView.cond.anchoredPosition = new Vector2(3f, 3f);
 			slotView.condImg = slotView.cond.GetComponent<Image>();
 			slotView.condImg.raycastTarget = false;
 			slotView.cond.gameObject.SetActive(value: false);
+			slotView.size = size;
 			return slotView;
+		}
+
+		/// <summary>Replace une case déjà créée : les coffres se partagent les mêmes cases au lieu d'en refaire à chaque ouverture.</summary>
+		public void Placer(Vector2 pos, float size, bool montre)
+		{
+			gameObject.SetActive(montre);
+			frame.gameObject.SetActive(montre);
+			if (!montre)
+			{
+				return;
+			}
+			RectTransform r = (RectTransform)transform;
+			r.anchoredPosition = pos;
+			r.sizeDelta = new Vector2(size, size);
+			frameRt.anchoredPosition = pos + new Vector2(-2f, 2f);
+			frameRt.sizeDelta = new Vector2(size + 4f, size + 4f);
+			amount.rectTransform.anchoredPosition = new Vector2(0f, 0f - size + 28f);
+			amount.rectTransform.sizeDelta = new Vector2(size - 8f, 26f);
+			this.size = size;
+			shownCond = -1f;
+		}
+
+		/// <summary>Chiffre du clavier au coin de la case : inutile à la manette, L1 et R1 changent d'objet.</summary>
+		public void MontrerTouche(bool oui)
+		{
+			if (keyLabel != null)
+			{
+				keyLabel.enabled = oui;
+			}
 		}
 
 		public void Show(ItemStack st, bool selected)
 		{
-			frame.enabled = selected;
-			float num = (selected ? 1.08f : 1f);
-			transform.localScale = Vector3.one * num;
-			if (frameRt != null)
+			if (selected != shownSelected)
 			{
-				frameRt.localScale = Vector3.one * num;
+				shownSelected = selected;
+				frame.enabled = selected;
+				transform.localScale = frameRt.localScale = Vector3.one * (selected ? 1.08f : 1f);
+				bg.color = (selected ? Chosen : UI.SlotColor);
+				if (keyLabel != null)
+				{
+					keyLabel.color = (selected ? UI.Accent : UI.Mute);
+				}
 			}
-			if (bg != null)
+			string id = (st.IsEmpty ? null : st.id);
+			int n = ((id == null) ? 0 : st.amount);
+			if (id != shownId)
 			{
-				bg.color = (selected ? new Color(0.14f, 0.16f, 0.17f, 0.88f) : UI.SlotColor);
+				shownId = id;
+				shownCond = -1f;
+				icon.enabled = id != null;
+				if (id != null)
+				{
+					icon.texture = IconFactory.Get(id);
+				}
 			}
-			if (keyLabel != null)
+			if (n != shownAmount)
 			{
-				keyLabel.color = (selected ? UI.Accent : UI.Mute);
+				shownAmount = n;
+				amount.text = ((n > 1) ? ("×" + n) : "");
 			}
-			if (st.IsEmpty)
+			ItemDef def = ((id != null) ? st.Def : null);
+			float etat = ((def != null && def.maxCondition > 0f) ? Mathf.Clamp01(st.condition / def.maxCondition) : -2f);
+			if (Mathf.Abs(etat - shownCond) > 0.004f)
 			{
-				icon.enabled = false;
-				amount.text = "";
-				cond.gameObject.SetActive(value: false);
-				shownId = null;
-				return;
-			}
-			if (shownId != st.id)
-			{
-				shownId = st.id;
-				icon.texture = IconFactory.Get(st.id);
-			}
-			icon.enabled = true;
-			amount.text = ((st.amount > 1) ? ("×" + st.amount) : "");
-			ItemDef def = st.Def;
-			bool flag = def != null && def.maxCondition > 0f;
-			cond.gameObject.SetActive(flag);
-			if (flag)
-			{
-				float num2 = Mathf.Clamp01(st.condition / def.maxCondition);
-				cond.sizeDelta = new Vector2(5f, (((RectTransform)transform).sizeDelta.y - 6f) * num2);
-				condImg.color = Color.Lerp(Palette.Hex("C8472F"), Palette.Hex("6FA86F"), num2);
+				shownCond = etat;
+				cond.gameObject.SetActive(etat >= 0f);
+				if (etat >= 0f)
+				{
+					cond.sizeDelta = new Vector2(5f, (size - 6f) * etat);
+					condImg.color = Color.Lerp(Bad, Good, etat);
+				}
 			}
 		}
 
 		public void OnBeginDrag(PointerEventData e)
 		{
-			if (ui.IsOpen)
+			// seul le bouton gauche (CROIX) prend l'objet ; CARRÉ appuyé en bougeant le stick range, il ne déplace pas
+			if (ui.IsOpen && e.button == PointerEventData.InputButton.Left)
 			{
 				ui.BeginDrag(this);
 			}
@@ -163,6 +208,10 @@ namespace BlightedHorizon
 			if (ui.IsOpen && e.button == PointerEventData.InputButton.Right && !GameInput.UsingPad)
 			{
 				ui.QuickMove(this);
+			}
+			else if (ui.IsOpen && e.button == PointerEventData.InputButton.Middle && !GameInput.UsingPad)
+			{
+				ui.Diviser(this);
 			}
 			else if (ui.IsOpen && e.button == PointerEventData.InputButton.Left && (GameInput.UsingPad || e.clickCount == 2))
 			{

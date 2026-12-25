@@ -78,6 +78,48 @@ namespace BlightedHorizon
 			}
 		}
 
+		private static void Habiller(GameObject ane, Texture2D[] images)
+		{
+			Renderer[] componentsInChildren2 = ane.GetComponentsInChildren<Renderer>();
+			foreach (Renderer renderer2 in componentsInChildren2)
+			{
+				Material[] sharedMaterials2 = renderer2.sharedMaterials;
+				for (int k = 0; k < sharedMaterials2.Length; k++)
+				{
+					string text = ((sharedMaterials2[k] != null) ? sharedMaterials2[k].name.ToLowerInvariant().Split(' ')[0] : "");
+					Texture2D tex = null;
+					Texture2D[] array3 = images;
+					foreach (Texture2D texture2D in array3)
+					{
+						string text2 = texture2D.name.ToLowerInvariant();
+						if (text.Length > 0 && text2.StartsWith("ane_" + text + "_") && text2.EndsWith("_diff"))
+						{
+							tex = texture2D;
+						}
+					}
+					Material material = Mats.Lit(Color.white, 0.2f);
+					Mats.Albedo(material, tex);
+					material.name = "Âne " + text;
+					sharedMaterials2[k] = material;
+				}
+				renderer2.sharedMaterials = sharedMaterials2;
+				if (renderer2 is SkinnedMeshRenderer skinnedMeshRenderer2)
+				{
+					skinnedMeshRenderer2.updateWhenOffscreen = true;
+				}
+			}
+		}
+
+		/// L'âne seul, sans réseau ni animation : pour son icône.
+		public static GameObject AneSeul()
+		{
+			GameObject source = Resources.Load<GameObject>("Animals/ane/ane");
+			if (source == null) return null;
+			GameObject ane = UnityEngine.Object.Instantiate(source);
+			Habiller(ane, Resources.LoadAll<Texture2D>("Animals/ane"));
+			return ane;
+		}
+
 		private void Build()
 		{
 			BoxCollider boxCollider = base.gameObject.AddComponent<BoxCollider>();
@@ -85,6 +127,15 @@ namespace BlightedHorizon
 			{
 				model = new GameObject("Barque").transform;
 				model.SetParent(transform, worldPositionStays: false);
+				boxCollider.size = new Vector3(2f, 1f, 5.4f);
+				boxCollider.center = new Vector3(0f, 0.5f, 0.2f);
+				if (PropLibrary.Has("bh_barque"))
+				{
+					// vraie barque à moteur : l'étrave est vers l'avant
+					PropLibrary.SpawnNative("bh_barque", transform.position, transform.eulerAngles.y, model, collider: false);
+					boxCollider.center = new Vector3(0f, 0.5f, 0f);
+					return;
+				}
 				Material mat = Prim.Mat(Palette.Hex("6E3A2A"), 0.3f);
 				Material mat2 = Prim.Mat(Palette.Hex("D8D4C8"), 0.35f);
 				Material mat3 = Prim.Mat(Palette.Hex("2A2C2E"), 0.4f);
@@ -113,8 +164,6 @@ namespace BlightedHorizon
 				{
 					UnityEngine.Object.Destroy(componentsInChildren[i]);
 				}
-				boxCollider.size = new Vector3(2f, 1f, 5.4f);
-				boxCollider.center = new Vector3(0f, 0.5f, 0.2f);
 				return;
 			}
 			GameObject gameObject = (Kenney.On ? Resources.Load<GameObject>("Animals/Q/ane") : null);
@@ -144,34 +193,7 @@ namespace BlightedHorizon
 				}
 				else
 				{
-					Renderer[] componentsInChildren2 = gameObject3.GetComponentsInChildren<Renderer>();
-					foreach (Renderer renderer2 in componentsInChildren2)
-					{
-						Material[] sharedMaterials2 = renderer2.sharedMaterials;
-						for (int k = 0; k < sharedMaterials2.Length; k++)
-						{
-							string text = ((sharedMaterials2[k] != null) ? sharedMaterials2[k].name.ToLowerInvariant().Split(' ')[0] : "");
-							Texture2D tex = null;
-							Texture2D[] array3 = array2;
-							foreach (Texture2D texture2D in array3)
-							{
-								string text2 = texture2D.name.ToLowerInvariant();
-								if (text.Length > 0 && text2.StartsWith("ane_" + text + "_") && text2.EndsWith("_diff"))
-								{
-									tex = texture2D;
-								}
-							}
-							Material material = Mats.Lit(Color.white, 0.2f);
-							Mats.Albedo(material, tex);
-							material.name = "Âne " + text;
-							sharedMaterials2[k] = material;
-						}
-						renderer2.sharedMaterials = sharedMaterials2;
-						if (renderer2 is SkinnedMeshRenderer skinnedMeshRenderer2)
-						{
-							skinnedMeshRenderer2.updateWhenOffscreen = true;
-						}
-					}
+					Habiller(gameObject3, array2);
 				}
 				Renderer[] componentsInChildren3 = gameObject3.GetComponentsInChildren<Renderer>();
 				Bounds bounds = CharacterRig.MeasuredBounds(componentsInChildren3);

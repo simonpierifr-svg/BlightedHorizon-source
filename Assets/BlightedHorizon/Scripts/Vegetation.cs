@@ -13,9 +13,76 @@ namespace BlightedHorizon
 			return Resources.Load<GameObject>("Vegetation/" + id + "/" + id) != null;
 		}
 
+		// Images identiques d'un arbre à l'autre : une seule en mémoire vidéo, chargée depuis le dossier du premier.
+		private static string Source(string id, string part)
+		{
+			switch (id)
+			{
+			case "sapin_b":
+			case "sapin_c":
+			case "sapin_jeune":
+				return (part == "billboard") ? id : "sapin_a";
+			case "sapin_haut":
+				return (part == "leaves") ? "sapin_noble" : "pin_sylvestre";
+			case "sapin_noble":
+				return (part == "leaves") ? id : "pin_sylvestre";
+			case "arbre_mort_a":
+			case "arbre_mort_b":
+				return "pin_sylvestre";
+			case "bouleau_b":
+			case "bouleau_c":
+				return (part == "trunk") ? "bouleau_a" : id;
+			case "fir_sapling_medium":
+				return (part == "twigs") ? "sapin_noble" : "pin_sylvestre";
+			default:
+				return id;
+			}
+		}
+
+		private static string Fichier(string id, string part)
+		{
+			return (id != "fir_sapling_medium") ? part : ((part == "twigs") ? "leaves" : "trunk");
+		}
+
+		// Nuance propre à chaque essence : une forêt n'a pas un seul vert.
+		private static Color Teinte(string id, string part)
+		{
+			if (part == "trunk")
+			{
+				return (id == "epicea") ? new Color(0.6f, 0.56f, 0.53f) : Color.white;
+			}
+			switch (id)
+			{
+			case "pin_sylvestre":
+				return new Color(0.92f, 0.93f, 0.9f);
+			case "sapin_noble":
+				return new Color(0.88f, 0.95f, 0.96f);
+			case "sapin_haut":
+				return new Color(0.86f, 0.87f, 0.8f);
+			case "epicea":
+				return new Color(0.86f, 0.91f, 0.9f);
+			case "fir_sapling_medium":
+				return (part == "twigs") ? new Color(0.95f, 1f, 0.92f) : Color.white;
+			case "sapin_a":
+			case "sapin_jeune":
+				return new Color(1f, 0.92f, 0.98f);
+			case "sapin_b":
+				return new Color(0.92f, 0.88f, 1f);
+			case "sapin_c":
+				return new Color(1f, 0.94f, 0.88f);
+			default:
+				return Color.white;
+			}
+		}
+
 		private static string Part(string id, string matName)
 		{
 			string text = matName.ToLowerInvariant();
+			// jeunes sapins : le second matériau du modèle porte les rameaux d'aiguilles
+			if (id == "fir_sapling_medium" && text.Contains("dead"))
+			{
+				return "twigs";
+			}
 			string[] array = new string[5] { "leaves", "twigs", "trunk", "branches", "billboard" };
 			foreach (string text2 in array)
 			{
@@ -34,7 +101,13 @@ namespace BlightedHorizon
 			{
 				return value;
 			}
-			Texture2D texture2D = Resources.Load<Texture2D>("Vegetation/" + id + "/" + id + "_" + part + "_diff");
+			string source = Source(id, part);
+			if (source != id && Resources.Load<Texture2D>("Vegetation/" + source + "/" + source + "_" + Fichier(id, part) + "_diff") == null)
+			{
+				source = id;
+			}
+			string fichier = "Vegetation/" + source + "/" + source + "_" + ((source != id) ? Fichier(id, part) : part);
+			Texture2D texture2D = Resources.Load<Texture2D>(fichier + "_diff");
 			if (texture2D == null && part == "twigs")
 			{
 				texture2D = Resources.Load<Texture2D>("Vegetation/" + id + "/" + id + "_leaves_diff");
@@ -43,7 +116,7 @@ namespace BlightedHorizon
 			{
 				texture2D = Resources.Load<Texture2D>("Vegetation/" + id + "/" + id + "_base_diff");
 			}
-			Texture2D tex = Resources.Load<Texture2D>("Vegetation/" + id + "/" + id + "_" + part + "_nor");
+			Texture2D tex = Resources.Load<Texture2D>(fichier + "_nor");
 			int num;
 			switch (part)
 			{
@@ -61,7 +134,7 @@ namespace BlightedHorizon
 				break;
 			}
 			bool flag = (byte)num != 0;
-			value = Mats.Lit(Color.white, flag ? 0.25f : 0.1f);
+			value = Mats.Lit(Teinte(id, part), flag ? 0.25f : 0.1f);
 			value.name = text;
 			Mats.Albedo(value, texture2D);
 			Mats.Normal(value, tex, 0.8f);

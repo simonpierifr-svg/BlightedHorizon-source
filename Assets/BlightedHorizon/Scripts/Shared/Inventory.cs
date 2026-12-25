@@ -69,7 +69,7 @@ namespace BlightedHorizon
 				}
 				if (!slots[i].IsEmpty && slots[i].id == st.id && def.stack > 1)
 				{
-					int num2 = Mathf.Min(def.stack - slots[i].amount, num);
+					int num2 = Mathf.Clamp(def.stack - slots[i].amount, 0, num);
 					slots[i].amount += num2;
 					num -= num2;
 				}
@@ -153,9 +153,9 @@ namespace BlightedHorizon
 			{
 				return false;
 			}
-			if (!itemStack.IsEmpty && !itemStack2.IsEmpty && itemStack.id == itemStack2.id && itemStack.Def.stack > 1)
+			if (!itemStack.IsEmpty && !itemStack2.IsEmpty && itemStack.id == itemStack2.id && itemStack.Def != null && itemStack.Def.stack > 1)
 			{
-				int num = Mathf.Min(itemStack.Def.stack - itemStack2.amount, itemStack.amount);
+				int num = Mathf.Clamp(itemStack.Def.stack - itemStack2.amount, 0, itemStack.amount);
 				itemStack2.amount += num;
 				itemStack.amount -= num;
 				slots[to] = itemStack2;

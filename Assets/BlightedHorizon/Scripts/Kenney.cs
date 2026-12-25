@@ -224,7 +224,7 @@ namespace BlightedHorizon
 		public static readonly string[] Infected = new string[2] { "Perso_l", "Perso_o" };
 
 		/// <summary>Style graphique choisi au lancement : « reel » (photos, modèles scannés, type Rust) ou « arcade » (modèles stylisés).
-		/// Réglage « gfx.style », remplaçable par l'option de lancement -style reel|arcade. Prend effet au prochain lancement.</summary>
+		/// Toujours « reel » en jeu ; l'option de lancement -style arcade ne sert plus qu'aux essais.</summary>
 		public static string Style
 		{
 			get
@@ -237,7 +237,7 @@ namespace BlightedHorizon
 						return (commandLineArgs[i + 1] == "arcade") ? "arcade" : "reel";
 					}
 				}
-				return (PlayerPrefs.GetString("gfx.style", DefaultStyle) == "arcade") ? "arcade" : "reel";
+				return DefaultStyle; // réaliste seulement : un ancien réglage « arcade » enregistré est ignoré
 			}
 		}
 

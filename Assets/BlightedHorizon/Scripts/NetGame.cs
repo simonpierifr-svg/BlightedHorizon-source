@@ -52,6 +52,10 @@ namespace BlightedHorizon
 		public override void OnNetworkSpawn()
 		{
 			I = this;
+			if (IsServer)
+			{
+				SaveGame.NewSession();
+			}
 			searchedCrates.OnListChanged += (NetworkListEvent<int> _) =>
 			{
 				ApplyCrates();
@@ -214,20 +218,10 @@ namespace BlightedHorizon
 			}
 			Inventory inventory = new Inventory(12);
 			inventory.Deserialize(value);
-			string stacks;
-			if (slot < 0)
+			PlayerInventory playerInventory = PlayerInventory.ForClient(p.Receive.SenderClientId);
+			if (playerInventory == null || !playerInventory.ServerTake(inventory, slot))
 			{
-				stacks = value;
-				inventory.Deserialize("");
-			}
-			else
-			{
-				if (slot >= inventory.slots.Length || inventory.slots[slot].IsEmpty)
-				{
-					return;
-				}
-				stacks = inventory.slots[slot].ToString();
-				inventory.slots[slot] = default;
+				return;
 			}
 			value = inventory.Serialize();
 			crateContents[index] = value;
@@ -237,7 +231,6 @@ namespace BlightedHorizon
 				Respawner.CrateEmptied(index);
 			}
 			CrateChangedRpc(index, value);
-			GiveTo(p.Receive.SenderClientId, stacks);
 		}
 
 		public void RefillCrate(int idx)
@@ -623,7 +616,7 @@ namespace BlightedHorizon
 					float num6 = Vector3.Distance(animal.transform.position, pos);
 					if (num6 < num2)
 					{
-						animal.Hit(num3 * (1f - num6 / num2), animal.transform.position + Vector3.up * 0.5f, (animal.transform.position - pos).normalized);
+						animal.HitServeur(num3 * (1f - num6 / num2), animal.transform.position + Vector3.up * 0.5f, (animal.transform.position - pos).normalized);
 					}
 				}
 			}
@@ -731,7 +724,8 @@ namespace BlightedHorizon
 					break;
 				}
 				PlayerInventory playerInventory = PlayerInventory.ForClient(target);
-				float num2 = DamageRules.Final(num, zone, (playerInventory != null) ? playerInventory.Armor : 0f);
+				// la zone touchée est déjà comptée par ValidateHit
+				float num2 = DamageRules.Final(num, HitZone.Body, (playerInventory != null) ? playerInventory.Armor : 0f);
 				player.Stats.HurtByRpc(num2, new FixedString64Bytes(NetBoot.PlayerName(p2.Receive.SenderClientId)), (playerController != null) ? playerController.transform.position : (point - dir * 5f), armorDone: true);
 				HitConfirmRpc(zone == HitZone.Head, player.Stats.health - num2 <= 0f, RpcTarget.Single(p2.Receive.SenderClientId, RpcTargetUse.Temp));
 				BloodFxRpc(point, dir);

@@ -86,7 +86,7 @@ namespace BlightedHorizon
 				{
 					if (item2 != null && !item2.Dead && Flat(item2.transform.position, position) < radius)
 					{
-						item2.Hit(10f, item2.transform.position + Vector3.up * 0.6f, Vector3.up);
+						item2.HitServeur(10f, item2.transform.position + Vector3.up * 0.6f, Vector3.up);
 					}
 				}
 				GameManager i2 = GameManager.I;
@@ -109,6 +109,11 @@ namespace BlightedHorizon
 
 		private static float Flat(Vector3 a, Vector3 b)
 		{
+			// un étage au-dessus ou au-dessous du feu ne brûle pas
+			if (a.y > b.y + 1.5f || a.y < b.y - 2.6f)
+			{
+				return float.MaxValue;
+			}
 			a.y = (b.y = 0f);
 			return Vector3.Distance(a, b);
 		}

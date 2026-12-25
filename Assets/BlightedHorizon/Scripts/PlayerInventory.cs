@@ -99,7 +99,23 @@ namespace BlightedHorizon
 			}
 		}
 
-		public string HeldId => held.Value.ToString();
+		private FixedString64Bytes heldRead;
+
+		private string heldText = "";
+
+		public string HeldId
+		{
+			get
+			{
+				FixedString64Bytes value = held.Value;
+				if (!heldRead.Equals(value))
+				{
+					heldRead = value;
+					heldText = value.ToString();
+				}
+				return heldText;
+			}
+		}
 
 		public int HeldSlot => 24 + selected;
 
@@ -225,13 +241,13 @@ namespace BlightedHorizon
 		
 		}
 
-		private bool Apply(Op op, string id, int a, int b, float f, Vector3 v, bool server)
+		private bool Apply(Op op, string id, int a, int b, float f, Vector3 v, bool server, bool trusted = false)
 		{
 			switch (op)
 			{
 			case Op.Give:
 			{
-				if (server && !IsOwner && !Items.Creative)
+				if (server && !trusted && !IsOwner && !Items.Creative)
 				{
 					if (a <= 0 || a > 100 || giveBudget < (float)a)
 					{
@@ -330,7 +346,12 @@ namespace BlightedHorizon
 				}
 				Recipe recipe2 = queue[a].recipe;
 				queue.RemoveAt(a);
-				return CraftRules.Refund(inv, recipe2) == 0;
+				// inventaire plein : le surplus tombe au sol au lieu de disparaître
+				foreach ((string part, int n) in recipe2.cost)
+				{
+					Apply(Op.Give, part, n, 0, -1f, default, server, trusted: true);
+				}
+				return true;
 			}
 			case Op.Research:
 			{
@@ -356,6 +377,10 @@ namespace BlightedHorizon
 						stringBuilder.Append(inv.slots[i]).Append(';');
 					}
 					inv.slots[i] = default;
+				}
+				foreach (ItemStack part in QueuedParts())
+				{
+					stringBuilder.Append(part).Append(';');
 				}
 				queue.Clear();
 				inv.Notify();
@@ -458,19 +483,95 @@ namespace BlightedHorizon
 
 		private void DropOnServer(Vector3 pos, string stacks)
 		{
-			Inventory inventory = new Inventory(36);
-			foreach (ItemStack item in Inventory.ParseList(stacks))
-			{
-				inventory.Add(item);
-			}
 			if (Physics.Raycast(pos + Vector3.up * 0.5f, Vector3.down, out var hitInfo, 6f, -1, QueryTriggerInteraction.Ignore))
 			{
 				pos = hitInfo.point;
 			}
-			if (NetBoot.I != null)
+			List<ItemStack> left = Inventory.ParseList(stacks);
+			while (left.Count > 0 && NetBoot.I != null)
 			{
-				NetBoot.I.SpawnDeployable("sac", pos, UnityEngine.Random.value * 360f, inventory.Serialize(), OwnerClientId);
+				Inventory inventory = new Inventory(36);
+				List<ItemStack> next = new List<ItemStack>();
+				foreach (ItemStack item in left)
+				{
+					ItemStack rest = item;
+					rest.amount = inventory.Add(item);
+					if (rest.amount > 0)
+					{
+						next.Add(rest);
+					}
+				}
+				string text = inventory.Serialize();
+				if (text.Length > 0)
+				{
+					NetBoot.I.SpawnDeployable("sac", pos, UnityEngine.Random.value * 360f, text, OwnerClientId);
+				}
+				left = next;
 			}
+		}
+
+		// ressources déjà payées de la file de fabrication
+		private IEnumerable<ItemStack> QueuedParts()
+		{
+			if (Items.Creative)
+			{
+				yield break;
+			}
+			foreach (Job job in queue)
+			{
+				foreach ((string part, int n) in job.recipe.cost)
+				{
+					yield return ItemStack.Of(part, n);
+				}
+			}
+		}
+
+		/// Inventaire à enregistrer, avec la file de fabrication remboursée et les chargeurs vidés ; le trop-plein va dans rest.
+		public string SaveContents(List<ItemStack> rest)
+		{
+			List<ItemStack> extras = new List<ItemStack>(QueuedParts());
+			PlayerStats stats = GetComponent<PlayerStats>();
+			PlayerTools tools = GetComponent<PlayerTools>();
+			if (!Items.Creative && tools != null && (stats == null || !stats.IsDead))
+			{
+				extras.AddRange(tools.LoadedAmmo());
+			}
+			return InventoryOps.SerializeWith(inv, extras, rest);
+		}
+
+		/// Prend une case (ou tout, slot < 0) d'un conteneur ; ce qui ne tient pas y reste. Vrai si quelque chose a bougé.
+		public bool ServerTake(Inventory from, int slot)
+		{
+			if (!IsServer || slot >= from.slots.Length)
+			{
+				return false;
+			}
+			bool moved = false;
+			bool full = false;
+			for (int i = Mathf.Max(slot, 0); i < ((slot < 0) ? from.slots.Length : (slot + 1)); i++)
+			{
+				ItemStack st = from.slots[i];
+				if (st.IsEmpty)
+				{
+					continue;
+				}
+				ItemDef def = st.Def;
+				bool sac = def == null || def.kind == ItemKind.Resource || def.kind == ItemKind.Ammo || def.kind == ItemKind.Wear;
+				int amount = st.amount;
+				st.amount = inv.Add(st, sac ? 0 : 24);
+				from.slots[i] = ((st.amount > 0) ? st : default(ItemStack));
+				moved |= st.amount < amount;
+				full |= st.amount > 0;
+			}
+			if (moved)
+			{
+				Publish();
+			}
+			if (full)
+			{
+				Tell("Inventaire plein");
+			}
+			return moved;
 		}
 
 		private bool NearKind(string kind, float r)
@@ -493,7 +594,7 @@ namespace BlightedHorizon
 			}
 			foreach (ItemStack item in Inventory.ParseList(stacks))
 			{
-				Apply(Op.Give, item.id, item.amount, 0, (item.Def != null && item.Def.maxCondition > 0f) ? item.condition : (-1f), default, server: true);
+				Apply(Op.Give, item.id, item.amount, 0, (item.Def != null && item.Def.maxCondition > 0f) ? item.condition : (-1f), default, server: true, trusted: true);
 			}
 			Publish();
 		}
@@ -657,7 +758,7 @@ namespace BlightedHorizon
 					if (job.left <= 0f)
 					{
 						queue.RemoveAt(0);
-						Apply(Op.Give, job.recipe.result, job.recipe.amount, 0, -1f, default, server: true);
+						Apply(Op.Give, job.recipe.result, job.recipe.amount, 0, -1f, default, server: true, trusted: true);
 						Publish();
 						if (IsOwner && GameAudio.I != null)
 						{
@@ -704,7 +805,7 @@ namespace BlightedHorizon
 				}
 			}
 			string text = (Held.IsEmpty ? "" : Held.id);
-			if (held.Value.ToString() != text)
+			if (HeldId != text)
 			{
 				held.Value = text;
 			}

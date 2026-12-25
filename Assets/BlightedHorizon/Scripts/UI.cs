@@ -2,6 +2,9 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.TextCore.LowLevel;
 using UnityEngine.UI;
 
@@ -21,31 +24,210 @@ namespace BlightedHorizon
 
 		private static Sprite soft;
 
-		public static Color Ink => Palette.Hex("ECEFEC");
+		private static Sprite vignette;
 
-		public static Color Mute => Palette.Hex("9AA6A2");
+		// couleurs lues une fois : relire le texte hexadécimal à chaque appel allouait de la mémoire à chaque image
+		public static readonly Color Ink = Palette.Hex("ECEFEC");
 
-		public static Color Accent => Palette.Tape;
+		public static readonly Color Mute = Palette.Hex("B4BDB9");
 
-		public static Color Danger => Palette.Hex("D9442E");
+		public static readonly Color Accent = Palette.Tape;
 
-		public static Color PanelColor
+		public static readonly Color Danger = Palette.Hex("D9442E");
+
+		public static readonly Color PanelColor = Alpha(Palette.Hex("0A0D0F"), 0.78f);
+
+		public static readonly Color SlotColor = Alpha(Palette.Hex("161B1E"), 0.72f);
+
+		public static Color Alpha(Color c, float a)
+		{
+			c.a = a;
+			return c;
+		}
+
+		// --- taille de l'interface, réglée dans le menu
+
+		public const float TailleMin = 0.8f;
+
+		public const float TailleMax = 1.4f;
+
+		private const string TailleCle = "interface.taille";
+
+		private static float taille;
+
+		private static readonly List<(CanvasScaler s, float max)> echelles = new List<(CanvasScaler, float)>();
+
+		/// <summary>Taille de l'interface (1 = normale). Gardée d'une partie à l'autre et appliquée tout de suite.</summary>
+		public static float Taille
 		{
 			get
 			{
-				Color result = Palette.Hex("0A0D0F");
-				result.a = 0.78f;
-				return result;
+				if (taille <= 0f)
+				{
+					taille = Mathf.Clamp(PlayerPrefs.GetFloat(TailleCle, 1f), TailleMin, TailleMax);
+				}
+				return taille;
+			}
+			set
+			{
+				taille = Mathf.Clamp(Mathf.Round(value * 10f) / 10f, TailleMin, TailleMax);
+				PlayerPrefs.SetFloat(TailleCle, taille);
+				echelles.RemoveAll(x => x.s == null);
+				foreach ((CanvasScaler s, float max) in echelles)
+				{
+					Regler(s, max);
+				}
 			}
 		}
 
-		public static Color SlotColor
+		/// <summary>Cadre 1920×1080 qui suit le réglage de taille ; max évite qu'une grande fenêtre sorte de l'écran.</summary>
+		public static void Echelle(CanvasScaler s, float max = TailleMax)
+		{
+			s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+			s.matchWidthOrHeight = 0.5f;
+			echelles.RemoveAll(x => x.s == null);
+			echelles.Add((s, max));
+			Regler(s, max);
+		}
+
+		private static void Regler(CanvasScaler s, float max)
+		{
+			s.referenceResolution = new Vector2(1920f, 1080f) / Mathf.Min(Taille, max);
+		}
+
+		// --- ombre portée des textes posés sur le décor
+
+		private static readonly Dictionary<TMP_FontAsset, Material> ombres = new Dictionary<TMP_FontAsset, Material>();
+
+		/// <summary>
+		/// Ombre fine et douce, une seule matière par police : tous les textes partent dans le même lot.
+		/// Les deux mots-clés vont ensemble : c'est la seule variante du shader gardée dans le jeu compilé
+		/// (par « LiberationSans SDF - Drop Shadow » dans les ressources de TextMesh Pro).
+		/// </summary>
+		public static void Ombrer(TMP_Text t)
+		{
+			TMP_FontAsset f = t.font;
+			if (f == null || f.material == null)
+			{
+				return;
+			}
+			if (!ombres.TryGetValue(f, out var m) || m == null)
+			{
+				m = new Material(f.material) { name = f.name + " (ombre)" };
+				m.EnableKeyword(ShaderUtilities.Keyword_Outline);
+				m.EnableKeyword(ShaderUtilities.Keyword_Underlay);
+				m.SetFloat(ShaderUtilities.ID_OutlineWidth, 0f);
+				m.SetColor(ShaderUtilities.ID_UnderlayColor, Color.black);
+				m.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0.15f);
+				m.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -0.15f);
+				// décalage + épaisseur + flou = 1 : au-delà, TextMesh Pro réduit le tout pour rester dans la marge de la police
+				m.SetFloat(ShaderUtilities.ID_UnderlayDilate, 0.55f);
+				m.SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0.3f);
+				ombres[f] = m;
+			}
+			t.fontSharedMaterial = m;
+		}
+
+		// --- curseur de la manette (voir InputDriver)
+
+		private static VirtualMouseInput curseur;
+
+		private static bool Curseur()
+		{
+			if (curseur == null)
+			{
+				curseur = Object.FindAnyObjectByType<VirtualMouseInput>();
+			}
+			return curseur != null && curseur.enabled && curseur.virtualMouse != null && curseur.virtualMouse.added;
+		}
+
+		/// <summary>Position du curseur de la manette à l'écran ; faux s'il n'est pas affiché.</summary>
+		public static bool LireCurseur(out Vector2 p)
+		{
+			bool ok = Curseur();
+			p = ok ? curseur.virtualMouse.position.ReadValue() : Vector2.zero;
+			return ok;
+		}
+
+		public static void PlacerCurseur(Vector2 p)
+		{
+			if (Curseur())
+			{
+				InputState.Change(curseur.virtualMouse.position, p);
+				curseur.cursorTransform.anchoredPosition = p;
+			}
+		}
+
+		public static void PlacerCurseur(RectTransform r)
+		{
+			PlacerCurseur(Centre(r));
+		}
+
+		public static Vector2 Centre(RectTransform r)
+		{
+			return RectTransformUtility.WorldToScreenPoint(null, r.TransformPoint(r.rect.center));
+		}
+
+		// --- typographie française
+
+		/// <summary>Espaces insécables avant ; : ! ? » et après « : le signe ne part jamais seul à la ligne.</summary>
+		public static string Fr(string s)
+		{
+			if (string.IsNullOrEmpty(s))
+			{
+				return s;
+			}
+			return s.Replace(" ;", "\u00a0;").Replace(" :", "\u00a0:").Replace(" !", "\u00a0!").Replace(" ?", "\u00a0?").Replace("« ", "«\u00a0").Replace(" »", "\u00a0»").Replace(" %", "\u00a0%");
+		}
+
+		private static Sprite cadre;
+
+		/// <summary>Filet de 2 unités, vide au milieu (image en mode Sliced, sans centre).</summary>
+		public static Sprite Cadre
 		{
 			get
 			{
-				Color result = Palette.Hex("161B1E");
-				result.a = 0.72f;
-				return result;
+				if (cadre == null)
+				{
+					Texture2D t = new Texture2D(8, 8, TextureFormat.RGBA32, mipChain: false);
+					Color32[] px = new Color32[64];
+					for (int i = 0; i < 64; i++)
+					{
+						px[i] = new Color32(255, 255, 255, 255);
+					}
+					t.SetPixels32(px);
+					t.Apply();
+					cadre = Sprite.Create(t, new Rect(0f, 0f, 8f, 8f), new Vector2(0.5f, 0.5f), 100f, 0u, SpriteMeshType.FullRect, new Vector4(2f, 2f, 2f, 2f));
+				}
+				return cadre;
+			}
+		}
+
+		/// <summary>Voile rond : transparent au centre, plein au bord.</summary>
+		public static Sprite Vignette
+		{
+			get
+			{
+				if (vignette != null)
+				{
+					return vignette;
+				}
+				Texture2D t = new Texture2D(128, 128, TextureFormat.RGBA32, mipChain: false)
+				{
+					wrapMode = TextureWrapMode.Clamp
+				};
+				Color32[] px = new Color32[16384];
+				for (int i = 0; i < 128; i++)
+				{
+					for (int j = 0; j < 128; j++)
+					{
+						float d = new Vector2(j / 127f - 0.5f, i / 127f - 0.5f).magnitude * 2f;
+						px[i * 128 + j] = new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 1.25f, d)));
+					}
+				}
+				t.SetPixels32(px);
+				t.Apply();
+				return vignette = Sprite.Create(t, new Rect(0f, 0f, 128f, 128f), new Vector2(0.5f, 0.5f));
 			}
 		}
 
@@ -234,6 +416,8 @@ namespace BlightedHorizon
 			Button button = rectTransform.gameObject.AddComponent<Button>();
 			button.targetGraphic = image;
 			button.transition = Selectable.Transition.None;
+			// sans cela le dernier bouton cliqué reste sélectionné, et CROIX l'actionne en plus de ce que vise le curseur
+			button.navigation = new Navigation { mode = Navigation.Mode.None };
 			button.onClick.AddListener(onClick);
 			button.onClick.AddListener(() =>
 			{
@@ -250,7 +434,7 @@ namespace BlightedHorizon
 			Style(tMP_Text, display: true);
 			tMP_Text.characterSpacing = 5f;
 			tMP_Text.fontStyle = FontStyles.Normal;
-			rectTransform.gameObject.AddComponent<HoverFx>().Init(image, rectTransform2, tMP_Text, primary);
+			rectTransform.gameObject.AddComponent<HoverFx>().Init(button, image, rectTransform2, tMP_Text, primary);
 			return button;
 		}
 
@@ -282,9 +466,33 @@ namespace BlightedHorizon
 			return tMP_InputField;
 		}
 
+		private static readonly Dictionary<string, string> touches = new Dictionary<string, string>();
+
+		private static bool touchesPad;
+
+		private static Gamepad touchesManette;
+
+		/// <summary>Nom de la touche, au clavier ou à la manette selon ce que le joueur tient. Texte gardé : l'aide le redemande à chaque image.</summary>
 		public static string Key(string k)
 		{
-			return "<mark=#F2C53D3A padding=\"9,9,5,5\"><color=#FFD75A><b> " + GameInput.Label(k) + " </b></color></mark>";
+			if (touchesPad != GameInput.UsingPad || touchesManette != GameInput.Pad)
+			{
+				touchesPad = GameInput.UsingPad;
+				touchesManette = GameInput.Pad;
+				touches.Clear();
+			}
+			if (!touches.TryGetValue(k, out var s))
+			{
+				s = Touche(GameInput.Label(k));
+				touches[k] = s;
+			}
+			return s;
+		}
+
+		/// <summary>Un nom de touche mis en valeur, sans pavé derrière.</summary>
+		public static string Touche(string nom)
+		{
+			return "<color=#F2CB5E><b>" + nom + "</b></color>";
 		}
 	}
 }

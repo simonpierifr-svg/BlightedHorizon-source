@@ -28,6 +28,10 @@ namespace BlightedHorizon
 
 		private Vector2 basePos;
 
+		private bool drawn;
+
+		private bool drawnSelected;
+
 		public static MenuEntry Make(Transform parent, string text, string hintText, Vector2 pos, NetBoot boot, Action<RectTransform> fill)
 		{
 			RectTransform rectTransform = UI.Rect(parent, "Entrée " + text, new Vector2(0f, 1f), new Vector2(0f, 1f), pos, new Vector2(420f, 66f));
@@ -81,6 +85,12 @@ namespace BlightedHorizon
 		private void Update()
 		{
 			float target = ((over || selected) ? 1f : 0f);
+			if (drawn && t == target && drawnSelected == selected)
+			{
+				return;
+			}
+			drawn = true;
+			drawnSelected = selected;
 			t = Mathf.MoveTowards(t, target, Time.unscaledDeltaTime * 6f);
 			float num = 1f - (1f - t) * (1f - t);
 			bar.sizeDelta = new Vector2(6f * num, 40f);

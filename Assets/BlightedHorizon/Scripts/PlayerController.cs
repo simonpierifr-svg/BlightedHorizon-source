@@ -124,6 +124,8 @@ namespace BlightedHorizon
 
 		private float ridingT;
 
+		private float leftT = -9f;
+
 		private float mantleDur = 0.32f;
 
 		private float mantleT;
@@ -341,6 +343,12 @@ namespace BlightedHorizon
 
 		public Vehicle Riding { get; private set; }
 
+		/// <summary>Faux juste après être descendu : le même appui ne doit pas faire remonter.</summary>
+		public bool CanRide => Riding == null && Time.time - leftT > 0.3f;
+
+		/// <summary>Position à enregistrer : à côté du véhicule, pas dedans ; en haut du mur en cours d'escalade.</summary>
+		public Vector3 SavePosition => (Riding != null) ? ExitSpot(Riding) : ((mantleT > 0f) ? mantleTo : transform.position);
+
 		public void Punch(float pitchDeg, float yawDeg)
 		{
 			punchVel += new Vector2(pitchDeg, yawDeg) * 18f;
@@ -402,6 +410,7 @@ namespace BlightedHorizon
 				if (GameManager.I.LocalPlayer == this)
 				{
 					GameManager.I.LocalPlayer = null;
+					UnderwaterFx.Stop();
 				}
 			}
 		}
@@ -440,6 +449,8 @@ namespace BlightedHorizon
 
 		public void Teleport(Vector3 p)
 		{
+			StopRiding();
+			mantleT = 0f;
 			cc.enabled = false;
 			transform.position = p;
 			cc.enabled = true;
@@ -767,14 +778,45 @@ namespace BlightedHorizon
 				{
 					riding.DismountRpc();
 				}
-				Vector3 vector = riding.transform.position + riding.transform.right * (riding.IsBoat ? 2f : 1.4f) + Vector3.up * 1.5f;
-				if (Physics.Raycast(vector, Vector3.down, out var hitInfo, 6f, -261, QueryTriggerInteraction.Ignore))
-				{
-					vector = hitInfo.point + Vector3.up * 0.1f;
-				}
-				transform.position = vector;
+				leftT = Time.time;
+				transform.position = ExitSpot(riding);
 				cc.enabled = true;
 			}
+		}
+
+		// place libre où descendre : à droite, à gauche, derrière, devant, sinon sur le véhicule ; ni dans un mur ni au fond de l'eau
+		private Vector3 ExitSpot(Vehicle v)
+		{
+			Transform t = v.transform;
+			for (int i = 0; i < 4; i++)
+			{
+				Vector3 dir = (i < 2) ? t.right : -t.forward;
+				float ecart = (i < 2) ? (v.IsBoat ? 2f : 1.4f) : (v.IsBoat ? 3.4f : 1.7f);
+				Vector3 p = t.position + dir * ((i % 2 == 0) ? ecart : (0f - ecart)) + Vector3.up * 1.5f;
+				if (Physics.Raycast(p, Vector3.down, out var sol, 6f, -261, QueryTriggerInteraction.Ignore))
+				{
+					p = sol.point + Vector3.up * 0.1f;
+				}
+				GameManager g = GameManager.I;
+				if (g != null && g.world != null)
+				{
+					float nage = -0.1f - g.settings.swimDepth;
+					if (p.y < nage && !Zones.Dry(p) && g.world.HeightAt(p.x, p.z) < 0f)
+					{
+						p.y = nage;
+					}
+				}
+				if (Physics.CheckCapsule(p + Vector3.up * 0.5f, p + Vector3.up * 1.45f, 0.27f, -261, QueryTriggerInteraction.Ignore))
+				{
+					continue;
+				}
+				if (Physics.Linecast(p + Vector3.up, t.position + Vector3.up, out var mur, -261, QueryTriggerInteraction.Ignore) && mur.collider.GetComponentInParent<Vehicle>() != v)
+				{
+					continue;
+				}
+				return p;
+			}
+			return t.position + Vector3.up * 1.7f;
 		}
 
 		private void Gravity(float dt, Vector3 move)

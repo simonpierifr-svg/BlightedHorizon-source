@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace BlightedHorizon
@@ -19,8 +20,12 @@ namespace BlightedHorizon
         static Material papier, bois, metal;
 
         CanvasGroup groupe;
-        TMP_Text titre, corps, pied;
+        TMP_Text titre, corps, pied, aide;
+        RectTransform vue;
         Document ouvert;
+        int change = -1;                // image de la dernière ouverture ou fermeture : un appui ne fait pas les deux
+        bool gele, stickLache, aidePad;
+        float haut, max;                // défilement, et jusqu'où il va
 
         public static bool Ouvert => moi != null && moi.ouvert != null;
 
@@ -125,12 +130,8 @@ namespace BlightedHorizon
         public static string Interagir(Document d)
         {
             if (moi == null) return null;
-            if (moi.ouvert == d)
-            {
-                if (GameInput.Down(Act.Interact) || GameInput.Down(Act.Alt)) moi.Fermer();
-                return UI.Key("E") + "  Reposer";
-            }
-            if (GameInput.Down(Act.Interact)) moi.Lire(d);
+            if (moi.ouvert != null || moi.change == Time.frameCount) return "";      // la fermeture se fait dans Update : on peut lire sans viser la feuille
+            if (GameInput.Down(Act.Interact)) { moi.Lire(d); return ""; }
             return UI.Key("E") + "  Lire : " + d.contenu.titre;
         }
 
@@ -138,22 +139,77 @@ namespace BlightedHorizon
         {
             if (groupe == null) Ecran();
             ouvert = d;
-            titre.text = d.contenu.titre;
-            corps.text = "<i><size=78%>" + d.contenu.auteur + "</size></i>\n\n" + d.contenu.texte;
+            change = Time.frameCount;
+            stickLache = false;
+            groupe.gameObject.SetActive(true);
+            titre.text = UI.Fr(d.contenu.titre);
+            corps.text = "<size=80%><color=#4B4237>" + UI.Fr(d.contenu.auteur) + "</color></size>\n\n" + UI.Fr(d.contenu.texte);
+            corps.ForceMeshUpdate();
+            haut = 0f; max = Mathf.Max(0f, corps.preferredHeight + 8f - vue.rect.height);
+            corps.rectTransform.sizeDelta = new Vector2(corps.rectTransform.sizeDelta.x, corps.preferredHeight + 8f);
+            corps.rectTransform.anchoredPosition = Vector2.zero;
             bool neuf = Quetes.Lu(d.contenu.id);
             int n = 0;
             foreach (Recit.Document x in Recit.Lire().documents) if (Quetes.DejaLu(x.id)) n++;
             pied.text = "Document " + n + " sur " + Recit.Lire().documents.Length + (neuf ? "  ·  nouveau" : "");
+            Aide();
             if (GameAudio.I != null) GameAudio.I.Play2D("Pickup", 0.4f);
         }
 
-        void Fermer() { ouvert = null; }
+        void Aide()
+        {
+            aidePad = GameInput.UsingPad;
+            aide.text = (max > 1f ? UI.Touche(aidePad ? "STICK DROIT" : "MOLETTE") + "  Lire la suite      " : "") + UI.Key("E") + "  Reposer";
+        }
+
+        void Fermer() { ouvert = null; change = Time.frameCount; }
 
         void Update()
         {
             GameManager g = GameManager.I;
-            if (ouvert != null && (g == null || g.LocalPlayer == null || (g.LocalPlayer.transform.position - ouvert.transform.position).magnitude > 3.2f || Cinematique.Active)) Fermer();
-            if (groupe != null) groupe.alpha = Mathf.MoveTowards(groupe.alpha, ouvert != null ? 1f : 0f, Time.deltaTime * 5f);
+            PlayerController pc = g != null ? g.LocalPlayer : null;
+            if (ouvert != null)
+            {
+                if (aidePad != GameInput.UsingPad) Aide();
+                // marcher repose la feuille, comme avant : personne ne reste coincé à lire pendant une attaque
+                float marche = GameInput.Move.magnitude;
+                if (marche < 0.3f) stickLache = true;
+                bool fin = pc == null || pc.Stats.IsDead || Cinematique.Active || InventoryUI.TypingOrOpen || (stickLache && marche > 0.6f)
+                    || (pc.transform.position - ouvert.transform.position).magnitude > 3.6f;
+                bool touche = change != Time.frameCount && (GameInput.Down(Act.Interact) || GameInput.Down(Act.Alt) || (GameInput.UiOpen && GameInput.UsingPad && GameInput.Down(Act.Back)));
+                if (fin || touche) Fermer();
+                else Defiler();
+            }
+            // la vue s'arrête pendant la lecture : le stick droit fait défiler la feuille
+            bool geler = ouvert != null;
+            if (pc != null && geler != gele && !Cinematique.Active) { gele = geler; pc.inputEnabled = !geler; }
+            if (groupe == null || !groupe.gameObject.activeSelf) return;
+            groupe.alpha = Mathf.MoveTowards(groupe.alpha, ouvert != null ? 1f : 0f, Time.unscaledDeltaTime * 6f);
+            if (ouvert == null && groupe.alpha <= 0f) groupe.gameObject.SetActive(false);
+        }
+
+        void Defiler()
+        {
+            if (max <= 0f) return;
+            float v = 0f, dt = Time.unscaledDeltaTime;
+            Gamepad pad = GameInput.Pad;
+            if (pad != null)
+            {
+                float y = pad.rightStick.ReadValue().y;
+                if (Mathf.Abs(y) > 0.15f) v -= y * 900f * dt;
+            }
+            Keyboard kb = Keyboard.current;
+            if (kb != null) v += ((kb.downArrowKey.isPressed ? 1f : 0f) - (kb.upArrowKey.isPressed ? 1f : 0f)) * 700f * dt;
+            if (Mouse.current != null && !GameInput.UsingPad) v -= Mathf.Clamp(Mouse.current.scroll.ReadValue().y, -1f, 1f) * 90f;
+            if (v == 0f) return;
+            haut = Mathf.Clamp(haut + v, 0f, max);
+            corps.rectTransform.anchoredPosition = new Vector2(0f, haut);
+        }
+
+        void OnDestroy()
+        {
+            // île régénérée pendant la lecture : le joueur retrouve ses commandes
+            if (gele && GameManager.I != null && GameManager.I.LocalPlayer != null) GameManager.I.LocalPlayer.inputEnabled = true;
         }
 
         void Ecran()
@@ -162,17 +218,23 @@ namespace BlightedHorizon
             go.transform.SetParent(transform, false);
             var c = go.AddComponent<Canvas>();
             c.renderMode = RenderMode.ScreenSpaceOverlay; c.sortingOrder = 14;
-            var s = go.AddComponent<CanvasScaler>();
-            s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; s.referenceResolution = new Vector2(1920f, 1080f); s.matchWidthOrHeight = 0.5f;
+            UI.Echelle(go.AddComponent<CanvasScaler>(), 1.15f);
             groupe = go.AddComponent<CanvasGroup>(); groupe.interactable = groupe.blocksRaycasts = false; groupe.alpha = 0f;
             Vector2 m = new Vector2(0.5f, 0.5f);
-            RectTransform f = UI.Panel(go.transform, "Papier", m, m, Vector2.zero, new Vector2(660f, 760f), new Color(0.84f, 0.79f, 0.67f, 0.98f));
-            f.pivot = m; f.anchoredPosition = new Vector2(0f, 40f); f.localRotation = Quaternion.Euler(0f, 0f, 0.7f);
-            Color encre = new Color(0.12f, 0.11f, 0.13f);
-            titre = UI.Label(f, "Titre", "", 38f, encre, new Vector2(48f, -40f), new Vector2(564f, 56f));
-            corps = UI.Label(f, "Corps", "", 25f, encre, new Vector2(48f, -104f), new Vector2(564f, 580f));
-            corps.textWrappingMode = TextWrappingModes.Normal; corps.lineSpacing = 6f;
-            pied = UI.Label(f, "Pied", "", 18f, new Color(0.35f, 0.3f, 0.24f), new Vector2(48f, -706f), new Vector2(564f, 30f));
+            // écrit pour être lu depuis un canapé : corps à 40, lignes de 40 signes environ
+            RectTransform f = UI.Panel(go.transform, "Papier", m, m, Vector2.zero, new Vector2(900f, 840f), new Color(0.86f, 0.82f, 0.71f, 1f));
+            f.pivot = m; f.anchoredPosition = new Vector2(0f, 24f);
+            Color encre = new Color(0.1f, 0.09f, 0.1f);
+            titre = UI.Label(f, "Titre", "", 46f, encre, new Vector2(60f, -40f), new Vector2(780f, 60f));
+            titre.enableAutoSizing = true; titre.fontSizeMin = 32f; titre.fontSizeMax = 46f; titre.textWrappingMode = TextWrappingModes.NoWrap;
+            vue = UI.Rect(f, "Page", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(60f, -116f), new Vector2(790f, 620f));
+            vue.gameObject.AddComponent<RectMask2D>();
+            corps = UI.Label(vue, "Corps", "", 40f, encre, Vector2.zero, new Vector2(780f, 620f));
+            UI.Style(corps, false);
+            corps.lineSpacing = 8f;
+            pied = UI.Label(f, "Pied", "", 22f, new Color(0.3f, 0.26f, 0.2f), new Vector2(60f, -778f), new Vector2(780f, 32f));
+            aide = UI.Label(f, "Aide", "", 24f, UI.Ink, new Vector2(0f, -856f), new Vector2(900f, 36f), TextAlignmentOptions.Top);
+            UI.Ombrer(aide);
         }
     }
 }

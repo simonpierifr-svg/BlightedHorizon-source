@@ -137,6 +137,12 @@ namespace BlightedHorizon
 			stress = 10f;
 			infection = 0f;
 			BleedT = 0f;
+			wet = 0f;
+			oxygen = OxygenMax;
+			drowning = false;
+			guardShot = false;
+			LastAttacker = null;
+			lastAttackT = -99f;
 		}
 
 		public string Consume(ItemDef d)
@@ -254,6 +260,11 @@ namespace BlightedHorizon
 		[Rpc(SendTo.Owner)]
 		public void RespawnAtRpc(Vector3 at)
 		{
+			// double appui sur le bouton : le survivant déjà relevé perdrait son sac
+			if (!IsDead)
+			{
+				return;
+			}
 			ResetStats();
 			pinv.GiveStarterKit();
 			pc.Teleport(at);
@@ -286,6 +297,7 @@ namespace BlightedHorizon
 			{
 				DeathReason = reason;
 				deadVar.Value = true;
+				pc.StopRiding();
 				pinv.DropAllOnDeath(transform.position + transform.forward * 0.5f);
 				if (GameAudio.I != null)
 				{

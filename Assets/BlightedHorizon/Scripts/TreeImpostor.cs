@@ -212,17 +212,17 @@ namespace BlightedHorizon
 							float rim = Mathf.Clamp01(Mathf.Abs((px / sx + rmin[vi]) - cR) / halfW[vi]);
 							float deep = Mathf.Clamp01((z - zmin[vi]) / Mathf.Max(0.01f, zmax[vi] - zmin[vi]));
 							float ao = Mathf.Lerp(0.5f, 1f, Mathf.Pow(rim, 0.8f)) * Mathf.Lerp(1f, 0.65f, deep) * Mathf.Lerp(0.75f, 1f, py / H);
+							// la couleur est ici en valeurs sRGB : sans cette conversion l'ombre comptait deux fois et l'arbre lointain virait au noir
+							ao = Mathf.Pow(ao, 0.4545f);
 							float grey = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
 							c = Color.Lerp(new Color(grey, grey, grey), c, 0.8f) * ao;
 							col[pi] = new Color(c.r, c.g, c.b, 1f);
 							Vector3 nn = (t.na * w0 + t.nb * w1 + t.nc * w2).normalized;
 							Vector3 ts = new Vector3(Vector3.Dot(nn, rt), nn.y, -Vector3.Dot(nn, f));
-							if (ts.z < 0f)
-							{
-								ts = -ts;
-							}
-							// relief adouci : le volume de l'arbre compte plus que chaque aiguille
-							ts = Vector3.Lerp(ts, Vector3.forward, 0.15f).normalized;
+							// normale tournée vers le fond : ramenée vers le spectateur sans inverser haut et bas (sinon le dessus passait à l'ombre)
+							ts.z = Mathf.Abs(ts.z);
+							// relief adouci, un peu relevé vers le ciel : le volume de l'arbre compte plus que chaque aiguille
+							ts = Vector3.Lerp(ts, new Vector3(0f, 0.35f, 0.94f), 0.2f).normalized;
 							nor[pi] = new Color32((byte)(ts.x * 127.5f + 127.5f), (byte)(ts.y * 127.5f + 127.5f), (byte)(ts.z * 127.5f + 127.5f), 255);
 						}
 					}
@@ -340,7 +340,7 @@ namespace BlightedHorizon
 			return s;
 		}
 
-		// copie lisible (au plus 512 px) d'une texture importée non lisible
+		// copie lisible (au plus 1024 px) d'une texture importée non lisible
 		private static Color32[] Readable(Texture tex, out Vector2Int size)
 		{
 			if (texCache.TryGetValue(tex, out var px))
@@ -349,7 +349,7 @@ namespace BlightedHorizon
 				return px;
 			}
 			int w = Mathf.Max(4, tex.width), h = Mathf.Max(4, tex.height);
-			while (w > 512 || h > 512)
+			while (w > 1024 || h > 1024)
 			{
 				w /= 2;
 				h /= 2;

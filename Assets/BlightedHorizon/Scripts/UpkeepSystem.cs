@@ -40,6 +40,13 @@ namespace BlightedHorizon
 					Tick(1f / 60f);
 				}
 			}
+			else if (debt.Count > 0 || Paid.Count > 0)
+			{
+				// partie quittée : les numéros d'objets resservent dans la suivante
+				debt.Clear();
+				Paid.Clear();
+				t = 60f;
+			}
 		}
 
 		public void Tick(float hours)

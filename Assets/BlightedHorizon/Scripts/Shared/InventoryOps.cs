@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using UnityEngine;
+
 namespace BlightedHorizon
 {
 	public static class InventoryOps
@@ -81,6 +84,45 @@ namespace BlightedHorizon
 			src.slots[slot] = ((itemStack.amount > 0) ? itemStack : default(ItemStack));
 			src.Notify();
 			return num3;
+		}
+
+		/// Change jusqu'à n objets « from » en « to » ; ce qui ne tient pas reste tel quel. Renvoie le nombre changé.
+		public static int Convert(Inventory inv, string from, string to, int n)
+		{
+			n = Mathf.Min(n, inv.Count(from));
+			if (n <= 0 || !inv.Remove(from, n))
+			{
+				return 0;
+			}
+			int left = inv.Add(to, n);
+			if (left > 0 && !Items.Creative)
+			{
+				inv.Add(from, left);
+			}
+			return n - left;
+		}
+
+		/// Contenu à enregistrer : l'inventaire plus ce qui appartient au joueur sans y être (file de fabrication, chargeurs). Le trop-plein va dans rest.
+		public static string SerializeWith(Inventory inv, IEnumerable<ItemStack> extras, List<ItemStack> rest)
+		{
+			Inventory copy = new Inventory(inv.slots.Length)
+			{
+				addLimit = inv.addLimit
+			};
+			for (int i = 0; i < inv.slots.Length; i++)
+			{
+				copy.slots[i] = inv.slots[i];
+			}
+			foreach (ItemStack extra in extras)
+			{
+				ItemStack st = extra;
+				st.amount = copy.Add(st);
+				if (st.amount > 0)
+				{
+					rest.Add(st);
+				}
+			}
+			return copy.Serialize();
 		}
 
 		public static bool Wear(Inventory inv, int slot, float amount)

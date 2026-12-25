@@ -36,3 +36,5 @@ Poly Haven (CC0 1.0, https://polyhaven.com/textures) :
 - Sols T_prairie « forrest_ground_01 », T_forest « forest_leaves_02 », T_leaves « forest_leaves_03 », T_rock « rock_face_03 », T_snow « snow_03 »
 - Tôles M_metal, M_peint_* « rusty_metal_sheet » (peinture recolorée par code), M_rouille « rust_coarse_01 », conteneurs M_cont_* « rusty_painted_metal »
 - W_bardage « weathered_plank_siding », W_bardage_use « weathered_brown_planks », R_bardeaux « grey_roof_01 », R_tuiles_mousse « roof_07 »
+- Neige T_snow « snow_02 » (raccords et salissures retravaillés par code) ; béton cassé F_concrete recomposé à partir de photos de béton Poly Haven
+- Murs du joueur C_* : « castle_wall_varriation », « japanese_cedar_bark », « metal_plate_02 », « rusty_metal_04 », « rusty_metal_sheet », « wood_peeling_paint_weathered » (recomposés par code)

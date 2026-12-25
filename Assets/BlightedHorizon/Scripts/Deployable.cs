@@ -131,7 +131,24 @@ namespace BlightedHorizon
 
 		public bool Locked => lockOwner.Value.Length > 0;
 
-		public string Kind => kind.Value.ToString();
+		private FixedString32Bytes kindRead;
+
+		private string kindText = "";
+
+		// lu des dizaines de fois par image : le texte n'est refait que si la valeur change
+		public string Kind
+		{
+			get
+			{
+				FixedString32Bytes value = kind.Value;
+				if (!kindRead.Equals(value))
+				{
+					kindRead = value;
+					kindText = value.ToString();
+				}
+				return kindText;
+			}
+		}
 
 		public bool World => owner.Value.ToString() == "La Garde";
 
@@ -157,7 +174,7 @@ namespace BlightedHorizon
 				{
 					if (!(Kind == "coffre"))
 					{
-						if (!(Kind == "grand_coffre"))
+						if (!(Kind == "grand_coffre") && !(Kind == "sac"))
 						{
 							if (!(Kind == "cache") && !(Kind == "fourneau") && !(Kind == "feu"))
 							{
@@ -935,7 +952,7 @@ namespace BlightedHorizon
 					{
 						if (item3 != null && !item3.Dead && Vector3.Distance(item3.transform.position, transform.position) < 0.9f)
 						{
-							item3.Hit(80f, transform.position + Vector3.up * 0.3f, Vector3.up);
+							item3.HitServeur(80f, transform.position + Vector3.up * 0.3f, Vector3.up);
 							Snap();
 							break;
 						}
@@ -1421,9 +1438,8 @@ namespace BlightedHorizon
 			for (int i = 0; i < cooks.Length; i++)
 			{
 				var (id, id2) = cooks[i];
-				if (inventory.Count(id) > 0 && inventory.Add(ItemStack.Of(id2, 1)) == 0)
+				if (InventoryOps.Convert(inventory, id, id2, 1) > 0)
 				{
-					inventory.Remove(id, 1);
 					flag = true;
 				}
 			}
@@ -1454,22 +1470,11 @@ namespace BlightedHorizon
 					inventory.Remove("carburant", 1);
 				}
 			}
-			int num = Mathf.Min(2, inventory.Count("minerai"));
-			if (num > 0)
+			InventoryOps.Convert(inventory, "minerai", "metal", 2);
+			InventoryOps.Convert(inventory, "soufre_brut", "soufre", 2);
+			if (++richTick % 2 == 0)
 			{
-				inventory.Remove("minerai", num);
-				inventory.Add("metal", num);
-			}
-			int num2 = Mathf.Min(2, inventory.Count("soufre_brut"));
-			if (num2 > 0)
-			{
-				inventory.Remove("soufre_brut", num2);
-				inventory.Add("soufre", num2);
-			}
-			if (++richTick % 2 == 0 && inventory.Count("minerai_riche") > 0)
-			{
-				inventory.Remove("minerai_riche", 1);
-				inventory.Add("metal_raffine", 1);
+				InventoryOps.Convert(inventory, "minerai_riche", "metal_raffine", 1);
 			}
 			contents.Value = inventory.Serialize();
 		}
@@ -1672,7 +1677,7 @@ namespace BlightedHorizon
 
 		public void RaidDamage(float amount, DmgKind k)
 		{
-			if (!(Kind == "sac"))
+			if (IsSpawned && !(Kind == "sac"))
 			{
 				float num = Raid.Mul(k, Raid.DeployableTier(Kind));
 				if (num <= 0f)
@@ -1716,12 +1721,10 @@ namespace BlightedHorizon
 			}
 			Inventory inventory = new Inventory(Slots);
 			inventory.Deserialize(contents.Value.ToString());
-			if (slot >= 0 && slot < inventory.slots.Length && !inventory.slots[slot].IsEmpty)
+			PlayerInventory playerInventory = PlayerInventory.ForClient(p.Receive.SenderClientId);
+			if (slot >= 0 && playerInventory != null && playerInventory.ServerTake(inventory, slot))
 			{
-				ItemStack itemStack = inventory.slots[slot];
-				inventory.slots[slot] = default;
 				contents.Value = inventory.Serialize();
-				GiveTo(p.Receive.SenderClientId, itemStack.ToString());
 			}
 		}
 
@@ -1733,11 +1736,12 @@ namespace BlightedHorizon
 				Deny(p);
 				return;
 			}
-			string text = contents.Value.ToString();
-			if (text.Length != 0)
+			Inventory inventory = new Inventory(Slots);
+			inventory.Deserialize(contents.Value.ToString());
+			PlayerInventory playerInventory = PlayerInventory.ForClient(p.Receive.SenderClientId);
+			if (playerInventory != null && playerInventory.ServerTake(inventory, -1))
 			{
-				contents.Value = "";
-				GiveTo(p.Receive.SenderClientId, text);
+				contents.Value = inventory.Serialize();
 			}
 		}
 

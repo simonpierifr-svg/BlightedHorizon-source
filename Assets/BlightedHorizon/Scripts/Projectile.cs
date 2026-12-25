@@ -51,6 +51,10 @@ namespace BlightedHorizon
 		private void Update()
 		{
 			float deltaTime = Time.deltaTime;
+			if (deltaTime <= 0f)
+			{
+				return;
+			}
 			life += deltaTime;
 			if (stuck)
 			{

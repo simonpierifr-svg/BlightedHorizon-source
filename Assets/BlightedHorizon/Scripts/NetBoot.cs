@@ -202,7 +202,7 @@ namespace BlightedHorizon
 			UI.Label(p, "T", "CONTINUER", 40f, UI.Ink, new Vector2(40f, -30f), new Vector2(600f, 50f));
 			string text = ((data != null) ? ("Île n° <color=#ECEFEC>" + lastSeed + "</color>   ·   Jour <color=#ECEFEC>" + data.day + "</color>   ·   " + data.blocks.Count + " pièces construites   ·   " + data.placed.Count + " objets posés") : "Sauvegarde illisible.");
 			UI.Label(p, "D", text, 22f, UI.Mute, new Vector2(40f, -96f), new Vector2(580f, 80f));
-			UI.Label(p, "N", "Sauvegarde automatique chaque minute, à l'aube et en quittant.", 18f, UI.Mute, new Vector2(40f, -180f), new Vector2(560f, 50f));
+			UI.Label(p, "N", "Sauvegarde automatique toutes les deux minutes, à l'aube et en quittant.", 18f, UI.Mute, new Vector2(40f, -180f), new Vector2(560f, 50f));
 			UI.Button(p, "Seul", "REPRENDRE SEUL", new Vector2(40f, -250f), new Vector2(580f, 66f), primary: true, () =>
 			{
 				Continue(host: false);
@@ -721,6 +721,23 @@ namespace BlightedHorizon
 				return result;
 			}
 			return UnityEngine.Random.Range(1, 99999);
+		}
+
+		// avant que le réseau ne s'arrête : ensuite le serveur n'existe plus et rien ne serait enregistré
+		private void OnEnable()
+		{
+			Application.wantsToQuit += AvantDeQuitter;
+		}
+
+		private void OnDisable()
+		{
+			Application.wantsToQuit -= AvantDeQuitter;
+		}
+
+		private bool AvantDeQuitter()
+		{
+			OnApplicationQuit();
+			return true;
 		}
 
 		private void OnApplicationQuit()

@@ -60,7 +60,7 @@ namespace BlightedHorizon
 
 		private TMP_Text arcLabel;
 
-		private TMP_Text styleLabel;
+		private TMP_Text tailleLabel;
 
 		private TMP_Text volLabel;
 
@@ -476,13 +476,7 @@ namespace BlightedHorizon
 			{
 				GameInput.PadSensitivity = Mathf.Min(2.5f, GameInput.PadSensitivity + 0.1f);
 			});
-			styleLabel = Row("Style graphique (au relancement)", () =>
-			{
-				PlayerPrefs.SetString("gfx.style", (PlayerPrefs.GetString("gfx.style", Kenney.DefaultStyle) == "arcade") ? "reel" : "arcade");
-			}, () =>
-			{
-				PlayerPrefs.SetString("gfx.style", (PlayerPrefs.GetString("gfx.style", Kenney.DefaultStyle) == "arcade") ? "reel" : "arcade");
-			});
+			tailleLabel = Row("Taille de l'interface", () => { UI.Taille -= 0.1f; }, () => { UI.Taille += 0.1f; });
 			y = -140f;
 			x0 = 860f;
 			volLabel = Row("Volume général", () =>
@@ -663,6 +657,7 @@ namespace BlightedHorizon
 			vLabel.text = "<b>" + (vsync ? "ACTIVÉE" : "DÉSACTIVÉE") + "</b>";
 			fovLabel.text = "<b>" + Mathf.RoundToInt(fov) + "°</b>";
 			mLabel.text = "<b>" + Mathf.RoundToInt(sensitivity * 100f) + "</b>";
+			if (tailleLabel != null) tailleLabel.text = "<b>" + Mathf.RoundToInt(UI.Taille * 100f) + " %</b>";
 			if (volLabel != null)
 			{
 				volLabel.text = "<b>" + Mathf.RoundToInt(volume * 100f) + " %</b>";
@@ -675,11 +670,6 @@ namespace BlightedHorizon
 				hbLabel.text = (headBob ? "<b>ACTIVÉ</b>" : "<b>DÉSACTIVÉ</b>");
 				fsLabel.text = (Screen.fullScreen ? "<b>PLEIN ÉCRAN</b>" : "<b>FENÊTRE</b>");
 				invLabel.text = (GameInput.InvertY ? "<b>INVERSÉ</b>" : "<b>NORMAL</b>");
-				if (styleLabel != null)
-				{
-					bool flag9 = PlayerPrefs.GetString("gfx.style", Kenney.DefaultStyle) == "arcade";
-					styleLabel.text = (flag9 ? "<b>ARCADE</b>" : "<b>RÉALISTE</b>") + ((flag9 != Kenney.On) ? "  <size=70%><color=#F2C53D>relancer</color></size>" : "");
-				}
 				if (arcLabel != null)
 				{
 					arcLabel.text = (Arcade.Outlines ? "<b>ACTIVÉ</b>" : "<b>DÉSACTIVÉ</b>");

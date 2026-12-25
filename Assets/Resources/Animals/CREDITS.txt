@@ -1,6 +1,7 @@
 Animaux (OpenGameArt, licence CC0) :
 - biche : « Deer Female » par cdmir — https://opengameart.org/content/deer-female
 - sanglier : « Boar » par tehbucket — https://opengameart.org/content/boar
+  Modifications : corps, textures, repos et course refaits ; squelette, marche et attaque d'origine.
 
 Cerf/wapiti (dossier cerf, aussi utilisé sans bois pour la biche) — Sketchfab, licence CC Attribution 4.0 :
 - « Realistic Animated Elk 3D Model » par WildMesh_3D — https://sketchfab.com/3d-models/realistic-animated-elk-3d-model-787834f9caa2474d9f1814b807c072d7
@@ -8,7 +9,7 @@ Cerf/wapiti (dossier cerf, aussi utilisé sans bois pour la biche) — Sketchfab
 
 Loup (dossier loup) — Sketchfab, licence CC Attribution 4.0 :
 - « Animated Wolf Scene » par roo3d — https://sketchfab.com/3d-models/animated-wolf-scene-5d55506494e5460eaadf04370e07cd5c
-  Modifications : conversion FBX, 4 animations gardées et remises sur place, matériaux renommés.
+  Modifications : conversion FBX, 4 animations gardées et remises sur place, matériaux renommés, mèches de poils redépliées et repeintes, texture du corps retouchée.
 
 Âne de bât (dossier ane) — Sketchfab, licence CC Attribution :
 - « Realistic Animated Donkey 3D Model » par WildMesh_3D — https://sketchfab.com/3d-models/realistic-animated-donkey-3d-model-2b4086035df94d9e88fd0f18d34b3872

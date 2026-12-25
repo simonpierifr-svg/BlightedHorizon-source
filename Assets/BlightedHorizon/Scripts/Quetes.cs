@@ -32,8 +32,8 @@ namespace BlightedHorizon
         public static readonly Quete[] Toutes =
         {
             Q("m1", "marthe", "De quoi tenir la nuit", ButQuete.Rapporter, "bois", 60,
-                "Tu respires encore, c'est déjà ça. Moi c'est Marthe, j'étais infirmière à Sainte-Agnès. Les portes de cet abri ne tiendront pas la nuit. Rapporte-moi 60 bois, on les barricadera.",
-                "Il me faut 60 bois avant que le soleil tombe. Les arbres morts se coupent plus vite.",
+                "Tu respires encore, c'est déjà ça. Moi c'est Marthe, j'étais infirmière à Sainte-Agnès. Les portes de cet abri ne tiendront pas la nuit. Rapporte-moi 60 morceaux de bois, on les barricadera.",
+                "Il me faut 60 morceaux de bois avant que le soleil tombe. Les arbres morts se coupent plus vite.",
                 "Bien. Prends ça, tu vas t'en servir plus que moi.", ("bandage", 3), ("eau", 2)),
             Q("m2", "marthe", "Faire le ménage", ButQuete.Tuer, "", 6,
                 "Ils tournent autour du camp, je les entends racler les murs. Descends-en six. Vise la tête, ou reste loin des mains.",
@@ -54,12 +54,12 @@ namespace BlightedHorizon
 
             Q("m6", "marthe", "Le signal", ButQuete.Visiter, "antenne", 1,
                 "Il n'y a qu'une antenne qu'Helix ne peut pas brouiller : la grande parabole. Emporte la bande là-haut et envoie tout. Les noms, les formules, tout. Après ça, ils ne pourront plus nous effacer.",
-                "L'antenne satellite. Les hommes en noir la surveillent : va armé.",
+                "L'antenne satellite. Les hommes en noir la surveillent : n'y va pas sans arme.",
                 "Je l'ai entendu dans le poste. On l'a tous entendu. Tu avais un nom, tu sais ? Regarde dans la doublure de ta veste.", ("plastron_metal", 1), ("fusil_assaut", 1), ("munitions_fusil", 90)),
 
             Q("i1", "idris", "Rien ne se perd", ButQuete.Rapporter, "ferraille", 50,
-                "Bienvenue chez les Nomades. Ici on ne vole pas et on ne tire pas. Tu veux qu'on te fasse confiance ? Rapporte 50 ferraille pour nos ateliers.",
-                "50 ferraille. Les épaves le long des routes en sont pleines.",
+                "Bienvenue chez les Nomades. Ici on ne vole pas et on ne tire pas. Tu veux qu'on te fasse confiance ? Rapporte 50 morceaux de ferraille pour nos ateliers.",
+                "50 morceaux de ferraille. Les épaves le long des routes en sont pleines.",
                 "Du bon métal. Tu manges avec nous quand tu veux.", ("bons", 25), ("viande_cuite", 4)),
             Q("i2", "idris", "La route du sud", ButQuete.Tuer, "", 20,
                 "Nos convois ne passent plus. Vingt infectés de moins sur l'île, et mes gens pourront reprendre la route.",
@@ -70,13 +70,13 @@ namespace BlightedHorizon
                 "La gare de triage. Suis les rails.",
                 "Personne, hein. Il aurait laissé un signe. Merci d'avoir regardé.", ("corde", 3), ("batterie", 1), ("bons", 30)),
             Q("i4", "idris", "Remettre le courant", ButQuete.Rapporter, "circuit", 3,
-                "Avec trois circuits électroniques on relance le poste et on parle aux autres camps. On en trouve dans les sites industriels.",
+                "Avec trois circuits électroniques, on relance le poste et on parle aux autres camps. On en trouve dans les sites industriels.",
                 "Trois circuits. La centrale, l'usine, l'épuration.",
                 "Écoute ça… on capte le port ! Tu viens de recoller un morceau du monde.", ("pm", 1), ("munitions_fusil", 40)),
 
             Q("s1", "solene", "Garde-manger vide", ButQuete.Rapporter, "viande_crue", 8,
                 "Mes bêtes sont mortes les premières. Il reste du gibier dans les bois. Huit morceaux de viande et on passe la semaine.",
-                "Huit viandes crues. Le matin, les cerfs sortent à la lisière.",
+                "Huit morceaux de viande crue. Le matin, les cerfs sortent à la lisière.",
                 "On fume tout ce soir. Tiens, c'est l'ancienne veste de mon père.", ("poncho_peau", 1), ("viande_cuite", 3)),
             Q("s2", "solene", "Les loups ont changé", ButQuete.Nuits, "", 3,
                 "Tu dors dehors ? Tiens trois nuits de plus sur cette île et reviens me voir. Je veux savoir si on peut encore vivre ici.",
@@ -160,20 +160,60 @@ namespace BlightedHorizon
             return true;
         }
 
-        /// Une ligne par quête en cours, pour l'écran et la carte.
+        /// La quête montrée à l'écran : une quête à rendre d'abord, sinon la dernière acceptée.
+        public static Quete Suivie(out int autres)
+        {
+            Quete mieux = null; bool rendre = false; int n = 0;
+            for (int i = etat.actives.Count - 1; i >= 0; i--)
+            {
+                Quete q = Trouver(etat.actives[i]);
+                if (q == null) continue;
+                n++;
+                if (rendre) continue;
+                bool ok = Remplie(q);
+                if (mieux == null || ok) { mieux = q; rendre = ok; }
+            }
+            autres = Mathf.Max(0, n - 1);
+            return mieux;
+        }
+
+        /// Ce qu'il reste à faire, en quelques mots.
+        public static string Suite(Quete q)
+        {
+            if (Remplie(q)) return "Retourne voir " + Habitants.Nom(q.donneur);
+            if (q.but == ButQuete.Visiter) return "Va voir : " + NomLieu(q.cible);
+            return Avancement(q) + " / " + q.nombre + (q.but == ButQuete.Rapporter ? " " + NomObjet(q.cible) : q.but == ButQuete.Tuer ? " infectés" : " nuits");
+        }
+
+        /// Où aller maintenant ; faux quand la quête n'a pas d'endroit précis.
+        public static bool Cible(Quete q, out Vector3 pos)
+        {
+            pos = Vector3.zero;
+            if (Remplie(q))
+            {
+                Habitant h = Habitants.Celui(q.donneur);
+                if (h == null) return false;
+                pos = h.transform.position;
+                return true;
+            }
+            GameManager g = GameManager.I;
+            if (q.but != ButQuete.Visiter || g == null || g.world == null) return false;
+            foreach (Poi p in g.world.Pois) if (p.id == q.cible) { pos = p.position; return true; }
+            return false;
+        }
+
+        /// Deux lignes par quête en cours, pour la carte.
         public static string Lignes()
         {
-            string s = "";
+            var s = new System.Text.StringBuilder();
             foreach (string id in etat.actives)
             {
                 Quete q = Trouver(id);
                 if (q == null) continue;
-                bool ok = Remplie(q);
-                string suite = ok ? "retourne voir " + Habitants.Nom(q.donneur) : q.but == ButQuete.Visiter ? NomLieu(q.cible)
-                    : Avancement(q) + " / " + q.nombre + (q.but == ButQuete.Rapporter ? " " + NomObjet(q.cible) : q.but == ButQuete.Tuer ? " infectés" : " nuits");
-                s += (s.Length > 0 ? "\n" : "") + q.titre + "  <color=" + (ok ? "#8FC07A" : "#9AA6A2") + ">" + suite + "</color>";
+                if (s.Length > 0) s.Append('\n');
+                s.Append(q.titre).Append("\n<color=").Append(Remplie(q) ? "#A9D696" : "#C3CBC7").Append('>').Append(Suite(q)).Append("</color>");
             }
-            return s;
+            return s.ToString();
         }
 
         public static string NomObjet(string id) { ItemDef d = Items.Get(id); return d != null ? d.name.ToLowerInvariant() : id; }

@@ -547,7 +547,7 @@ namespace BlightedHorizon
 				NetGame.I.ToastRpc("NUIT DE HORDE n°" + num + " : environ " + size + " infectés marchent sur vos bases" + ((num >= 2) ? ", avec des mastodontes" : "") + " ! (les Terres calmes sont épargnées)", 6f);
 				return;
 			}
-			int waveSize = WaveSize;
+			int waveSize = (Players.Count > 0) ? WaveSize : 0;
 			int num2 = 0;
 			for (int i = 0; i < waveSize; i++)
 			{
@@ -608,7 +608,17 @@ namespace BlightedHorizon
 				{
 					if (item != null && (item.Kind == "lit" || item.Kind == "sac_couchage") && item.ownerId.Value == clientId)
 					{
-						return item.transform.position + item.transform.right * 1.2f + Vector3.up * 0.3f;
+						// à côté du lit, là où il y a la place ; sinon debout dessus
+						Transform t = item.transform;
+						foreach (Vector3 cote in new Vector3[4] { t.right * 1.2f, -t.right * 1.2f, t.forward * 1.6f, -t.forward * 1.6f })
+						{
+							Vector3 pied = t.position + cote + Vector3.up * 0.3f;
+							if (!Physics.CheckCapsule(pied + Vector3.up * 0.45f, pied + Vector3.up * 1.45f, 0.27f, -261, QueryTriggerInteraction.Ignore) && !Physics.Linecast(t.position + Vector3.up * 0.9f, pied + Vector3.up * 0.9f, -261, QueryTriggerInteraction.Ignore))
+							{
+								return pied;
+							}
+						}
+						return t.position + Vector3.up * 0.9f;
 					}
 				}
 			}

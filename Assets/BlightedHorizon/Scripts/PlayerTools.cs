@@ -36,6 +36,8 @@ namespace BlightedHorizon
 
 		private float reloadDur = 1.8f;
 
+		private string reloadId;
+
 		private float useT;
 
 		private float useDur = 1f;
@@ -67,6 +69,10 @@ namespace BlightedHorizon
 		private static Material ghostBad;
 
 		private bool ghostValid;
+
+		private Transform tinted;
+
+		private bool tintedOk;
 
 		private int pBuilding;
 
@@ -160,6 +166,19 @@ namespace BlightedHorizon
 			loaded[gun] = ammo;
 		}
 
+		/// <summary>Munitions restées dans les chargeurs, à rendre dans la sauvegarde.</summary>
+		public IEnumerable<ItemStack> LoadedAmmo()
+		{
+			foreach (KeyValuePair<string, int> mag in mags)
+			{
+				ItemDef gun = Items.Get(mag.Key);
+				if (gun != null && mag.Value > 0)
+				{
+					yield return ItemStack.Of(loaded.TryGetValue(mag.Key, out var ammo) ? ammo : gun.ammo, mag.Value);
+				}
+			}
+		}
+
 		public int Mag
 		{
 			get
@@ -215,10 +234,21 @@ namespace BlightedHorizon
 		public override void OnNetworkDespawn()
 		{
 			HideGhost();
+			EndFishing();
 			if (vm != null)
 			{
 				UnityEngine.Object.Destroy(vm.gameObject);
 			}
+		}
+
+		// l'élan d'un coup chargé ne survit ni à la mort, ni à la nage, ni à un menu
+		private void DropCharge()
+		{
+			if (charging && vm != null)
+			{
+				vm.CancelCharge();
+			}
+			charging = (queued = (repeatHarvest = false));
 		}
 
 		private void LateUpdate()
@@ -337,7 +367,13 @@ namespace BlightedHorizon
 				HideGhost();
 				Prompt = null;
 				reloadT = (useT = 0f);
+				DropCharge();
+				EndFishing();
 				return;
+			}
+			if (bobber != null && (pc.Swimming || pinv.HeldId != "canne_peche"))
+			{
+				EndFishing();
 			}
 			Keyboard current = Keyboard.current;
 			ItemDef heldDef = pinv.HeldDef;
@@ -369,6 +405,7 @@ namespace BlightedHorizon
 				// les deux mains servent à nager : l'objet est rangé, on peut seulement ramasser, ouvrir ou monter en barque
 				HideGhost();
 				reloadT = (useT = 0f);
+				DropCharge();
 				Aiming = false;
 				bool hitAny = !InventoryUI.TypingOrOpen && (GameHud.I == null || !GameHud.I.MapOpen);
 				RaycastHit seen = default;
@@ -380,6 +417,7 @@ namespace BlightedHorizon
 			if (InventoryUI.TypingOrOpen || (GameHud.I != null && GameHud.I.MapOpen))
 			{
 				HideGhost();
+				DropCharge();
 				Prompt = null;
 				return;
 			}
@@ -445,7 +483,7 @@ namespace BlightedHorizon
 
 		private void Actions(float dt, ItemDef def)
 		{
-			if (def != null && def.light > 0f)
+			if (def != null && def.light > 0f && !pc.Swimming)
 			{
 				torchT += dt;
 				if (torchT >= 1f)
@@ -456,7 +494,7 @@ namespace BlightedHorizon
 			}
 			if (reloadT > 0f)
 			{
-				if (def == null || def.kind != ItemKind.Gun)
+				if (def == null || def.kind != ItemKind.Gun || def.id != reloadId)
 				{
 					reloadT = 0f;
 					return;
@@ -687,7 +725,7 @@ namespace BlightedHorizon
 					return componentInParent2.Prompt(blade).Replace("<b>E</b>", Key("E"));
 				}
 				Vehicle componentInParent3 = hit.collider.GetComponentInParent<Vehicle>();
-				if (componentInParent3 != null && pc.Riding == null)
+				if (componentInParent3 != null && pc.CanRide)
 				{
 					if (!componentInParent3.Free)
 					{
@@ -1605,6 +1643,7 @@ namespace BlightedHorizon
 					Say("Munition : " + Items.Get(text2).name);
 					reloadDur = def.reload;
 					reloadT = reloadDur;
+					reloadId = def.id;
 					ProgressLabel = "Rechargement";
 					if (vm != null)
 					{
@@ -1627,6 +1666,7 @@ namespace BlightedHorizon
 			{
 				reloadDur = def.reload;
 				reloadT = reloadDur;
+				reloadId = def.id;
 				ProgressLabel = "Rechargement";
 				if (GameAudio.I != null)
 				{
@@ -2680,6 +2720,13 @@ namespace BlightedHorizon
 				ghostOk = GhostMat(new Color(0.35f, 0.75f, 1f, 0.32f));
 				ghostBad = GhostMat(new Color(1f, 0.3f, 0.2f, 0.32f));
 			}
+			// recoloré seulement quand l'aperçu ou son état change
+			if (tinted == ghost && tintedOk == ok)
+			{
+				return;
+			}
+			tinted = ghost;
+			tintedOk = ok;
 			Material material = (ok ? ghostOk : ghostBad);
 			Renderer[] componentsInChildren = ghost.GetComponentsInChildren<Renderer>();
 			foreach (Renderer renderer in componentsInChildren)

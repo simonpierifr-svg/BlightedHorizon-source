@@ -978,7 +978,7 @@ namespace BlightedHorizon
 				return componentInParent;
 			}
 			Deployable componentInParent2 = hitInfo.collider.GetComponentInParent<Deployable>();
-			if (componentInParent2 != null && componentInParent2.Kind != "sac")
+			if (componentInParent2 != null && componentInParent2.Kind != "sac" && componentInParent2.Kind != "largage" && !componentInParent2.World)
 			{
 				return componentInParent2;
 			}

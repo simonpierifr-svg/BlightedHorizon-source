@@ -146,6 +146,7 @@ namespace BlightedHorizon
 			}
 			mesh.RecalculateTangents();
 			mesh.RecalculateBounds();
+			mesh.RecalculateUVDistributionMetrics(); // sans elle, le chargement progressif garde des images trop petites (murs flous de près)
 			return mesh;
 		}
 	}

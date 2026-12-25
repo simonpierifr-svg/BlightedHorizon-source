@@ -234,7 +234,7 @@ namespace BlightedHorizon
 		private void Update()
 		{
 			bool flag = UiOpen();
-			GameInput.Tick(flag);
+			GameInput.Tick(flag || Documents.Ouvert);
 			if (StopRumbleAt > 0f && Time.unscaledTime >= StopRumbleAt)
 			{
 				StopRumbleAt = 0f;

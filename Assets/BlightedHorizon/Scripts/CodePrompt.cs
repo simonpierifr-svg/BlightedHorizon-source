@@ -15,6 +15,10 @@ namespace BlightedHorizon
 
 		private TMP_Text title;
 
+		private TMP_Text annuler;
+
+		private bool pad;
+
 		private Action<string> done;
 
 		public static CodePrompt I { get; private set; }
@@ -41,6 +45,7 @@ namespace BlightedHorizon
 				I.Build();
 			}
 			I.title.text = caption;
+			I.Manette();
 			I.field.text = "";
 			I.done = onCode;
 			I.root.gameObject.SetActive(value: true);
@@ -62,8 +67,7 @@ namespace BlightedHorizon
 			canvas.renderMode = RenderMode.ScreenSpaceOverlay;
 			canvas.sortingOrder = 60;
 			CanvasScaler canvasScaler = gameObject.AddComponent<CanvasScaler>();
-			canvasScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-			canvasScaler.referenceResolution = new Vector2(1920f, 1080f);
+			UI.Echelle(canvasScaler);
 			gameObject.AddComponent<GraphicRaycaster>();
 			root = UI.Panel(transform, "Serrure à code", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(440f, 610f), UI.PanelColor);
 			title = UI.Label(root, "Titre", "", 30f, UI.Ink, new Vector2(20f, -24f), new Vector2(400f, 50f), TextAlignmentOptions.Top);
@@ -84,8 +88,16 @@ namespace BlightedHorizon
 					Press(key);
 				});
 			}
-			UI.Button(root, "Annuler", "ANNULER", new Vector2(65f, -528f), new Vector2(314f, 54f), primary: false, Close);
+			annuler = UI.Button(root, "Annuler", "ANNULER", new Vector2(65f, -528f), new Vector2(314f, 54f), primary: false, Close).GetComponentInChildren<TMP_Text>();
 			root.gameObject.SetActive(value: false);
+		}
+
+		// à la manette le code se tape sur le pavé : le champ ne prend pas la main, sinon CROIX validerait en même temps qu'elle tape
+		private void Manette()
+		{
+			pad = GameInput.UsingPad;
+			field.interactable = !pad;
+			annuler.text = (pad ? (GameInput.East + "  ANNULER") : "ANNULER");
 		}
 
 		private void Press(string key)
@@ -130,7 +142,15 @@ namespace BlightedHorizon
 
 		private void Update()
 		{
-			if (Open && GameInput.Down(Act.Back))
+			if (!Open)
+			{
+				return;
+			}
+			if (pad != GameInput.UsingPad)
+			{
+				Manette();
+			}
+			if (GameInput.Down(Act.Back))
 			{
 				Close();
 			}

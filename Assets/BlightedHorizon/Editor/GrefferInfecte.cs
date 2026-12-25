@@ -20,7 +20,7 @@ namespace BlightedHorizon.EditorTools
                     string t = D + cible + "_corps_" + s + ".png"; File.Copy(Path.Combine(entree, nom + "_" + s + ".png"), t, true); AssetDatabase.ImportAsset(t);
                     var ti = (TextureImporter)AssetImporter.GetAtPath(t);
                     ti.textureType = s == "normal" ? TextureImporterType.NormalMap : TextureImporterType.Default; ti.sRGBTexture = s != "normal"; ti.maxTextureSize = 2048; ti.mipmapEnabled = true;
-                    ti.streamingMipmaps = true; ti.textureCompression = TextureImporterCompression.CompressedHQ; ti.anisoLevel = 4; ti.SaveAndReimport();
+                    ti.streamingMipmaps = false; /* maillage en millimètres posé par script : le chargement progressif affichait des visages en 256 px */ ti.textureCompression = TextureImporterCompression.CompressedHQ; ti.anisoLevel = 4; ti.SaveAndReimport();
                 }
                 // le squelette vient du prefab d'origine (sauvegardé à part au premier passage : son maillage d'origine n'est plus nécessaire)
                 GameObject go = PrefabUtility.LoadPrefabContents(D + p[1] + ".prefab");

@@ -387,7 +387,7 @@ namespace BlightedHorizon
             if (a != null)
             {
                 string clip = null;
-                foreach (AnimationState s in a) { string l = s.name.ToLowerInvariant(); if (clip == null || l.Contains("idle")) clip = s.name; if (l.Contains("idle")) break; }
+                foreach (AnimationState s in a) { string l = s.name.ToLowerInvariant(); bool repos = l.Contains("idle") || l.Contains("default"); if (clip == null || repos) clip = s.name; if (repos) break; }
                 if (clip != null) { a.Play(clip); a[clip].time = 0.3f; a.Sample(); }
             }
             for (int i = 0; i < 4; i++) yield return null;

@@ -116,9 +116,44 @@ namespace BlightedHorizon
 
 		private TMP_Text toggleLabel;
 
-		private readonly List<(Button b, TMP_Text t, Image bg)> tabButtons = new List<(Button, TMP_Text, Image)>();
+		private readonly List<HoverFx> tabButtons = new List<HoverFx>();
 
-		private readonly List<GameObject> recipeRows = new List<GameObject>();
+		private class Ligne
+		{
+			public Button bouton;
+
+			public HoverFx survol;
+
+			public RawImage icone;
+
+			public TMP_Text texte;
+
+			public Recipe recette;
+
+			public PlayerInventory.Job tache;
+
+			// ce qui est déjà affiché : rien n'est réécrit tant que rien ne change
+			public int etat = -1;
+		}
+
+		private static readonly Color RowOn = new Color(0.24f, 0.2f, 0.08f, 0.94f), RowOff = new Color(0.06f, 0.08f, 0.09f, 0.78f), TabOn = new Color(0.32f, 0.27f, 0.1f, 0.94f), TabOff = new Color(1f, 1f, 1f, 0.06f);
+
+		// lignes de recettes et tâches réutilisées : les refaire à chaque changement du sac coûtait cher et faisait perdre des appuis
+		private readonly List<Ligne> recipeRows = new List<Ligne>();
+
+		private readonly List<Ligne> queueRows = new List<Ligne>();
+
+		private readonly List<ScrollRect> tradeScrolls = new List<ScrollRect>();
+
+		private CanvasGroup beltGroup;
+
+		private PlayerStats stats;
+
+		private int vuSelected = -1, vuBelt, vuFile = -1, vuAide = -1, vuFiche, vuProtection = -1;
+
+		private float beltT, croixT;
+
+		private bool vuPad;
 
 		private RectTransform recipeList;
 
@@ -135,8 +170,6 @@ namespace BlightedHorizon
 		private bool dirty = true;
 
 		private bool craftDirty = true;
-
-		private readonly List<TMP_Text> queueLabels = new List<TMP_Text>();
 
 		private PlayerInventory bound;
 
@@ -334,8 +367,8 @@ namespace BlightedHorizon
 			{
 				cardsWallet.text = "<b>" + me.inv.Count("bons") + "</b> bons";
 			}
-			cardsDealer.text = ((dealer.Count == 0) ? "—" : (Hand(dealer, !reveal) + (reveal ? ("   <color=#9AA6A2>(" + Score(dealer) + ")</color>") : "")));
-			cardsPlayer.text = ((hand.Count == 0) ? "—" : (Hand(hand, hideSecond: false) + "   <color=#9AA6A2>(" + Score(hand) + ")</color>"));
+			cardsDealer.text = ((dealer.Count == 0) ? "—" : (Hand(dealer, !reveal) + (reveal ? ("   <color=#B4BDB9>(" + Score(dealer) + ")</color>") : "")));
+			cardsPlayer.text = ((hand.Count == 0) ? "—" : (Hand(hand, hideSecond: false) + "   <color=#B4BDB9>(" + Score(hand) + ")</color>"));
 			bDeal.interactable = !inRound;
 			bHit.interactable = inRound;
 			bStand.interactable = inRound;
@@ -373,6 +406,16 @@ namespace BlightedHorizon
 			else
 			{
 				ShowCards(reveal: false);
+				Viser(bHit);
+			}
+		}
+
+		// le bouton qui vient de servir est éteint : le curseur de la manette va sur le suivant
+		private static void Viser(Button b)
+		{
+			if (GameInput.UsingPad)
+			{
+				UI.PlacerCurseur((RectTransform)b.transform);
 			}
 		}
 
@@ -388,8 +431,9 @@ namespace BlightedHorizon
 				if (Score(hand) > 21)
 				{
 					inRound = false;
-					cardsMsg.text = "<color=#D9442E>Tu dépasses 21 : perdu.</color>";
+					cardsMsg.text = "<color=#F0705C>Tu dépasses 21 : perdu.</color>";
 					ShowCards(reveal: true);
+					Viser(bDeal);
 				}
 				else
 				{
@@ -436,7 +480,7 @@ namespace BlightedHorizon
 			}
 			else
 			{
-				text = "<color=#D9442E>Le croupier gagne (" + num2 + ").</color>";
+				text = "<color=#F0705C>Le croupier gagne (" + num2 + ").</color>";
 			}
 			if (num3 > 0 && me != null)
 			{
@@ -444,6 +488,7 @@ namespace BlightedHorizon
 			}
 			cardsMsg.text = text;
 			ShowCards(reveal: true);
+			Viser(bDeal);
 			if (GameAudio.I != null)
 			{
 				GameAudio.I.Play2D((num3 > 10) ? "Pickup" : "Empty", 0.5f);
@@ -480,6 +525,7 @@ namespace BlightedHorizon
 			scrollRect.horizontal = false;
 			scrollRect.movementType = ScrollRect.MovementType.Clamped;
 			scrollRect.scrollSensitivity = 40f;
+			tradeScrolls.Add(scrollRect);
 			for (int i = 0; i < offers.Length; i++)
 			{
 				Economy.Offer offer = offers[i];
@@ -572,15 +618,15 @@ namespace BlightedHorizon
 			canvas.renderMode = RenderMode.ScreenSpaceOverlay;
 			canvas.sortingOrder = 20;
 			CanvasScaler canvasScaler = gameObject.AddComponent<CanvasScaler>();
-			canvasScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-			canvasScaler.referenceResolution = new Vector2(1920f, 1080f);
-			canvasScaler.matchWidthOrHeight = 0.5f;
+			// au-delà de 1,15 les deux colonnes sortiraient de l'écran
+			UI.Echelle(canvasScaler, 1.15f);
 			gameObject.AddComponent<GraphicRaycaster>();
 			root = (RectTransform)gameObject.transform;
 			float num = 592f;
 			beltRoot = UI.Rect(root, "Barre rapide", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 26f), new Vector2(num, 92f));
 			beltRoot.pivot = new Vector2(0.5f, 0f);
 			beltRoot.anchoredPosition = new Vector2(0f, 26f);
+			beltGroup = beltRoot.gameObject.AddComponent<CanvasGroup>();
 			for (int i = 0; i < 6; i++)
 			{
 				playerSlots[24 + i] = SlotView.Make(this, beltRoot, new Vector2((float)i * 100f, 0f), 92f, Owner.Player, 24 + i, (i + 1).ToString());
@@ -607,17 +653,19 @@ namespace BlightedHorizon
 			{
 				playerSlots[30 + k] = SlotView.Make(this, rectTransform2, new Vector2(0f, -48f - (float)k * 100f), 92f, Owner.Player, 30 + k, Items.WearSlots[k]);
 			}
-			protectionLabel = UI.Label(rectTransform2, "Protection", "", 16f, UI.Mute, new Vector2(0f, -548f), new Vector2(110f, 90f));
+			protectionLabel = UI.Label(rectTransform2, "Protection", "", 16f, UI.Mute, new Vector2(0f, -548f), new Vector2(110f, 100f));
 			infoDesc = UI.Label(infoRoot, "Texte", "", 19f, UI.Mute, new Vector2(16f, -50f), new Vector2(num - 32f, 76f));
-			padHelp = UI.Label(infoRoot, "Aide manette", "", 20f, UI.Ink, new Vector2(0f, -142f), new Vector2(num, 60f));
+			padHelp = UI.Label(infoRoot, "Aide manette", "", 20f, UI.Ink, new Vector2(0f, -142f), new Vector2(num, 90f));
+			padHelp.lineSpacing = 8f;
 			BuildCrafting();
 			BuildContainer();
-			queueText = UI.Label(root, "File", "", 20f, UI.Ink, new Vector2(0f, 0f), new Vector2(520f, 80f), TextAlignmentOptions.BottomRight);
+			queueText = UI.Label(root, "File", "", 19f, UI.Ink, new Vector2(0f, 0f), new Vector2(520f, 80f), TextAlignmentOptions.BottomRight);
+			UI.Ombrer(queueText);
 			RectTransform rectTransform3 = queueText.rectTransform;
 			Vector2 anchorMin = (rectTransform3.anchorMax = new Vector2(1f, 0f));
 			rectTransform3.anchorMin = anchorMin;
 			rectTransform3.pivot = new Vector2(1f, 0f);
-			rectTransform3.anchoredPosition = new Vector2(-28f, 262f);
+			rectTransform3.anchoredPosition = new Vector2(-40f, 132f);
 			dragIcon = UI.Rect(root, "Objet glissé", TL, TL, Vector2.zero, new Vector2(82f, 82f));
 			dragIcon.pivot = new Vector2(0.5f, 0.5f);
 			dragIcon.gameObject.AddComponent<RawImage>().raycastTarget = false;
@@ -638,22 +686,15 @@ namespace BlightedHorizon
 				float num = 700f / (float)Crafting.Tabs.Length;
 				Button button = UI.Button(craftRoot, "Onglet " + t, t.ToUpperInvariant(), new Vector2((float)i * num, -48f), new Vector2(num - 6f, 44f), primary: false, () =>
 				{
-					tab = t;
-					selected = null;
-					craftDirty = true;
-					dirty = true;
-					if (recipeScroll != null)
-					{
-						recipeScroll.verticalNormalizedPosition = 1f;
-					}
+					Onglet(t);
 				});
 				TMP_Text componentInChildren = button.GetComponentInChildren<TMP_Text>();
 				componentInChildren.enableAutoSizing = true;
-				componentInChildren.fontSizeMin = 11f;
-				componentInChildren.fontSizeMax = 17f;
+				componentInChildren.fontSizeMin = 14f;
+				componentInChildren.fontSizeMax = 19f;
 				componentInChildren.characterSpacing = 1f;
 				componentInChildren.textWrappingMode = TextWrappingModes.NoWrap;
-				tabButtons.Add((button, componentInChildren, button.GetComponent<Image>()));
+				tabButtons.Add(button.GetComponent<HoverFx>());
 			}
 			RectTransform rectTransform = UI.Rect(craftRoot, "Recettes (vue)", TL, TL, new Vector2(0f, -104f), new Vector2(330f, 520f));
 			rectTransform.pivot = TL;
@@ -682,19 +723,41 @@ namespace BlightedHorizon
 			craftCost.lineSpacing = 8f;
 			craftButton = UI.Button(parent, "Fabriquer", "FABRIQUER", new Vector2(16f, -440f), new Vector2(322f, 60f), primary: true, () =>
 			{
-				PlayerInventory me = Me;
-				if (me != null && selected != null && me.Craft(selected))
-				{
-					if (GameAudio.I != null)
-					{
-						GameAudio.I.Play2D("Pickup", 0.4f);
-					}
-					craftDirty = (dirty = true);
-				}
+				Fabriquer(selected);
 			});
 			queueRow = UI.Rect(craftRoot, "File d'attente", TL, TL, new Vector2(0f, -636f), new Vector2(700f, 110f));
 			queueRow.pivot = TL;
 			queueRow.anchoredPosition = new Vector2(0f, -636f);
+		}
+
+		private void Onglet(string t)
+		{
+			tab = t;
+			selected = null;
+			craftDirty = (dirty = true);
+			if (recipeScroll != null)
+			{
+				recipeScroll.verticalNormalizedPosition = 1f;
+			}
+		}
+
+		private void Fabriquer(Recipe recette)
+		{
+			PlayerInventory me = Me;
+			if (me == null || recette == null)
+			{
+				return;
+			}
+			selected = recette;
+			craftDirty = (dirty = true);
+			if (me.Craft(recette))
+			{
+				if (GameAudio.I != null)
+				{
+					GameAudio.I.Play2D("Pickup", 0.4f);
+				}
+				GameInput.Rumble(0.1f, 0.25f, 0.06f);
+			}
 		}
 
 		private void BuildContainer()
@@ -785,16 +848,16 @@ namespace BlightedHorizon
 			Open();
 			craftRoot.gameObject.SetActive(value: false);
 			contRoot.gameObject.SetActive(value: true);
-			foreach (SlotView contSlot in contSlots)
-			{
-				Object.Destroy(contSlot.gameObject);
-			}
-			contSlots.Clear();
 			int num = c.View.slots.Length;
 			float num2 = ((num > 18) ? 84f : 92f);
-			for (int i = 0; i < num; i++)
+			for (int i = 0; i < Mathf.Max(num, contSlots.Count); i++)
 			{
-				contSlots.Add(SlotView.Make(this, contRoot, new Vector2((float)(i % 6) * (num2 + 8f), -48f - (float)(i / 6) * (num2 + 8f)), num2, Owner.Container, i, null));
+				Vector2 pos = new Vector2((float)(i % 6) * (num2 + 8f), -48f - (float)(i / 6) * (num2 + 8f));
+				if (i >= contSlots.Count)
+				{
+					contSlots.Add(SlotView.Make(this, contRoot, pos, num2, Owner.Container, i, null));
+				}
+				contSlots[i].Placer(pos, num2, i < num);
 			}
 			contTitle.text = "<b>" + c.Title.ToUpperInvariant() + "</b>";
 			float num3 = -48f - (float)Mathf.CeilToInt((float)num / 6f) * (num2 + 8f) - 8f;
@@ -803,7 +866,17 @@ namespace BlightedHorizon
 			contHint.rectTransform.anchoredPosition = new Vector2(0f, num3 - 68f);
 			bool active = c is Deployable deployable && (deployable.Kind == "fourneau" || deployable.Kind == "feu" || deployable.Kind == "lanterne" || deployable.Kind == "recycleur" || deployable.Kind == "excavatrice");
 			toggleButton.gameObject.SetActive(active);
-			string text = ((c is Deployable deployable2) ? deployable2.Kind : "");
+			AideContenant();
+			dirty = true;
+		}
+
+		private void AideContenant()
+		{
+			if (container == null)
+			{
+				return;
+			}
+			string text = ((container is Deployable deployable2) ? deployable2.Kind : "");
 			contHint.text = text switch
 			{
 				"collecteur_eau" => "La pluie remplit les bouteilles d'eau potable.", 
@@ -812,9 +885,8 @@ namespace BlightedHorizon
 				"feu" => "Viande crue, champignons, eau sale : allume, ça cuit et ça bout tout seul.", 
 				"recycleur" => "Rangée du HAUT : objets à recycler (composants, outils, armes, vêtements). Mets en marche : les produits sortent dans la rangée du BAS.", 
 				"excavatrice" => "Rangée du HAUT : carburant. Mets en marche : la roue-pelle extrait pierre, minerai et soufre dans la rangée du BAS.", 
-				_ => c.CanPut ? "Glisse tes objets ici pour les ranger." : "", 
+				_ => (!container.CanPut) ? "" : (GameInput.UsingPad ? (GameInput.South + " sur un objet de ton sac pour le ranger ici.") : "Glisse tes objets ici pour les ranger."), 
 			};
-			dirty = true;
 		}
 
 		public void RefreshContainer(IContainer c)
@@ -893,15 +965,7 @@ namespace BlightedHorizon
 			}
 			if (s.index >= 30)
 			{
-				for (int i = 0; i < 24; i++)
-				{
-					if (me.inv.slots[i].IsEmpty)
-					{
-						me.Move(s.index, i);
-						break;
-					}
-				}
-				dirty = true;
+				Ranger(me, s.index, 0, 24);
 				return;
 			}
 			if (itemStack.Def != null && itemStack.Def.kind == ItemKind.Wear)
@@ -913,15 +977,71 @@ namespace BlightedHorizon
 			bool flag = s.index >= 24;
 			int num = ((!flag) ? 24 : 0);
 			int num2 = (flag ? 24 : 30);
-			for (int j = num; j < num2; j++)
+			Ranger(me, s.index, num, num2);
+		}
+
+		private void Ranger(PlayerInventory me, int de, int debut, int fin)
+		{
+			dirty = true;
+			for (int i = debut; i < fin; i++)
 			{
-				if (me.inv.slots[j].IsEmpty)
+				if (me.inv.slots[i].IsEmpty)
 				{
-					me.Move(s.index, j);
-					break;
+					me.Move(de, i);
+					return;
 				}
 			}
+			Refus((debut >= 24) ? "La barre rapide est pleine." : "Plus de place dans le sac.");
+		}
+
+		private void Refus(string pourquoi)
+		{
+			infoDesc.text = "<color=#F0705C>" + pourquoi + "</color>";
+			if (GameAudio.I != null)
+			{
+				GameAudio.I.Play2D("Empty", 0.4f);
+			}
+		}
+
+		/// <summary>Coupe une pile en deux : R3 à la manette, clic du milieu à la souris.</summary>
+		public void Diviser(SlotView s)
+		{
+			PlayerInventory me = Me;
+			if (me == null || s == null || Dragging)
+			{
+				return;
+			}
+			ItemStack st = StackOf(s);
+			if (st.IsEmpty)
+			{
+				return;
+			}
+			if (s.owner == Owner.Container)
+			{
+				Refus("Prends la pile dans ton sac pour la diviser.");
+				return;
+			}
+			if (st.amount < 2)
+			{
+				Refus("Il n'y en a qu'un : rien à diviser.");
+				return;
+			}
+			bool place = false;
+			for (int i = 0; i < me.inv.addLimit && !place; i++)
+			{
+				place = me.inv.slots[i].IsEmpty;
+			}
+			if (!place)
+			{
+				Refus("Il faut une case vide pour diviser la pile.");
+				return;
+			}
+			me.Split(s.index, st.amount / 2);
 			dirty = true;
+			if (GameAudio.I != null)
+			{
+				GameAudio.I.Play2D("Pickup", 0.3f);
+			}
 		}
 
 		private static bool Holdable(ItemDef d)
@@ -963,7 +1083,7 @@ namespace BlightedHorizon
 			}
 			else if (!Holdable(st.Def))
 			{
-				infoDesc.text = "Cet objet ne se tient pas en main.";
+				Refus("Cet objet ne se tient pas en main.");
 				return;
 			}
 			else
@@ -989,7 +1109,6 @@ namespace BlightedHorizon
 			}
 			GameInput.Rumble(0.1f, 0.25f, 0.06f);
 			dirty = true;
-			Hover(s);
 		}
 
 		/// <summary>Case où poser le curseur de la manette à l'ouverture : le premier objet qui se tient en main.</summary>
@@ -997,9 +1116,27 @@ namespace BlightedHorizon
 		{
 			screen = Vector2.zero;
 			PlayerInventory me = Me;
-			if (!IsOpen || me == null || Trading)
+			if (!IsOpen || me == null)
 			{
 				return false;
+			}
+			if (Playing || Trading)
+			{
+				Button b = (inRound ? bHit : bDeal);
+				if (Trading)
+				{
+					b = tradeButtons[0].b;
+					foreach (var t in tradeButtons)
+					{
+						if (t.b.interactable)
+						{
+							b = t.b;
+							break;
+						}
+					}
+				}
+				screen = UI.Centre((RectTransform)b.transform);
+				return true;
 			}
 			SlotView best = playerSlots[0];
 			if (container != null)
@@ -1023,21 +1160,53 @@ namespace BlightedHorizon
 					}
 				}
 			}
-			RectTransform rt = (RectTransform)best.transform;
-			screen = RectTransformUtility.WorldToScreenPoint(null, rt.TransformPoint(rt.rect.center));
+			screen = UI.Centre((RectTransform)best.transform);
 			return true;
+		}
+
+		private Ligne Visee(List<Ligne> lignes)
+		{
+			foreach (Ligne l in lignes)
+			{
+				if (l.bouton.gameObject.activeInHierarchy && l.survol.Pointed)
+				{
+					return l;
+				}
+			}
+			return null;
 		}
 
 		private void PadHelp()
 		{
-			if (!GameInput.UsingPad || !IsOpen)
+			bool pad = GameInput.UsingPad && IsOpen;
+			ItemStack st = (pad && hovered != null) ? StackOf(hovered) : default;
+			bool fabrique = pad && craftRoot.gameObject.activeSelf;
+			bool recette = fabrique && Visee(recipeRows) != null;
+			bool tache = fabrique && !recette && Visee(queueRows) != null;
+			// l'aide ne se réécrit que si la case visée, son contenu ou le bouton visé a changé
+			int cle = 0;
+			if (pad)
+			{
+				cle = (((hovered != null) ? (hovered.index + 1 + ((hovered.owner == Owner.Container) ? 100 : 0)) : 0) * 65536) ^ ((st.IsEmpty ? 0 : st.id.GetHashCode()) * 31) ^ ((st.amount > 1) ? 64 : 0) ^ (recette ? 128 : 0) ^ (tache ? 256 : 0) ^ (fabrique ? 512 : 0) ^ ((container != null) ? 1024 : 0) ^ (Dragging ? 2048 : 0) ^ (Playing ? 4096 : 0) ^ (Trading ? 8192 : 0);
+			}
+			if (cle == vuAide)
+			{
+				return;
+			}
+			vuAide = cle;
+			if (!pad)
 			{
 				padHelp.text = "";
 				return;
 			}
-			string K(string b, string t) => "<color=#F2C43D><b>" + b + "</b></color> " + t + "    ";
-			ItemStack st = hovered != null ? StackOf(hovered) : default;
+			string K(string b, string t) => UI.Touche(b) + "\u00a0" + t.Replace(' ', '\u00a0') + "    ";
 			string text = "";
+			if (Dragging)
+			{
+				text = K("CROIX DIRECTIONNELLE", "Choisir la case") + "\nRelâche " + UI.Touche(GameInput.South) + " pour poser";
+				padHelp.text = text;
+				return;
+			}
 			if (hovered != null && !st.IsEmpty)
 			{
 				bool belt = hovered.owner == Owner.Player && hovered.index >= 24 && hovered.index < 30, worn = hovered.owner == Owner.Player && hovered.index >= 30;
@@ -1047,7 +1216,7 @@ namespace BlightedHorizon
 				}
 				else if (container != null && container.CanPut)
 				{
-					text = K(GameInput.South, "Mettre dans le coffre");
+					text = K(GameInput.South, "Déposer");
 				}
 				else if (worn)
 				{
@@ -1057,16 +1226,29 @@ namespace BlightedHorizon
 				{
 					text = K(GameInput.South, "Porter");
 				}
-				else if (Holdable(st.Def))
+				else
 				{
-					text = K(GameInput.South, "Prendre en main") + (belt ? K(GameInput.West, "Ranger dans le sac") : "");
+					text = (Holdable(st.Def) ? K(GameInput.South, "Prendre en main") : "") + K(GameInput.West, belt ? "Ranger dans le sac" : "Mettre dans la barre");
 				}
 				if (hovered.owner == Owner.Player)
 				{
-					text += K(GameInput.North, "Jeter");
+					text += ((st.amount > 1) ? K("R3", "Diviser") : "") + K(GameInput.North, "Jeter");
 				}
+				text += K(GameInput.South + " maintenu", "Déplacer");
 			}
-			padHelp.text = text + "\n" + K(GameInput.LB + " / " + GameInput.RB, "Choisir la case en main") + K(GameInput.East, "Fermer");
+			else if (recette)
+			{
+				text = K(GameInput.South, "Voir la recette") + K(GameInput.West, "Fabriquer");
+			}
+			else if (tache)
+			{
+				text = K(GameInput.South, "Annuler cette fabrication");
+			}
+			else if (Playing || Trading)
+			{
+				text = K(GameInput.South, "Choisir");
+			}
+			padHelp.text = text + ((text.Length > 0) ? "\n" : "") + (Trading ? "" : K(GameInput.LB + " / " + GameInput.RB, "Objet en main")) + (fabrique ? K(GameInput.LT + " / " + GameInput.RT, "Onglet") : "") + K(GameInput.East, "Fermer");
 		}
 
 		public void Drop(SlotView s)
@@ -1174,29 +1356,43 @@ namespace BlightedHorizon
 		{
 			hovered = s;
 			ItemStack itemStack = ((s != null) ? StackOf(s) : default(ItemStack));
+			vuFiche = CleFiche(itemStack);
 			if (itemStack.IsEmpty)
 			{
-				infoName.text = "<color=#9AA6A2>Survole un objet</color>";
-				infoDesc.text = GameInput.UsingPad ? "Croix directionnelle : passer d'une case à l'autre." : "Double clic pour prendre en main · clic droit pour déplacer vite · glisse pour ranger, ou hors de la fenêtre pour jeter.";
+				infoName.text = "<color=#B4BDB9>" + ((s != null) ? "Case vide" : "Choisis un objet") + "</color>";
+				infoDesc.text = GameInput.UsingPad ? "Croix directionnelle : passer d'une case à l'autre." : "Double clic : prendre en main · clic droit : déplacer vite · clic du milieu : diviser la pile. Glisse un objet hors de la fenêtre pour le jeter.";
 				return;
 			}
 			ItemDef def = itemStack.Def;
-			infoName.text = "<b>" + def.name + "</b>" + ((itemStack.amount > 1) ? ("  <color=#9AA6A2>×" + itemStack.amount + "</color>") : "");
+			infoName.text = "<b>" + def.name + "</b>" + ((itemStack.amount > 1) ? ("  <color=#B4BDB9>×" + itemStack.amount + "</color>") : "");
 			string text = ((def.maxCondition > 0f) ? ("\n<color=#E4E8E4>État " + Mathf.RoundToInt(itemStack.condition / def.maxCondition * 100f) + " %</color>") : "");
 			if (def.damage > 0f)
 			{
-				text = text + "  <color=#E4E8E4>Dégâts " + def.damage + "</color>";
+				text = text + ((text.Length > 0) ? "  " : "\n") + "<color=#E4E8E4>Dégâts " + def.damage + "</color>";
 			}
-			infoDesc.text = def.desc + text;
+			infoDesc.text = UI.Fr(def.desc + text);
+		}
+
+		private static int CleFiche(ItemStack st)
+		{
+			if (st.IsEmpty)
+			{
+				return 0;
+			}
+			ItemDef d = st.Def;
+			return (st.id.GetHashCode() * 397 ^ st.amount) * 101 + ((d != null && d.maxCondition > 0f) ? Mathf.RoundToInt(st.condition / d.maxCondition * 100f) : 0);
 		}
 
 		private void Update()
 		{
 			GameManager i = GameManager.I;
 			PlayerInventory me = Me;
-			_ = Keyboard.current;
 			bool flag = i != null && i.Ready && me != null;
-			beltRoot.gameObject.SetActive(flag && !me.GetComponent<PlayerStats>().IsDead);
+			if (flag && (stats == null || bound != me))
+			{
+				stats = me.GetComponent<PlayerStats>();
+			}
+			beltRoot.gameObject.SetActive(flag && !stats.IsDead);
 			if (!flag)
 			{
 				if (IsOpen)
@@ -1204,6 +1400,7 @@ namespace BlightedHorizon
 					Close();
 				}
 				queueText.text = "";
+				vuFile = -1;
 				return;
 			}
 			if (bound != me)
@@ -1218,7 +1415,7 @@ namespace BlightedHorizon
 			}
 			if (!Typing)
 			{
-				if ((GameInput.Down(Act.Inventory) || GameInput.Down(Act.Craft)) && !me.GetComponent<PlayerStats>().IsDead && (GameHud.I == null || !GameHud.I.MapOpen))
+				if ((GameInput.Down(Act.Inventory) || GameInput.Down(Act.Craft)) && !stats.IsDead && (GameHud.I == null || !GameHud.I.MapOpen))
 				{
 					Toggle();
 				}
@@ -1246,8 +1443,45 @@ namespace BlightedHorizon
 					Drop(hovered);
 					dirty = true;
 				}
+				if (GameInput.Pad.rightStickButton.wasPressedThisFrame && hovered != null)
+				{
+					Diviser(hovered);
+				}
+				if (craftRoot.gameObject.activeSelf && !Dragging)
+				{
+					int page = (GameInput.Pad.rightTrigger.wasPressedThisFrame ? 1 : 0) - (GameInput.Pad.leftTrigger.wasPressedThisFrame ? 1 : 0);
+					if (page != 0)
+					{
+						int n = Crafting.Tabs.Length;
+						Onglet(Crafting.Tabs[(System.Array.IndexOf(Crafting.Tabs, tab) + page + n) % n]);
+					}
+					if (hovered == null && GameInput.Pad.buttonWest.wasPressedThisFrame)
+					{
+						Ligne l = Visee(recipeRows);
+						if (l != null)
+						{
+							Fabriquer(l.recette);
+						}
+					}
+				}
+			}
+			if (IsOpen)
+			{
+				SuivreCroix();
+			}
+			if (vuPad != GameInput.UsingPad)
+			{
+				vuPad = GameInput.UsingPad;
+				vuAide = -1;
+				for (int k = 24; k < 30; k++)
+				{
+					playerSlots[k].MontrerTouche(!vuPad);
+				}
+				AideContenant();
+				Hover(hovered);
 			}
 			PadHelp();
+			Barre(me);
 			if (container != null && (!container.Valid || Vector3.Distance(container.Position, me.transform.position) > 4.5f))
 			{
 				Close();
@@ -1263,16 +1497,98 @@ namespace BlightedHorizon
 				dirty = false;
 				Refresh(me);
 			}
-			if (me.queue.Count > 0 && !IsOpen)
+			int attente = me.queue.Count;
+			int cle = (attente == 0 || IsOpen) ? 0 : ((((me.queue[0].recipe.result.GetHashCode() * 31) ^ Mathf.CeilToInt(me.queue[0].left)) * 31 ^ attente) * 2 + (loinEtabli ? 1 : 0));
+			if (cle != vuFile)
 			{
-				PlayerInventory.Job job = me.queue[0];
-				bool flag2 = job.recipe.tier > 0 && !me.NearBench(job.recipe.tier);
-				queueText.text = "Fabrication : <b>" + Items.Get(job.recipe.result).name + "</b>  " + (flag2 ? ("<color=#C8472F>établi " + job.recipe.tier + " requis</color>") : (Mathf.CeilToInt(job.left) + " s")) + ((me.queue.Count > 1) ? ("  <color=#9AA6A2>+" + (me.queue.Count - 1) + "</color>") : "");
+				vuFile = cle;
+				if (cle == 0)
+				{
+					queueText.text = "";
+				}
+				else
+				{
+					PlayerInventory.Job job = me.queue[0];
+					queueText.text = "<color=#B4BDB9>Fabrication :</color> " + Items.Get(job.recipe.result).name + "  " + (loinEtabli ? ("<color=#F0705C>reviens près de l'établi" + ((job.recipe.tier > 1) ? (" (niveau " + job.recipe.tier + ")") : "") + "</color>") : (Mathf.CeilToInt(job.left) + " s")) + ((attente > 1) ? ("  <color=#B4BDB9>+" + (attente - 1) + "</color>") : "");
+				}
 			}
-			else
+		}
+
+		private bool loinEtabli;
+
+		// barre rapide : petite et discrète en jeu, en taille réelle quand le sac est ouvert
+		private void Barre(PlayerInventory me)
+		{
+			if (me.selected != vuSelected)
 			{
-				queueText.text = "";
+				vuSelected = me.selected;
+				beltT = Time.time;
+				dirty = true;
 			}
+			float taille = (IsOpen ? 1f : 0.68f);
+			if (beltRoot.localScale.x != taille)
+			{
+				beltRoot.localScale = Vector3.one * taille;
+			}
+			float cible = ((IsOpen || Time.time - beltT < 3f) ? 1f : 0.45f);
+			if (beltGroup.alpha != cible)
+			{
+				beltGroup.alpha = (IsOpen ? 1f : Mathf.MoveTowards(beltGroup.alpha, cible, Time.unscaledDeltaTime * ((cible > 0.9f) ? 6f : 1.5f)));
+			}
+		}
+
+		// croix directionnelle dans une liste plus longue que sa fenêtre : la liste avance avec le curseur au lieu de le laisser sortir
+		private void SuivreCroix()
+		{
+			Gamepad pad = GameInput.Pad;
+			if (pad == null || !GameInput.UsingPad)
+			{
+				return;
+			}
+			if (pad.dpad.ReadValue().sqrMagnitude > 0.25f)
+			{
+				croixT = Time.unscaledTime + 0.5f;
+			}
+			else if (pad.leftStick.ReadValue().sqrMagnitude > 0.06f || pad.rightStick.ReadValue().sqrMagnitude > 0.06f)
+			{
+				croixT = 0f;
+			}
+			if (Time.unscaledTime > croixT || !UI.LireCurseur(out Vector2 p))
+			{
+				return;
+			}
+			if (Trading)
+			{
+				foreach (ScrollRect t in tradeScrolls)
+				{
+					Avancer(t, p);
+				}
+			}
+			else if (craftRoot.gameObject.activeInHierarchy)
+			{
+				Avancer(recipeScroll, p);
+			}
+		}
+
+		private static void Avancer(ScrollRect liste, Vector2 p)
+		{
+			RectTransform vue = liste.viewport;
+			if (!RectTransformUtility.RectangleContainsScreenPoint(vue, p) || !RectTransformUtility.ScreenPointToLocalPointInRectangle(vue, p, null, out Vector2 l))
+			{
+				return;
+			}
+			const float bord = 100f;
+			float y = liste.content.anchoredPosition.y, reste = Mathf.Max(0f, liste.content.rect.height - vue.rect.height);
+			float bas = bord - (l.y - vue.rect.yMin), haut = bord - (vue.rect.yMax - l.y);
+			float pas = ((bas > 0f) ? Mathf.Min(bas, reste - y) : ((haut > 0f) ? (0f - Mathf.Min(haut, y)) : 0f));
+			if (Mathf.Abs(pas) < 0.5f)
+			{
+				return;
+			}
+			pas = Mathf.Clamp(pas, -1400f * Time.unscaledDeltaTime, 1400f * Time.unscaledDeltaTime);
+			liste.velocity = Vector2.zero;
+			liste.content.anchoredPosition = new Vector2(liste.content.anchoredPosition.x, y + pas);
+			UI.PlacerCurseur(p + new Vector2(0f, pas * vue.lossyScale.y));
 		}
 
 		private void MarkDirty()
@@ -1282,12 +1598,34 @@ namespace BlightedHorizon
 
 		private void Refresh(PlayerInventory me)
 		{
+			int contenu = 17;
 			for (int i = 0; i < playerSlots.Length; i++)
 			{
-				playerSlots[i].Show(me.inv.slots[i], i == 24 + me.selected);
+				ItemStack st = me.inv.slots[i];
+				playerSlots[i].Show(st, i == 24 + me.selected);
+				if (i >= 24 && i < 30)
+				{
+					contenu = contenu * 31 + (st.IsEmpty ? 0 : (st.id.GetHashCode() ^ st.amount));
+				}
 			}
-			if (protectionLabel != null)
+			if (contenu != vuBelt)
 			{
+				vuBelt = contenu;
+				beltT = Time.time;
+			}
+			loinEtabli = me.queue.Count > 0 && me.queue[0].recipe.tier > 0 && !me.NearBench(me.queue[0].recipe.tier);
+			if (!IsOpen)
+			{
+				return;
+			}
+			if (hovered != null && CleFiche(StackOf(hovered)) != vuFiche)
+			{
+				Hover(hovered);
+			}
+			int protection = Mathf.RoundToInt(me.Armor * 100f) + 101 * (Mathf.RoundToInt(me.BiteProtect * 100f) + 101 * (Mathf.RoundToInt(me.Warmth * 100f) + 401 * Mathf.RoundToInt(me.Toxic * 100f)));
+			if (protection != vuProtection)
+			{
+				vuProtection = protection;
 				protectionLabel.text = "Armure " + Mathf.RoundToInt(me.Armor * 100f) + " %\nMorsure " + Mathf.RoundToInt(me.BiteProtect * 100f) + " %\nFroid " + Mathf.RoundToInt(me.Warmth * 100f) + " %" + ((me.Toxic > 0.05f) ? ("\nFiltre " + Mathf.RoundToInt(me.Toxic * 100f) + " %") : "");
 			}
 			if (container != null)
@@ -1329,57 +1667,57 @@ namespace BlightedHorizon
 				RefreshCrafting(me);
 				return;
 			}
-			for (int k = 0; k < queueLabels.Count && k < me.queue.Count; k++)
-			{
-				queueLabels[k].text = ((k == 0) ? (Mathf.CeilToInt(me.queue[0].left) + " s") : "");
-			}
+			RefreshQueue(me);
 		}
 
 		private void RefreshCrafting(PlayerInventory me)
 		{
-			foreach (var tabButton in tabButtons)
+			for (int k = 0; k < tabButtons.Count; k++)
 			{
-				TMP_Text item = tabButton.t;
-				tabButton.bg.color = (item.text.Contains(tab.ToUpperInvariant()) ? new Color(1f, 1f, 1f, 0.22f) : new Color(1f, 1f, 1f, 0.06f));
+				tabButtons[k].SetBase((Crafting.Tabs[k] == tab) ? TabOn : TabOff);
 			}
-			foreach (GameObject recipeRow in recipeRows)
-			{
-				Object.Destroy(recipeRow);
-			}
-			recipeRows.Clear();
 			int num = 0;
-			foreach (Recipe item2 in Crafting.All)
+			foreach (Recipe recette in Crafting.All)
 			{
-				if (!(item2.tab != tab))
+				if (recette.tab != tab)
 				{
-					if (selected == null)
-					{
-						selected = item2;
-					}
-					Recipe rec = item2;
-					ItemDef itemDef = Items.Get(item2.result);
-					bool flag = me.CanCraft(item2);
-					Color color = ((rec == selected) ? new Color(0.24f, 0.2f, 0.08f, 0.94f) : new Color(0.06f, 0.08f, 0.09f, 0.78f));
-					Button button = UI.Button(recipeList, "Recette " + itemDef.name, "", new Vector2(0f, -num * 66), new Vector2(330f, 60f), primary: false, () =>
-					{
-						selected = rec;
-						craftDirty = (dirty = true);
-					});
-					button.GetComponent<Image>().color = color;
-					button.GetComponent<HoverFx>()?.SetBase(color);
-					RawImage rawImage = UI.Rect(button.transform, "Icône", TL, TL, new Vector2(6f, -4f), new Vector2(52f, 52f)).gameObject.AddComponent<RawImage>();
-					rawImage.texture = IconFactory.Get(item2.result);
-					rawImage.raycastTarget = false;
-					rawImage.color = (flag ? Color.white : new Color(1f, 1f, 1f, 0.45f));
-					TMP_Text componentInChildren = button.GetComponentInChildren<TMP_Text>();
-					componentInChildren.alignment = TextAlignmentOptions.MidlineLeft;
-					componentInChildren.rectTransform.anchoredPosition = new Vector2(70f, 0f);
-					componentInChildren.rectTransform.sizeDelta = new Vector2(250f, 60f);
-					componentInChildren.fontSize = 20f;
-					componentInChildren.characterSpacing = 1f;
-					componentInChildren.text = (flag ? "<color=#E4E8E4>" : "<color=#7C8784>") + itemDef.name + ((item2.amount > 1) ? (" ×" + item2.amount) : "") + "</color>" + ((item2.tier > 0) ? ("  <size=70%><color=#E8B923>ÉTABLI " + item2.tier + "</color></size>") : "");
-					recipeRows.Add(button.gameObject);
-					num++;
+					continue;
+				}
+				if (selected == null)
+				{
+					selected = recette;
+				}
+				if (num >= recipeRows.Count)
+				{
+					recipeRows.Add(NouvelleRecette(num));
+				}
+				Ligne l = recipeRows[num++];
+				bool possible = me.CanCraft(recette);
+				int etat = ((recette == selected) ? 1 : 0) | (possible ? 2 : 0);
+				if (l.recette == recette && l.etat == etat)
+				{
+					continue;
+				}
+				bool autre = l.recette != recette;
+				l.recette = recette;
+				l.etat = etat;
+				ItemDef itemDef = Items.Get(recette.result);
+				if (autre)
+				{
+					l.bouton.name = "Recette " + itemDef.name;
+					l.icone.texture = IconFactory.Get(recette.result);
+				}
+				l.bouton.gameObject.SetActive(value: true);
+				l.survol.SetBase((recette == selected) ? RowOn : RowOff);
+				l.icone.color = (possible ? Color.white : new Color(1f, 1f, 1f, 0.45f));
+				l.texte.text = (possible ? "<color=#E4E8E4>" : "<color=#98A29E>") + itemDef.name + ((recette.amount > 1) ? (" ×" + recette.amount) : "") + "</color>" + ((recette.tier > 0) ? ("  <size=75%><color=#E8B923>ÉTABLI " + recette.tier + "</color></size>") : "");
+			}
+			for (int k = num; k < recipeRows.Count; k++)
+			{
+				if (recipeRows[k].recette != null)
+				{
+					recipeRows[k].recette = null;
+					recipeRows[k].bouton.gameObject.SetActive(value: false);
 				}
 			}
 			recipeList.sizeDelta = new Vector2(330f, Mathf.Max(520f, (float)num * 66f));
@@ -1391,11 +1729,11 @@ namespace BlightedHorizon
 				craftInfo.text = Mathf.RoundToInt(selected.time) + " s" + ((selected.tier > 0) ? ("  ·  <color=#E8B923>" + ((selected.tier == 1) ? "établi" : ((selected.tier == 2) ? "atelier (niv. 2)" : "atelier avancé (niv. 3)")) + "</color>") : "");
 				if (itemDef2.kind == ItemKind.Wear)
 				{
-					craftDesc.text = itemDef2.desc + "\n<color=#9AA6A2>" + Items.WearSlots[itemDef2.wearSlot] + " · armure " + Mathf.RoundToInt(itemDef2.armor * 100f) + " % · morsure " + Mathf.RoundToInt(itemDef2.biteProtect * 100f) + " % · chaleur " + Mathf.RoundToInt(itemDef2.warmth * 100f) + " %" + ((itemDef2.toxic > 0f) ? (" · filtre " + Mathf.RoundToInt(itemDef2.toxic * 100f) + " %") : "") + "</color>";
+					craftDesc.text = itemDef2.desc + "\n<color=#B4BDB9>" + Items.WearSlots[itemDef2.wearSlot] + " · armure " + Mathf.RoundToInt(itemDef2.armor * 100f) + " % · morsure " + Mathf.RoundToInt(itemDef2.biteProtect * 100f) + " % · chaleur " + Mathf.RoundToInt(itemDef2.warmth * 100f) + " %" + ((itemDef2.toxic > 0f) ? (" · filtre " + Mathf.RoundToInt(itemDef2.toxic * 100f) + " %") : "") + "</color>";
 				}
 				if (itemDef2.kind != ItemKind.Wear)
 				{
-					craftDesc.text = itemDef2.desc;
+					craftDesc.text = UI.Fr(itemDef2.desc);
 				}
 				StringBuilder stringBuilder = new StringBuilder();
 				(string, int)[] cost = selected.cost;
@@ -1403,37 +1741,84 @@ namespace BlightedHorizon
 				{
 					(string, int) tuple = cost[num2];
 					int num3 = me.inv.Count(tuple.Item1);
-					stringBuilder.Append((num3 >= tuple.Item2) ? "<color=#E4E8E4>" : "<color=#C8472F>").Append(Items.Get(tuple.Item1).name).Append("  ")
+					stringBuilder.Append((num3 >= tuple.Item2) ? "<color=#E4E8E4>" : "<color=#F0705C>").Append(Items.Get(tuple.Item1).name).Append("  ")
 						.Append(tuple.Item2)
-						.Append("</color>  <color=#9AA6A2>(")
+						.Append("</color>  <color=#B4BDB9>(")
 						.Append(num3)
 						.Append(")</color>\n");
 				}
 				craftCost.text = stringBuilder.ToString();
 				craftButton.interactable = me.CanCraft(selected);
 			}
-			foreach (Transform item3 in queueRow)
+			RefreshQueue(me);
+		}
+
+		private Ligne NouvelleRecette(int rang)
+		{
+			Ligne l = new Ligne();
+			l.bouton = UI.Button(recipeList, "Recette", "", new Vector2(0f, -rang * 66), new Vector2(330f, 60f), primary: false, () =>
 			{
-				Object.Destroy(item3.gameObject);
-			}
-			queueLabels.Clear();
-			for (int num4 = 0; num4 < me.queue.Count && num4 < 7; num4++)
+				selected = l.recette;
+				craftDirty = (dirty = true);
+			});
+			l.survol = l.bouton.GetComponent<HoverFx>();
+			l.icone = UI.Rect(l.bouton.transform, "Icône", TL, TL, new Vector2(6f, -4f), new Vector2(52f, 52f)).gameObject.AddComponent<RawImage>();
+			l.icone.raycastTarget = false;
+			l.texte = l.bouton.GetComponentInChildren<TMP_Text>();
+			l.texte.alignment = TextAlignmentOptions.MidlineLeft;
+			l.texte.rectTransform.anchoredPosition = new Vector2(70f, 0f);
+			l.texte.rectTransform.sizeDelta = new Vector2(250f, 60f);
+			l.texte.fontSize = 21f;
+			l.texte.characterSpacing = 1f;
+			return l;
+		}
+
+		private void RefreshQueue(PlayerInventory me)
+		{
+			int n = Mathf.Min(me.queue.Count, 7);
+			for (int k = 0; k < Mathf.Max(n, queueRows.Count); k++)
 			{
-				int idx = num4;
-				PlayerInventory.Job job = me.queue[num4];
-				Button button2 = UI.Button(queueRow, "Tâche", "", new Vector2(num4 * 96, 0f), new Vector2(88f, 88f), primary: false, () =>
+				if (k >= queueRows.Count)
 				{
-					Me.CancelJob(idx);
-					craftDirty = (dirty = true);
-				});
-				RawImage rawImage2 = UI.Rect(button2.transform, "Icône", TL, TL, new Vector2(10f, -6f), new Vector2(68f, 68f)).gameObject.AddComponent<RawImage>();
-				rawImage2.texture = IconFactory.Get(job.recipe.result);
-				rawImage2.raycastTarget = false;
-				TMP_Text componentInChildren2 = button2.GetComponentInChildren<TMP_Text>();
-				componentInChildren2.alignment = TextAlignmentOptions.Bottom;
-				componentInChildren2.fontSize = 16f;
-				componentInChildren2.text = ((num4 == 0) ? (Mathf.CeilToInt(job.left) + " s") : "");
-				queueLabels.Add(componentInChildren2);
+					Ligne q = new Ligne();
+					q.bouton = UI.Button(queueRow, "Tâche", "", new Vector2(k * 96, 0f), new Vector2(88f, 88f), primary: false, () =>
+					{
+						// la file avance toute seule : on annule la tâche affichée, pas celle qui a pris sa place
+						PlayerInventory moi = Me;
+						int rang = ((moi != null) ? moi.queue.IndexOf(q.tache) : (-1));
+						if (rang >= 0)
+						{
+							moi.CancelJob(rang);
+						}
+						craftDirty = (dirty = true);
+					});
+					q.survol = q.bouton.GetComponent<HoverFx>();
+					q.icone = UI.Rect(q.bouton.transform, "Icône", TL, TL, new Vector2(10f, -4f), new Vector2(66f, 66f)).gameObject.AddComponent<RawImage>();
+					q.icone.raycastTarget = false;
+					q.texte = q.bouton.GetComponentInChildren<TMP_Text>();
+					q.texte.alignment = TextAlignmentOptions.Bottom;
+					q.texte.fontSize = 18f;
+					q.texte.characterSpacing = 1f;
+					queueRows.Add(q);
+				}
+				Ligne l = queueRows[k];
+				PlayerInventory.Job job = ((k < n) ? me.queue[k] : null);
+				if (l.tache != job)
+				{
+					l.tache = job;
+					l.etat = -1;
+					if (job != null)
+					{
+						l.icone.texture = IconFactory.Get(job.recipe.result);
+					}
+				}
+				l.bouton.gameObject.SetActive(job != null);
+				int reste = ((k == 0 && job != null) ? Mathf.CeilToInt(job.left) : 0);
+				if (reste != l.etat)
+				{
+					l.etat = reste;
+					l.texte.text = ((reste > 0) ? (reste + " s") : "");
+				}
 			}
 		}
 	}

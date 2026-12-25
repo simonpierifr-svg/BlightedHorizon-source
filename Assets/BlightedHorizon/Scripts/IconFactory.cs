@@ -77,17 +77,26 @@ namespace BlightedHorizon
 			{ "serrure_code", "bh_lecteur" },
 			{ "table_recherche", "bh_pupitre" },
 			{ "excavatrice", "bh_pupitre" },
-			{ "table_cartes", "round_wooden_table_01" }
+			{ "table_cartes", "round_wooden_table_01" },
+			{ "monture_barque", "bh_barque" },
+			{ "monture_ane", "V:ane" },
+			{ "roue", "D:roue" }
 		};
 
 		/// Modèle 3D photographié pour l'icône d'un objet, ou null si l'icône est un simple médaillon dessiné.
 		internal static string ModelOf(string id)
 		{
-			if (PropLibrary.Has("bh_" + id))
+			if (Propre(id))
 			{
 				return "bh_" + id;
 			}
 			return Models.TryGetValue(id, out var m) ? m : null;
+		}
+
+		// le carreau a son vrai modèle de projectile ; « bh_carreau » n'est qu'une ébauche
+		private static bool Propre(string id)
+		{
+			return id != "carreau" && PropLibrary.Has("bh_" + id);
 		}
 
 		private static bool prewarmed;
@@ -145,7 +154,7 @@ namespace BlightedHorizon
 			Texture2D value = null;
 			// les tout premiers rendus de la caméra d'icônes HDRP peuvent sortir vides (préchauffage) :
 			// on réessaie avant de se rabattre sur le médaillon
-			if (PropLibrary.Has("bh_" + id))
+			if (Propre(id))
 			{
 				for (int t = 0; t < 4 && value == null; t++)
 				{
@@ -166,7 +175,7 @@ namespace BlightedHorizon
 			}
 			if (value == null)
 			{
-				if (!retry.Contains(id) && (PropLibrary.Has("bh_" + id) || Models.ContainsKey(id)))
+				if (!retry.Contains(id) && (Propre(id) || Models.ContainsKey(id)))
 				{
 					retry.Add(id);
 				}
@@ -222,6 +231,14 @@ namespace BlightedHorizon
 			if (model.StartsWith("X:"))
 			{
 				gameObject = HeldModels.Weapon(model.Substring(2));
+			}
+			else if (model == "V:ane")
+			{
+				gameObject = Vehicle.AneSeul();
+			}
+			else if (model.StartsWith("D:"))
+			{
+				gameObject = Deployable.Model(model.Substring(2), new Vector3(0f, -1000f, 0f), 0f, null, false);
 			}
 			else if (model.StartsWith("K:"))
 			{
@@ -332,7 +349,8 @@ namespace BlightedHorizon
 			Camera cam = IconCamera();
 			cam.enabled = false;
 			Vector3 normalized = (flag ? new Vector3(-0.12f, 0.45f, -1f) : new Vector3(-0.5f, 0.6f, -0.7f)).normalized;
-			cam.transform.position = bounds.center - normalized * (bounds.extents.magnitude * 4f + 1f);
+			// au-dessus et du côté éclairé : l'inverse montrait le dessous et le dos, dans l'ombre
+			cam.transform.position = bounds.center + normalized * (bounds.extents.magnitude * 4f + 1f);
 			cam.transform.LookAt(bounds.center);
 			float num = float.MaxValue;
 			float num2 = float.MinValue;

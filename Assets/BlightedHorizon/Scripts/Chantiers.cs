@@ -25,6 +25,7 @@ namespace BlightedHorizon
                 else Quai(p, h, g, p.id == "port");
             }
             Physics.SyncTransforms();
+            Enrichir();     // après tout le reste : rien de ce qui est numéroté ou tiré avant ne bouge
         }
 
         /// Place libre et presque plate la plus proche du centre ; un emplacement réservé ne resservira pas.

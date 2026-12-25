@@ -1742,6 +1742,7 @@ namespace BlightedHorizon
 					indexFormat = IndexFormat.UInt32
 				};
 				mesh.CombineMeshes(item.Value.ToArray(), mergeSubMeshes: true, useMatrices: true);
+				mesh.RecalculateUVDistributionMetrics(); // sans elle, le chargement progressif garde des images trop petites (murs flous de près)
 				list4.Add(mesh);
 				list2.Add(new CombineInstance
 				{
@@ -1756,6 +1757,7 @@ namespace BlightedHorizon
 				indexFormat = IndexFormat.UInt32
 			};
 			mesh2.CombineMeshes(list2.ToArray(), mergeSubMeshes: false, useMatrices: false);
+			mesh2.RecalculateUVDistributionMetrics(); // sans elle, le chargement progressif garde des images trop petites (murs flous de près)
 			mesh2.RecalculateBounds();
 			foreach (Mesh item2 in list4)
 			{
@@ -2199,6 +2201,7 @@ namespace BlightedHorizon
 							indexFormat = IndexFormat.UInt32
 						};
 						mesh.CombineMeshes(item.Value.ToArray(), mergeSubMeshes: true, useMatrices: true);
+						mesh.RecalculateUVDistributionMetrics(); // sans elle, le chargement progressif garde des images trop petites (murs flous de près)
 						mesh.RecalculateBounds();
 						GameObject gameObject = new GameObject(item.Key + suffix);
 						gameObject.hideFlags = Hide;
@@ -2267,6 +2270,9 @@ namespace BlightedHorizon
 			};
 		}
 
+		// façade d'une boutique : pas de balcon devant, il cacherait l'enseigne
+		private bool boutique;
+
 		private void KitFacade(Transform root, float x, float z, float w, float d, float y0, float H, float h, bool ruined, Material side, Usage use, float doorX)
 		{
 			if (kb == null)
@@ -2322,7 +2328,7 @@ namespace BlightedHorizon
 						float num8 = tuple.Item3 * ((float)k + 0.5f) / (float)num6 - tuple.Item3 / 2f;
 						Vector3 vector = tuple.Item2 + normalized * num8;
 						vector.y = num7 + 0.85f;
-						if (flag && use == Usage.Maison && (tuple.Item1 == Vector3.back || tuple.Item1 == Vector3.forward) && Rnd() < 0.2f)
+						if (flag && use == Usage.Maison && (tuple.Item1 == Vector3.back || tuple.Item1 == Vector3.forward) && Rnd() < 0.2f && !(boutique && tuple.Item1 == Vector3.back))
 						{
 							Vector3 at = vector;
 							at.y = num7 - 0.02f;
@@ -2677,6 +2683,7 @@ namespace BlightedHorizon
 					indexFormat = IndexFormat.UInt32
 				};
 				mesh.CombineMeshes(item.Value.ToArray(), mergeSubMeshes: true, useMatrices: true);
+				mesh.RecalculateUVDistributionMetrics(); // sans elle, le chargement progressif garde des images trop petites (murs flous de près)
 				GameObject gameObject = new GameObject("Fusion (" + item.Key.name + ")");
 				gameObject.hideFlags = Hide;
 				gameObject.transform.SetParent(group, worldPositionStays: false);
@@ -7947,6 +7954,7 @@ namespace BlightedHorizon
 					name = text2 + " (détail)"
 				};
 				mesh.CombineMeshes(list8.ToArray(), mergeSubMeshes: false, useMatrices: true);
+				mesh.RecalculateUVDistributionMetrics(); // sans elle, le chargement progressif garde des images trop petites (murs flous de près)
 				float num41 = 0.6f / Mathf.Max(0.05f, mesh.bounds.size.y);
 				Vector3[] vertices = mesh.vertices;
 				for (int num42 = 0; num42 < vertices.Length; num42++)
@@ -8378,6 +8386,7 @@ namespace BlightedHorizon
 				name = "Veines"
 			};
 			mesh.CombineMeshes(array2, mergeSubMeshes: true, useMatrices: true);
+			mesh.RecalculateUVDistributionMetrics(); // sans elle, le chargement progressif garde des images trop petites (murs flous de près)
 			GameObject gameObject2 = new GameObject("Veines");
 			gameObject2.hideFlags = Hide;
 			gameObject2.transform.SetParent(rock.transform, worldPositionStays: false);

@@ -42,6 +42,20 @@ namespace BlightedHorizon
 			}
 		}
 
+		/// Coupe tout de suite l'ambiance : le volume survit au retour au menu.
+		public static void Stop()
+		{
+			w = 0f;
+			if (vol != null)
+			{
+				vol.weight = 0f;
+			}
+			if (lp != null)
+			{
+				lp.cutoffFrequency = 22000f;
+			}
+		}
+
 		public static void Tick(bool under)
 		{
 			if (!under && vol == null)

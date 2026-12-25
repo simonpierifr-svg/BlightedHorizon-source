@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
@@ -44,6 +45,12 @@ namespace BlightedHorizon
 			{
 				pending.WipeMap(full);
 			}
+		}
+
+		/// Oublie les survivants de la partie précédente : ils ne doivent pas passer dans une autre île.
+		public static void NewSession()
+		{
+			pending = null;
 		}
 
 		public static WorldSave.Survivor PendingFor(string name)
@@ -146,18 +153,43 @@ namespace BlightedHorizon
 					});
 				}
 			}
+			PlayerController localPlayer = i2.LocalPlayer;
+			string localInventory = "";
 			foreach (PlayerController player in i2.Players)
 			{
 				if (!(player == null) && !(player.Inventory == null))
 				{
 					string name = NetBoot.PlayerName(player.OwnerClientId);
+					List<ItemStack> rest = new List<ItemStack>();
+					string inventory = player.Inventory.SaveContents(rest);
+					if (player == localPlayer)
+					{
+						localInventory = inventory;
+					}
 					data.survivors.Add(new WorldSave.Survivor
 					{
 						name = name,
-						inventory = player.Inventory.inv.Serialize(),
+						inventory = inventory,
 						blueprints = player.Inventory.BlueprintList,
-						position = player.transform.position
+						position = player.SavePosition
 					});
+					if (rest.Count > 0)
+					{
+						Inventory bag = new Inventory(36);
+						foreach (ItemStack item5 in rest)
+						{
+							bag.Add(item5);
+						}
+						data.placed.Add(new WorldSave.Placed
+						{
+							kind = "sac",
+							contents = bag.Serialize(),
+							owner = name,
+							ownerId = player.OwnerClientId,
+							pos = player.SavePosition,
+							health = 200f
+						});
+					}
 				}
 			}
 			if (pending != null)
@@ -170,12 +202,11 @@ namespace BlightedHorizon
 					}
 				}
 			}
-			PlayerController localPlayer = i2.LocalPlayer;
 			if (localPlayer != null && !localPlayer.Stats.IsDead)
 			{
 				data.hasPlayer = true;
-				data.inventory = localPlayer.Inventory.inv.Serialize();
-				data.position = localPlayer.transform.position;
+				data.inventory = localInventory;
+				data.position = localPlayer.SavePosition;
 				data.health = localPlayer.Stats.health;
 				data.hunger = localPlayer.Stats.hunger;
 				data.thirst = localPlayer.Stats.thirst;
@@ -313,15 +344,30 @@ namespace BlightedHorizon
 				if (!string.IsNullOrEmpty(item3.code))
 				{
 					deployable.code.Value = item3.code;
+					deployable.hasCode.Value = true;
+				}
+				if (item3.kind == "largage")
+				{
+					// déjà au sol : sans cette heure passée, il « descendrait » sans fin
+					deployable.timer.Value = 0.001;
 				}
 			}
 		}
 
 		public static void ApplyPlayer(Data d, PlayerController me)
 		{
-			if (d != null && d.hasPlayer && !(me == null))
+			if (d != null && !(me == null))
 			{
 				WorldSave.Survivor survivor = d.Find(NetBoot.PlayerName(me.OwnerClientId));
+				if (!d.hasPlayer)
+				{
+					// partie quittée mort : nouveau départ, mais les plans appris restent
+					if (survivor != null)
+					{
+						me.Inventory.ServerLoad(me.Inventory.inv.Serialize(), survivor.blueprints);
+					}
+					return;
+				}
 				me.Inventory.ServerLoad((survivor != null) ? survivor.inventory : d.inventory, survivor?.blueprints);
 				me.Stats.health = d.health;
 				me.Stats.hunger = d.hunger;

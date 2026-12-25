@@ -25,6 +25,9 @@ namespace BlightedHorizon
 
 		private readonly NetworkVariable<bool> stalkVar = new NetworkVariable<bool>(value: false);
 
+		// broute : décidé par le serveur, sinon les autres joueurs ne voient jamais l'animal manger
+		private readonly NetworkVariable<bool> eatVar = new NetworkVariable<bool>(value: false);
+
 		private float health;
 
 		private float fallT = -1f;
@@ -76,6 +79,13 @@ namespace BlightedHorizon
 		private Vector3 modelPos;
 
 		private float cryT = 10f;
+
+		// allure du clip de marche (m/s au sol à vitesse 1, mesurée sur les modèles) ; 0 : inconnue
+		private float walkPace;
+
+		private float detourT;
+
+		private float detourAngle = 70f;
 
 		public string Kind => Kinds[kind.Value % Kinds.Length];
 
@@ -215,7 +225,7 @@ namespace BlightedHorizon
 			if (Dead)
 			{
 				DieVisual();
-				fallT = 1f;
+				FreezeDead();
 			}
 			NetworkVariable<bool> networkVariable2 = skinned;
 			networkVariable2.OnValueChanged = (NetworkVariable<bool>.OnValueChangedDelegate)Delegate.Combine(networkVariable2.OnValueChanged, (NetworkVariable<bool>.OnValueChangedDelegate)((bool a, bool b) =>
@@ -454,6 +464,18 @@ namespace BlightedHorizon
 			{
 				clipWalk = clipRun;
 			}
+			if (clipRun == null)
+			{
+				clipRun = clipWalk;
+			}
+			if (gameObject == null)
+			{
+				walkPace = Kind == "sanglier" ? 0.58f : Kind == "loup" ? 1.12f : Kind == "cerf" ? 2.45f : 1.55f;
+			}
+			if (anim != null && clipDie != null)
+			{
+				anim[clipDie].wrapMode = WrapMode.ClampForever;
+			}
 			if (clipIdle == null)
 			{
 				clipIdle = clipEat;
@@ -473,6 +495,27 @@ namespace BlightedHorizon
 			else if (fallT < 0f)
 			{
 				fallT = 0f;
+				// sans clip de mort, la course ou l'attaque en boucle continuerait sur le cadavre
+				Play(clipIdle, 0.2f, 1f);
+			}
+		}
+
+		// animal déjà mort à l'arrivée d'un joueur : directement dans sa pose finale
+		private void FreezeDead()
+		{
+			if (clipDie != null)
+			{
+				if (anim != null)
+				{
+					anim.Play(clipDie);
+					anim[clipDie].normalizedTime = 1f;
+				}
+				return;
+			}
+			fallT = 1f;
+			if (anim != null && clipIdle != null)
+			{
+				anim[clipIdle].speed = 0f;
 			}
 		}
 
@@ -503,7 +546,22 @@ namespace BlightedHorizon
 			float num = ((NetGame.I != null) ? NetGame.I.ValidateHit(p.Receive.SenderClientId, damage, point, transform, Height, out var _) : damage);
 			if (!(num < 0f))
 			{
-				damage = num;
+				Blesser(num, point, dir);
+			}
+		}
+
+		// piège, explosion, feu : dégâts décidés par le serveur, sans contrôle d'arme ni de distance
+		public void HitServeur(float damage, Vector3 point, Vector3 dir)
+		{
+			if (IsServer && !Dead)
+			{
+				Blesser(damage, point, dir);
+			}
+		}
+
+		private void Blesser(float damage, Vector3 point, Vector3 dir)
+		{
+			{
 				health -= damage;
 				HitFxRpc(point, dir);
 				PlayerController playerController = GameManager.I.NearestPlayer(transform.position, out var _);
@@ -630,7 +688,7 @@ namespace BlightedHorizon
 				}
 				else if (stalkVar.Value && clipCreep != null && value > 0.2f)
 				{
-					Play(clipCreep, 0.3f, Mathf.Clamp(value / 1.1f, 0.5f, 1.5f));
+					Play(clipCreep, 0.3f, Mathf.Clamp(value / ((walkPace > 0f) ? 1.6f : 1.1f), 0.5f, 1.5f));
 				}
 				else if (value > 3f)
 				{
@@ -638,11 +696,11 @@ namespace BlightedHorizon
 				}
 				else if (value > 0.2f)
 				{
-					Play(clipWalk, 0.25f, (clipWalk == clipRun) ? Mathf.Clamp(value / RunSpeed * 1.4f, 0.3f, 0.8f) : 1f);
+					Play(clipWalk, 0.25f, (clipWalk == clipRun) ? Mathf.Clamp(value / RunSpeed * 1.4f, 0.3f, 0.8f) : ((walkPace > 0f) ? Mathf.Clamp(value / walkPace, 0.5f, 2.4f) : 1f));
 				}
 				else
 				{
-					Play((calmT > 0f && clipEat != null) ? clipEat : clipIdle, 0.4f, 1f);
+					Play((eatVar.Value && clipEat != null) ? clipEat : clipIdle, 0.4f, 1f);
 				}
 				stepT -= value * deltaTime;
 				if (stepT <= 0f && value > 0.5f)
@@ -823,9 +881,17 @@ namespace BlightedHorizon
 			{
 				vector.Normalize();
 				Vector3 vector2 = position + vector * 1.5f;
-				if (gm.world.HeightAt(vector2.x, vector2.z) < 0.4f || Physics.Raycast(position + Vector3.up * 0.7f, vector, 1.4f, -1, QueryTriggerInteraction.Ignore))
+				// le joueur chargé n'est pas un obstacle : sinon l'animal se détourne au moment de mordre et tremble
+				bool blocked = Physics.Raycast(position + Vector3.up * 0.7f, vector, out RaycastHit wall, 1.4f, -1, QueryTriggerInteraction.Ignore) && !(charging && wall.collider.GetComponentInParent<PlayerController>() != null);
+				if (blocked || gm.world.HeightAt(vector2.x, vector2.z) < 0.4f)
 				{
-					vector = Quaternion.Euler(0f, (UnityEngine.Random.value < 0.5f) ? 70f : (-70f), 0f) * vector;
+					// un seul côté gardé pendant le contournement : le tirer à chaque image annulait le virage
+					if (Time.time > detourT)
+					{
+						detourAngle = (UnityEngine.Random.value < 0.5f) ? 70f : (-70f);
+					}
+					detourT = Time.time + 0.8f;
+					vector = Quaternion.Euler(0f, detourAngle, 0f) * vector;
 					if (fleeT <= 0f)
 					{
 						wanderT = 0f;
@@ -836,6 +902,11 @@ namespace BlightedHorizon
 			Vector3 position2 = position + transform.forward * num2 * dt;
 			position2.y = gm.world.HeightAt(position2.x, position2.z);
 			transform.position = position2;
+			bool eating = calmT > 0f && num2 == 0f && fleeT <= 0f && !charging;
+			if (eatVar.Value != eating)
+			{
+				eatVar.Value = eating;
+			}
 			if (Mathf.Abs(num2 - sentSpeed) > 0.3f || (num2 == 0f && sentSpeed != 0f))
 			{
 				sentSpeed = num2;

@@ -719,6 +719,105 @@ def bh_table_cartes():
         for sy in (-1, 1):
             n0 = len(PIECES); cyl(.17, .035, (0, 0, .46), w, "z", 28, .008); tour([(0, .02), (.1, .018), (.155, .005), (.165, -.012)][::-1], cu, 28, (0, 0, .495)); [tube([(.11 * cos(t), .11 * sin(t), .45), (.165 * cos(t), .165 * sin(t), .0)], [.018, .015], wz, 10, 0) for t in [pi / 4 + pi / 2 * k for k in range(4)]]; tube([(.142 * cos(t), .142 * sin(t), .19) for t in [2 * pi * k / 24 for k in range(24)]], .008, a, 8, 0, True); deplace(depuis(n0), (sx * .62, sy * .88, 0), (0, 0, random.uniform(0, 90)))
 
+# ---------------------------------------------------------------- barque, combinaison, veste, lingots
+def interp(P, t, j):
+    """valeur lissée entre les stations (t croissant, colonnes suivantes)"""
+    for a, b in zip(P, P[1:]):
+        if t <= b[0]: k = max(0., (t - a[0]) / (b[0] - a[0])); k = k * k * (3 - 2 * k) if j > 0 else k; return a[j] + (b[j] - a[j]) * k
+    return P[-1][j]
+def manche(P, mat, g, plis=.006, freq=9., nu=56, nv=60, ep=.0025):
+    """fourreau de tissu : stations (z, rayon x, rayon y, décalage x, décalage y), avec plis en travers"""
+    z0, z1 = P[0][0], P[-1][0]
+    def f(u, v):
+        t = 2 * pi * u; z = z0 + (z1 - z0) * v; q = Vector((cos(t) * 1.6 + g, sin(t) * 1.6, z * freq)); w = noise.noise(q) * plis * 1.5 + abs(noise.noise(q * 2.1 + Vector((4, 1, 0)))) * -plis * 1.6 + noise.noise(q * 5.) * plis * .25
+        return (interp(P, z, 3) + (interp(P, z, 1) + w) * cos(t), interp(P, z, 4) + (interp(P, z, 2) + w) * sin(t), z)
+    return nappe(f, nu, nv, mat, ep, True)
+@modele(tex=2048, tris=16000, lod=(.4, .15))
+def bh_barque():
+    """barque de pêche à moteur, 4,7 m : coque à bouchains, membrures, bancs, avirons et hors-bord ; l'étrave vers -Y"""
+    co = peint("coque", "31475a", rayon=.012, usure=.75, rouille=.0, sous=("6d5a44", 0, .8), rayures=.8, sale=.8, var=.4); li = peint("liston", "b9b2a0", rayon=.008, usure=.9, rouille=0, sous=("6d5a44", 0, .8), sale=.8); de = bois("dedans", "7d6a50", "44372a", 1.4, "Y", rayon=.006, sale=.8, usure=.4); ba = bois("banc", "8a7355", "4c3b29", 1.2, "X", rayon=.006, sale=.6, usure=.6)
+    ca = peint("capot", "23272a", rayon=.006, usure=.5, rouille=0, rayures=.6); al = acier("alu", "8a8d8e", .4, rayon=.004, usure=.4, sale=.7); co2 = tissu("cordage", "9a8560", 500., 1.2, rayon=.004); gm = plastique("caoutchouc", "1b1b1b", rayon=.006); vt = plastique("bidon", "7d1f19", rayon=.006)
+    # stations : y (de l'étrave à la poupe), demi-largeur au plat-bord, hauteur du plat-bord, demi-largeur au bouchain, hauteur du bouchain, hauteur de quille
+    S = [(-2.55, .02, 1.02, .012, .62, .5), (-2.2, .34, .95, .17, .4, .22), (-1.6, .68, .85, .46, .27, .08), (-.8, .87, .77, .69, .2, .03), (.2, .92, .73, .76, .18, .02), (1.2, .89, .73, .74, .19, .03), (2.1, .8, .76, .68, .21, .05)]
+    def coupe(y, w, e=0.):                                                                  # w de -1 à 1 : d'un plat-bord à l'autre
+        a = abs(w); s_ = 1 if w >= 0 else -1; L, H, l, h, q = [interp(S, y, j) for j in range(1, 6)]
+        if a < .5: k = a / .5; x, z = l * k, q + (h - q) * k ** 1.3
+        else: k = (a - .5) / .5; x, z = l + (L - l) * k ** .8, h + (H - h) * k
+        return (s_ * max(0., x - e), y, z + e * (1.2 if a < .5 else .3))
+    ny = 40; Y = lambda v: -2.55 + 4.65 * v
+    o = nappe(lambda u, v: coupe(Y(v), 2 * u - 1), 44, ny, co); i_ = nappe(lambda u, v: coupe(min(2.06, Y(v) + .06), 2 * u - 1, .035), 44, ny, de); redresse(o); i_.data.flip_normals() if False else None
+    for q in (.62, .8):                                                                     # virures : clins en relief
+        for s_ in (-1, 1): tube([coupe(Y(v), s_ * q, -.004) for v in np.linspace(.015, .995, 30)], .0085, co, 6, 0, plat=.6)
+    for s_ in (-1, 1):
+        tube([coupe(Y(v), s_, -.012) for v in np.linspace(0, 1, 34)], .03, li, 8, 0, plat=.75); tube([coupe(Y(v), s_ * .93, -.018) for v in np.linspace(.03, 1, 30)], .017, gm, 8, 0)
+    tube([(0, -2.56, 1.06), (0, -2.56, .62), (0, -2.44, .38), (0, -2.1, .17), (0, -1.5, .055), (0, 0, .0), (0, 2.08, .03)], .026, li, 8, 10)
+    nappe(lambda u, v: ((2 * u - 1) * (interp(S, 2.1, 3) + (interp(S, 2.1, 1) - interp(S, 2.1, 3)) * v ** .8) if v > 0 else (2 * u - 1) * .66, 2.1, .06 + (.76 - .06) * v), 12, 8, co, .045); boite((1.56, .07, .05), (0, 2.09, .775), li, .008); boite((.42, .09, .3), (0, 2.12, .66), ba, .008)
+    for y in np.linspace(-1.95, 1.9, 9): tube([coupe(y, w, .042) for w in np.linspace(-.97, .97, 27)], .017, ba, 6, 0)        # membrures
+    for k in range(5): x = (k - 2) * .2; boite((.18, 3.0, .018), (x, .35, .215 + .012 * abs(k - 2)), ba, .004, bosse=.002)      # plancher
+    for y, z in ((-1.35, .56), (.0, .53), (1.35, .55)):
+        L = interp(S, y, 1) - .07; boite((2 * L, .29, .035), (0, y, z), ba, .006, bosse=.003); [boite((.035, .2, .3), (s_ * L * .55, y, z - .16), ba, .005) for s_ in (-1, 1)]
+    nappe(lambda u, v: ((2 * u - 1) * (interp(S, -2.45 + .62 * v, 1) - .03), -2.45 + .62 * v, interp(S, -2.45 + .62 * v, 2) - .035), 10, 8, ba, .02)
+    tour([(0, 0), (.035, 0), (.035, .012), (.018, .02), (.018, .09), (.034, .1), (.034, .115), (0, .115)], al, 16, (0, -2.12, .905)); [tube([(.05 * cos(t * 1.9) * (1 + .1 * t), -1.98 + .11 * sin(t) , .93 + .004 * t) for t in np.linspace(0, 13, 60)], .009, co2, 6, 0)]
+    for s_ in (-1, 1):                                                                      # avirons et dames de nage
+        n0 = len(PIECES); cyl(.019, 2.0, (0, 0, 0), ba, "y", 12, .002); nappe(lambda u, v: ((u - .5) * (.07 + .09 * v ** .6), -1.0 - .5 * v, .006 * cos((u - .5) * 3)), 6, 10, li, .012); deplace(depuis(n0), (s_ * .33, .35, .605), (0, s_ * 6, s_ * 3)); x, y, z = coupe(-.55, s_); tour([(.012, -.05), (.012, .02), (.02, .03), (.012, .04), (0, .04)], al, 12, (x - s_ * .02, y, z + .02)); tube([(x - s_ * .02, y - .035, z + .11), (x - s_ * .02, y - .03, z + .07), (x - s_ * .02, y, z + .055), (x - s_ * .02, y + .03, z + .07), (x - s_ * .02, y + .035, z + .11)], .008, al, 8, 4)
+    # hors-bord : capot, embase, hélice, barre franche
+    n0 = len(PIECES); nappe(lambda u, v: ((.155 * (1 - .55 * abs(2 * v - 1) ** 3.2)) * cos(2 * pi * u) * (1 + .1 * cos(4 * pi * u)), (.235 * (1 - .5 * abs(2 * v - 1) ** 3.2)) * sin(2 * pi * u), .3 * v), 40, 20, ca, 0, True); boite((.31, .47, .025), (0, 0, .07), al, .01); boite((.2, .3, .02), (0, .02, .285), ca, .01); decal(.26, .07, (.158, 0, .17), image("marque", 512, 138, lambda d, w, h, P: d.text((w / 2, h / 2), "MISTRAL 15", font=P(84), fill="#d9d4c6", anchor="mm"), fond="#23272a", rayon=.002, usure=.4, sale=.5), (90, 0, 90))
+    boite((.1, .17, .5), (0, .02, -.22), al, .02, 3); boite((.2, .3, .016), (0, .05, -.42), al, .006); tour([(0, -.17), (.03, -.13), (.045, -.05), (.045, .08), (.03, .13), (0, .15)], al, 18, (0, .02, -.62), (90, 0, 0)); boite((.03, .16, .22), (0, .03, -.52), al, .01); plaque([(-.07, 0), (.08, 0), (.03, -.16), (-.02, -.16)], .012, al, (0, .04, -.66), (90, 0, 90))
+    for k in range(3): n1 = len(PIECES); nappe(lambda u, v: ((u - .5) * (.03 + .07 * sin(pi * min(1, v * .85 + .1))), (u - .5) * .05, .03 + .1 * v), 6, 8, al, .005); deplace(depuis(n1), (0, 0, 0), (0, k * 120, 0)); deplace(depuis(n1), (0, .19, -.62))
+    boite((.16, .06, .22), (0, -.13, -.02), al, .01); tube([(0, -.2, .08), (0, -.42, .11), (.02, -.66, .13)], .016, al, 10, 4); tube([(.012, -.55, .121), (.022, -.72, .135)], .023, gm, 12, 2); deplace(depuis(n0), (0, 2.32, .78), (-4, 0, 0))
+    boite((.26, .36, .2), (-.42, 1.78, .34), vt, .03, 3); cyl(.03, .03, (-.42, 1.7, .455), gm); tube([(-.42, 1.86, .45), (-.3, 2.0, .62), (-.08, 2.12, .84)], .008, gm, 8, 6)
+@modele(tex=2048, tris=14000)
+def bh_combinaison():
+    """combinaison étanche debout, comme sur un cintre : toile enduite jaune, cagoule à visière, bottes et gants noirs, soudures plus claires"""
+    t = M("toile", "a8922f", col2="7f6c20", rug=.5, rayon=.003, usure=.3, sous=("c9ba72", 0, .6), relief=.08, ech_relief=900, sale=.75, crasse="2c2412", var=.4); sd = M("soudure", "c2b255", rug=.42, rayon=.002, usure=.2, sous=("d8cd8d", 0, .5), sale=.6); no = plastique("caoutchouc", "191a1a", rayon=.003, usure=.45, sale=.7); al = acier("filtre", "5d6153", .5, rayon=.002, usure=.5); vi = M("visiere", "1c2326", rug=.1, usure=0, sale=.45, rayures=.0, rayon=.002)
+    manche([(.8, .165, .125, 0, 0), (.9, .185, .14, 0, 0), (1.05, .175, .13, 0, 0), (1.25, .195, .138, 0, 0), (1.38, .205, .125, 0, .003), (1.46, .175, .11, 0, .006), (1.52, .115, .1, 0, .008), (1.58, .1, .1, 0, .0)], t, 1., .009, 8., 72, 72)
+    for s_ in (-1, 1):
+        manche([(.17, .078, .085, s_ * .125, 0), (.24, .1, .1, s_ * .125, 0), (.42, .09, .095, s_ * .118, .0), (.55, .098, .1, s_ * .11, -.012), (.75, .108, .115, s_ * .095, 0), (.88, .1, .125, s_ * .082, 0)], t, 3 + s_, .010, 11.)
+        tour([(.0, 0), (.062, 0), (.07, .012), (.07, .03), (.063, .05), (.066, .12), (.078, .2), (.082, .205), (.076, .21)], no, 24, (s_ * .125, 0, .0)); n0 = len(PIECES); boite((.108, .27, .1), (0, -.055, .056), no, .042, 5, effile=(.86, .8)); boite((.118, .29, .022), (0, -.055, .011), no, .01, 3); deplace(depuis(n0), (s_ * .125, 0, 0), (0, 0, -s_ * 9))
+        n0 = len(PIECES); manche([(-.6, .046, .05, 0, 0), (-.5, .06, .064, 0, 0), (-.32, .062, .068, 0, -.006), (-.27, .067, .072, 0, -.006), (-.1, .074, .08, 0, 0), (.0, .078, .086, -s_ * .012, 0), (.05, .062, .074, -s_ * .036, 0), (.085, .03, .045, -s_ * .06, 0), (.095, .004, .006, -s_ * .068, 0)], t, 7 + s_, .008, 12.); tour([(.04, -.69), (.046, -.62), (.054, -.57), (.058, -.565), (.05, -.56)], no, 20)
+        boite((.052, .088, .1), (0, 0, -.725), no, .02, 3, effile=(1.05, .95)); [tube([(0, y, -.755), (s_ * -.004, y * 1.06, -.8), (s_ * -.014, y * 1.03 - .008, -.845 + abs(y + .01) * .5)], [.0135, .0125, .0095], no, 10, 4) for y in (-.034, -.012, .011, .033)]; tube([(0, -.04, -.69), (0, -.066, -.735), (s_ * -.006, -.068, -.78)], [.016, .0145, .011], no, 10, 4); deplace(depuis(n0), (s_ * .205, 0, 1.4), (0, -s_ * 9, 0))
+    H = lambda th, ph, e=0.: ((.125 + e) * sin(th) * cos(ph), -.005 + (.14 + e) * sin(th) * sin(ph), 1.665 + (.165 + e) * cos(th))
+    nappe(lambda u, v: tuple(Vector(H(.03 + v * 2.55, 2 * pi * u)) + Vector((0, 0, 0)) + Vector((cos(2 * pi * u), sin(2 * pi * u), 0)) * (.012 * noise.noise(Vector((cos(2 * pi * u) * 3, sin(2 * pi * u) * 3, v * 9))))), 56, 40, t, .003, True)
+    nappe(lambda u, v: H(1.2 + .72 * v, -pi / 2 + (u - .5) * 1.75, .010 + .008 * (1 - (2 * v - 1) ** 2)), 30, 14, vi, .003); tube([H(1.56 + .4 * sin(a) * abs(sin(a)) ** -.3 if abs(sin(a)) > .01 else 1.56, -pi / 2 + .93 * cos(a) * abs(cos(a)) ** -.35 if abs(cos(a)) > .01 else -pi / 2, .012) for a in np.linspace(0, 2 * pi, 40, endpoint=False)], .009, no, 8, 0, True)
+    n0 = len(PIECES); tour([(0, 0), (.034, 0), (.036, .006), (.036, .012), (.043, .014), (.043, .05), (.039, .056), (.02, .056), (.018, .052), (0, .052)], al, 28); [boite((.004, .004, .034), (.0435 * cos(a), .0435 * sin(a), .032), al, .001) for a in np.linspace(0, 2 * pi, 18, endpoint=False)]; deplace(depuis(n0), (0, 0, 0), (100, 0, 0)); deplace(depuis(n0), (0, -.135, 1.55))
+    boite((.03, .012, .62), (0, -.142, 1.14), sd, .004, bosse=.003); boite((.012, .008, .6), (0, -.15, 1.14), al, .002); boite((.02, .012, .035), (0, -.155, 1.43), al, .003); tube([(.18 * cos(a), .13 * sin(a), 1.0 + .004 * sin(5 * a)) for a in np.linspace(0, 2 * pi, 40, endpoint=False)], .017, no, 8, 0, True, plat=.4); boite((.06, .014, .045), (0, -.14, 1.0), al, .003)
+    decal(.09, .09, (.1, -.1555, 1.32), image("danger", 256, 256, lambda d, w, h, P: (d.polygon([(w / 2, 16), (w - 12, h - 28), (12, h - 28)], fill="#c9a51e", outline="#111111", width=12), d.text((w / 2, h * .64), "!", font=P(130), fill="#111111", anchor="mm")), fond="#a8922f", rayon=.002, usure=.4, sale=.5), (90, 0, 14))
+@modele(tex=1024, tris=12000)
+def bh_veste_panneau():
+    """veste faite de panneaux routiers découpés, cousus sur une toile"""
+    c = tissu("toile", "4a4031", 600., .8, rayon=.003, sale=.7); b = acier("rivet", "8d8a83", .35, rayon=.0012); sg = tissu("sangle", "33271b", 700., .5, rayon=.002); k0 = dict(rayon=.0025, usure=.85, sous=("8b8882", 1, .45), rouille=.5, rayures=.8, rug=.45, sale=.6)
+    I = [image("jaune", 512, 512, lambda d, w, h, P: (d.rectangle((14, 14, w - 14, h - 14), outline="#1a1a1a", width=14), d.polygon([(w * .5, h * .14), (w * .84, h * .8), (w * .16, h * .8)], outline="#1a1a1a", width=26), d.text((w * .5, h * .59), "!", font=P(190), fill="#1a1a1a", anchor="mm")), fond="#b0912a", **k0),
+         image("bleu", 512, 512, lambda d, w, h, P: (d.rectangle((14, 14, w - 14, h - 14), outline="#cfcbbf", width=12), d.text((w * .5, h * .5), "P", font=P(400), fill="#cfcbbf", anchor="mm")), fond="#2a4d78", **k0),
+         image("blanc", 512, 512, lambda d, w, h, P: (d.ellipse((14, 14, w - 14, h - 14), outline="#9c251c", width=62), d.text((w * .5, h * .5), "50", font=P(230), fill="#1a1a1a", anchor="mm")), fond="#bcb8ac", **k0),
+         image("rouge", 512, 512, lambda d, w, h, P: d.rectangle((40, h * .4, w - 40, h * .6), fill="#d0ccc0"), fond="#8f2219", **k0)]
+    manche([(.0, .158, .098, 0, 0), (.12, .152, .092, 0, 0), (.3, .166, .098, 0, 0), (.43, .168, .09, 0, 0), (.5, .14, .074, 0, 0), (.525, .085, .062, 0, .004)], c, 2., .0025, 9., 64, 40, .004)
+    def tole(m, pts, y0, g, dos=False, R=.17):
+        n0 = len(PIECES); o = tole_bombee(m, pts, R, y0, g=g, dent=.006, ep=0.); xs = [p[0] for p in pts]; zs = [p[1] for p in pts]; uv = o.data.uv_layers.new(name="img")
+        for l in o.data.loops: v = o.data.vertices[l.vertex_index].co; x = R * math.asin(max(-1, min(1, v.x / R))); uv.data[l.index].uv = ((x - min(xs)) / (max(xs) - min(xs)), (v.z - min(zs)) / (max(zs) - min(zs)))
+        if sum(p.normal.y * p.area for p in o.data.polygons) > 0: o.data.flip_normals()
+        q = tole_bombee(b, pts, R, y0 + .003, g=g, dent=.006, ep=.0); 
+        if sum(p.normal.y * p.area for p in q.data.polygons) < 0: q.data.flip_normals()
+        cx, cz = sum(xs) / len(xs), sum(zs) / len(zs)
+        for x, z in pts: x, z = cx + (x - cx) * .86, cz + (z - cz) * .86; rivet((R * sin(x / R), y0 - R * cos(x / R) + R - .002, z), .0052, b, "-y")
+        if dos: deplace(depuis(n0), (0, 0, 0), (0, 0, 180))
+    tole(I[0], [(-.15, .245), (-.008, .235), (-.006, .455), (-.085, .47), (-.155, .4)], -.127, 1); tole(I[2], [(.0, .23), (.15, .25), (.158, .4), (.09, .465), (.004, .45)], -.124, 2); tole(I[3], [(-.145, .06), (.03, .05), (.034, .222), (-.15, .232)], -.122, 3); tole(I[1], [(.024, .045), (.148, .055), (.15, .235), (.02, .228)], -.1185, 4)
+    tole(I[1], [(-.15, .22), (.15, .24), (.14, .45), (-.14, .455)], -.122, 6, True); tole(I[3], [(-.14, .04), (.145, .05), (.15, .225), (-.15, .21)], -.119, 7, True)
+    for s_ in (-1, 1):
+        nappe(lambda u, v: (s_ * (.095 + (v - .5) * .055), -.095 + .19 * u, .488 + .035 * sin(pi * u)), 14, 4, sg, .005); [nappe(lambda u, v, z=z: (s_ * (.162 + .024 * sin(pi * u)), -.085 + .17 * u, z + (v - .5) * .034), 12, 3, sg, .004) for z in (.1, .22)]; [boite((.007, .034, .042), (s_ * .19, 0, z), b, .0015) for z in (.1, .22)]
+        n0 = len(PIECES); o = nappe(lambda u, v: ((u) * .12, (v - .5) * (.17 - .05 * u), -.055 * u * u + .006 * noise.noise(Vector((u * 3, v * 3, s_)))), 12, 12, I[0 if s_ < 0 else 3], .0); uv = o.data.uv_layers.new(name="img")
+        for l in o.data.loops: v = o.data.vertices[l.vertex_index].co; uv.data[l.index].uv = (.5 + v.y / .17, v.x / .12)
+        if sum(p.normal.z * p.area for p in o.data.polygons) < 0: o.data.flip_normals()
+        nappe(lambda u, v: ((u) * .12, (.5 - v) * (.17 - .05 * u), -.003 - .055 * u * u + .006 * noise.noise(Vector((u * 3, 1 - v, s_)))), 12, 12, b, .0); [rivet((x, y, -.055 * (x / .12) ** 2 + .001), .005, b) for x in (.02, .1) for y in (-.055, .055)]; deplace(depuis(n0), (0, 0, 0), (0, 0, 0 if s_ > 0 else 180)); deplace(depuis(n0), (s_ * .125, 0, .475))
+@modele(tex=1024, tris=6000)
+def bh_metal_raffine():
+    """lingots d'acier coulés, frappés d'un numéro, empilés et sanglés"""
+    a = acier("acier", "8f9294", .34, rayon=.0025, usure=.5, sale=.5, rayures=.6, var=.5, rouille=.08); f = image("frappe", 256, 96, lambda d, w, h, P: (d.rounded_rectangle((8, 8, w - 8, h - 8), 10, outline="#4d5052", width=5), d.text((w / 2, h / 2), "FE 99", font=P(58), fill="#3d4042", anchor="mm")), fond="#85888a", metal=1, rug=.42, rayon=.002, usure=.3, sous=("b5b2aa", 1, .3), sale=.6); s = acier("feuillard", "4a4642", .5, rayon=.0015, rouille=.4)
+    def lingot(c, r):
+        n0 = len(PIECES); boite((.17, .07, .036), (0, 0, .018), a, .005, 3, effile=(.9, .76), bosse=.0012); nappe(lambda u, v: ((u - .5) * .12, (v - .5) * .034, .0362 - .0022 * (1 - (2 * u - 1) ** 6) * (1 - (2 * v - 1) ** 6)), 10, 6, a); decal(.062, .023, (0, 0, .0368), f, (0, 0, 0)); deplace(depuis(n0), c, (0, 0, r))
+    for i, y in enumerate((-.076, 0, .076)): lingot((.003 * (i - 1), y, 0), (i - 1) * 1.5)
+    for x in (-.044, .044): lingot((x * 1.0, .0, .0365), 90 + x * 40)
+    lingot((.004, -.004, .073), 8)
+
 if __name__ == "__main__":
     for nom in NOMS or TOUT:
         try:
