@@ -10,12 +10,13 @@ namespace BlightedHorizon
     {
         const float Priorite = 51f, DureeInterieur = 1.5f;
         /// Part du ciel et de la lune de Harlow rendue au reste de l'île : un peu plus sombre qu'en ville, les lampes gardent leur importance.
-        const float PartCiel = 0.5f;
+        const float PartCiel = 0.4f, PartLune = 0.18f;
         /// Libre parcours de la brume de pluie (m) : plus clair qu'en ville, on doit voir venir de loin.
         const float Parcours = 150f;
 
         /// 0 le jour ou sous terre ; DayNightCycle en tire l'éclairement du ciel et de la lune.
         public static float Nuit { get; private set; }
+        public static float Lune { get; private set; }
 
         WorldGenerator monde;
         Volume nuit, jour, brume;
@@ -27,7 +28,7 @@ namespace BlightedHorizon
 
         public static void Creer(WorldGenerator w, Transform parent)
         {
-            Nuit = 0f;
+            Nuit = Lune = 0f;
             if (Kenney.On || w == null) return;
             var o = new GameObject("Image de l'île"); o.transform.SetParent(parent, false);
             var i = o.AddComponent<ImageIle>(); i.monde = w; i.Construire();
@@ -39,7 +40,7 @@ namespace BlightedHorizon
             nuit = Faire("Image de l'île (nuit)"); VolumeProfile p = nuit.sharedProfile;
             expo = p.Add<Exposure>(); expo.limitMin.Override(r.expo - r.marge); expo.limitMax.Override(r.expo + r.marge);
             Bloom halo = p.Add<Bloom>(); halo.intensity.Override(r.halo); halo.threshold.Override(r.haloSeuil); halo.scatter.Override(r.haloLargeur);
-            ColorAdjustments couleur = p.Add<ColorAdjustments>(); couleur.contrast.Override(r.contraste); couleur.saturation.Override(r.saturation * 0.5f);
+            ColorAdjustments couleur = p.Add<ColorAdjustments>(); couleur.contrast.Override(r.contraste + 6f); couleur.saturation.Override(r.saturation * 0.5f);
             LiftGammaGain noirs = p.Add<LiftGammaGain>(); Vector4 bas = r.noirsTeinte; bas.w += r.noirs * 0.6f;
             noirs.lift.Override(bas); noirs.gamma.Override(new Vector4(1f, 1f, 1f, r.demiTeintes));
             ShadowsMidtonesHighlights tons = p.Add<ShadowsMidtonesHighlights>(); tons.shadows.Override(r.ombres); tons.highlights.Override(r.hautes);
@@ -76,7 +77,7 @@ namespace BlightedHorizon
             }
             float n = sousTerre ? 0f : cy.Night01, pluie = Weather.I != null ? Mathf.Clamp01(Weather.I.Rain / 0.6f) : 0f;
             mouille = Mathf.MoveTowards(mouille, pluie, Time.deltaTime / (pluie > mouille ? 20f : 120f));
-            Nuit = n * PartCiel;
+            Nuit = n * Mathf.Lerp(PartCiel + 0.14f, PartCiel, mouille); Lune = n * PartLune;
             Poser(nuit, n); Poser(jour, sousTerre ? 0f : (1f - n) * mouille); Poser(brume, n * mouille);
             dedans = Mathf.MoveTowards(dedans, abri ? 1f : 0f, Time.deltaTime / DureeInterieur);
             expo.limitMin.value = r.expo - r.marge - 0.4f - r.interieur * dedans;
@@ -90,6 +91,6 @@ namespace BlightedHorizon
             v.weight = poids; bool actif = poids > 0.001f; if (v.enabled != actif) v.enabled = actif;
         }
 
-        void OnDestroy() { Nuit = 0f; }
+        void OnDestroy() { Nuit = Lune = 0f; }
     }
 }

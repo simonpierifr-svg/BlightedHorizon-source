@@ -116,7 +116,7 @@ namespace BlightedHorizon
             if (w.RoadDistAt(p.x - d.x * 3f, p.z - d.z * 3f) < w.RoadDistAt(p.x + d.x * 3f, p.z + d.z * 3f)) d = -d;
             Quaternion r = Quaternion.LookRotation(d); Vector3 haut = p + t.up * HautBras; Objet("Bras de lampe", bras, haut, r, 1f, metal);
             bool vit = Tirage(p, 2) < (lieu ? 0.72f : 0.5f);
-            Suspension(haut + d * Bras + Vector3.up * hautBras, 0.72f, vit ? new Lampe { avant = Vector3.zero, sodium = Tirage(p, 3) < 0.7f, gresille = Tirage(p, 4) < Gresillent, phase = a * 60f, lumens = 1300f, portee = 15f } : null);
+            Suspension(haut + d * Bras + Vector3.up * hautBras, 0.72f, vit ? new Lampe { avant = Vector3.zero, sodium = Tirage(p, 3) < 0.7f, gresille = Tirage(p, 4) < Gresillent, phase = a * 60f, lumens = 1900f, portee = 15f } : null);
         }
 
         void Lieu(LampeDeLieu q)
@@ -144,7 +144,7 @@ namespace BlightedHorizon
                 if (pris) continue;
                 var m = new MeshBuilder(1); m.Cylinder(0, Vector3.zero, pince - fixe, 0.022f, 0.022f, 7); m.Cylinder(0, Vector3.zero, v.dehors * 0.04f, 0.07f, 0.07f, 8);
                 Objet("Bras de lampe", m.Build("Bras de lampe"), fixe, Quaternion.identity, 1f, metal);
-                Suspension(pince, 0.62f, new Lampe { avant = v.dehors * 0.4f, sodium = Tirage(v.bas, 3) < 0.65f, gresille = Tirage(v.bas, 4) < Gresillent, phase = Tirage(v.bas, 5) * 60f, lumens = 1100f, portee = 14f }); n++;
+                Suspension(pince, 0.62f, new Lampe { avant = v.dehors * 0.4f, sodium = Tirage(v.bas, 3) < 0.65f, gresille = Tirage(v.bas, 4) < Gresillent, phase = Tirage(v.bas, 5) * 60f, lumens = 1500f, portee = 14f }); n++;
             }
             Debug.Log("ILE appliques de façade : " + n);
         }
