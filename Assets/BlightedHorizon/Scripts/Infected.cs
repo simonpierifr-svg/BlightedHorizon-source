@@ -235,7 +235,7 @@ namespace BlightedHorizon
 			if (m.HasProperty("_BaseColorMap") && m.GetTexture("_BaseColorMap") != null)
 			{
 				float num = UnityEngine.Random.Range(0.78f, 1f);
-				if (m.name == "corps")
+				if (m.name.StartsWith("corps"))
 				{
 					// corps photographiés : la couleur est déjà la bonne, seule la lumière varie d'un infecté à l'autre
 					m.SetColor("_BaseColor", new Color(num, num * 0.97f, num * 0.92f, 1f));
