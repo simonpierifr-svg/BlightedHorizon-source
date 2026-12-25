@@ -2052,6 +2052,31 @@ namespace BlightedHorizon
 			return value;
 		}
 
+		/// Fenêtres d'étage à la vitre entière : bas de la vitre, côté dehors, bâtiment. LueursIle en éclaire quelques-unes la nuit.
+		public readonly List<(Vector3 bas, Vector3 dehors, Transform batiment)> Vitres = new List<(Vector3, Vector3, Transform)>();
+
+		static float basVitre = float.NaN;
+
+		static float BasVitre
+		{
+			get
+			{
+				if (float.IsNaN(basVitre))
+				{
+					basVitre = 0f;
+					KitPiece k = Kit("kit_fenetre_etage_vitre");
+					for (int i = 0; k != null && i < k.lod0.subMeshCount && i < k.roles0.Length; i++)
+					{
+						if (k.roles0[i] == "fond")
+						{
+							basVitre = k.lod0.GetSubMesh(i).bounds.min.y + 0.05f;
+						}
+					}
+				}
+				return basVitre;
+			}
+		}
+
 		private static void KitMeasure()
 		{
 			kitFixDone = true;
@@ -2318,6 +2343,10 @@ namespace BlightedHorizon
 							text = ((num9 < 0.78f) ? "volets" : "condamnee");
 						}
 						KitAdd("kit_fenetre_etage_" + text, vector, tuple.Item1);
+						if (text == "vitre")
+						{
+							Vitres.Add((vector + Vector3.up * BasVitre, tuple.Item1, root));
+						}
 						if (flag && Rnd() < 0.08f)
 						{
 							Vector3 at2 = vector + normalized * 0.95f;
@@ -5242,7 +5271,7 @@ namespace BlightedHorizon
 			return (Biome)biome[num2, num];
 		}
 
-		private float RoadDistAt(float x, float z)
+		internal float RoadDistAt(float x, float z)
 		{
 			int num = Mathf.Clamp((int)((x + half) / size * (float)alphaRes), 0, alphaRes - 1);
 			int num2 = Mathf.Clamp((int)((z + half) / size * (float)alphaRes), 0, alphaRes - 1);
@@ -5351,6 +5380,7 @@ namespace BlightedHorizon
 		public void Generate()
 		{
 			Clear();
+			Vitres.Clear();
 			GeneratedSeed = -1;
 			GameObject gameObject = new GameObject("Monde généré")
 			{
@@ -5389,6 +5419,11 @@ namespace BlightedHorizon
 			GeneratedSeed = seed;
 			generatedMonde = monde;
 			RuePluie.Creer(this, _root);
+			PluieIle.Creer(this, _root);
+			LampesIle.Creer(this, _root);
+			LueursIle.Creer(this, _root);
+			ImageIle.Creer(this, _root);
+			ImpactsIle.Creer(_root);
 		}
 
 		private void BuildHeights()
@@ -6586,7 +6621,7 @@ namespace BlightedHorizon
 			gameObject.transform.SetParent(g, worldPositionStays: false);
 			gameObject.transform.position = new Vector3(cx, y + 2.4f, cz);
 			Lights.Point(gameObject, Palette.SunDusk, 0f, 11f, shadows: true);
-			gameObject.AddComponent<NightLight>();
+			gameObject.AddComponent<NightLight>().nightIntensity = (Kenney.On ? 600f : 110f);
 			for (int l = 0; l < 4; l++)
 			{
 				TryPlace(poi, 4.6f, 3.6f, (float x, float z) =>

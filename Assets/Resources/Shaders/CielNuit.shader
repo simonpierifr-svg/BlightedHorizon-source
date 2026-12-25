@@ -117,6 +117,8 @@ Shader "BlightedHorizon/CielNuit"
         ciel += Etoiles(e, 42.0, px, 0.03, 3.4, 2.5);
         ciel += Etoiles(e, 95.0, px, 0.045 * (1.0 + band), 0.75, 2.5);
         ciel += Etoiles(e, 190.0, px, 0.015 + 0.16 * band * (0.3 + cloud), 0.2, 1.5);
+        // temps couvert : plafond gris, plus de bleu franc
+        c = lerp(dot(c, float3(0.3, 0.45, 0.25)) * float3(0.92, 0.97, 1.12), c, _Clair);
         c += ciel * (smoothstep(0.02, 0.32, d.y) * _Clair);
 
         // lune : boule éclairée de côté, mers sombres, halo

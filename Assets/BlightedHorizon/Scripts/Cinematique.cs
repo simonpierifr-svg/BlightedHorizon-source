@@ -285,7 +285,7 @@ namespace BlightedHorizon
         }
 
         // --- figurants
-        static readonly string[] Morts = { "Infecte_Rodeur", "Infecte_Soldat", "Infecte_Femme", "Infecte_Hazmat", "Infecte_Ecorche" };
+        static readonly string[] Morts = { "Infecte_Rodeur", "Infecte_Soldat", "Infecte_Femme", "Infecte_Hazmat", "Infecte_Ecorche", "Infecte_Ouvrier" };
 
         void Acteurs(Recit.Plan p, Vector3 but, Vector3 cam)
         {

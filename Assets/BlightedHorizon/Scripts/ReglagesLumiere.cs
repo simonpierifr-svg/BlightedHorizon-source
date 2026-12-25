@@ -27,7 +27,7 @@ namespace BlightedHorizon
 		public float temperature = 4f;
 		public float teinte = 0f;
 		public float vignettage = 0.16f;
-		public Vector4 ombres = new Vector4(0.95f, 0.98f, 1.06f, -0.03f);
+		public Vector4 ombres = new Vector4(0.98f, 0.98f, 1.04f, -0.03f);
 
 		private static ReglagesLumiere valeurs;
 

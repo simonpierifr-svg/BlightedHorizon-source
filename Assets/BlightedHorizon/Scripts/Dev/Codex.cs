@@ -261,7 +261,7 @@ namespace BlightedHorizon
             for (int i = 0; i < 4; i++) { var c0 = GameObject.CreatePrimitive(PrimitiveType.Cube); c0.GetComponent<Renderer>().sharedMaterial = Mats.Lit(Color.gray, 0.2f); Photo("essai", "chauffe", c0); yield return null; }
 
             // créatures et personnages
-            foreach (string m in new[] { "Infecte_Rodeur", "Infecte_Hazmat", "Infecte_Ecorche", "Infecte_Soldat", "Infecte_Femme", "Soldat_Garde", "Soldat_Mercenaire", "Soldat_Garde:bleu", "Soldat_Garde:ocre", "Soldat_Garde:vert", "Soldat_Mercenaire:brun", "Soldat_Mercenaire:gris", "Soldat_Mercenaire:noir" })
+            foreach (string m in new[] { "Infecte_Rodeur", "Infecte_Hazmat", "Infecte_Ecorche", "Infecte_Soldat", "Infecte_Femme", "Infecte_Ouvrier", "Soldat_Garde", "Soldat_Mercenaire", "Soldat_Garde:bleu", "Soldat_Garde:ocre", "Soldat_Garde:vert", "Soldat_Mercenaire:brun", "Soldat_Mercenaire:gris", "Soldat_Mercenaire:noir" })
             {
                 string[] mt = m.Split(':');
                 var racine = new GameObject("Créature").transform;
