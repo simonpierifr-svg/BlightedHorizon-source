@@ -542,7 +542,7 @@ namespace BlightedHorizon
 			for (int i = 0; i < num2; i++)
 			{
 				RaycastHit raycastHit = hits[i];
-				if (!(raycastHit.transform == transform) && !raycastHit.transform.IsChildOf(transform) && raycastHit.distance < num)
+				if (!(raycastHit.transform == transform) && !raycastHit.transform.IsChildOf(transform) && raycastHit.distance < num && !DejaMort(raycastHit.transform))
 				{
 					num = raycastHit.distance;
 					best = raycastHit;
@@ -557,7 +557,7 @@ namespace BlightedHorizon
 				for (int j = 0; j < num3; j++)
 				{
 					RaycastHit raycastHit3 = hits[j];
-					if (!(raycastHit3.distance <= 0f) && !(raycastHit3.collider is TerrainCollider) && !(raycastHit3.transform == transform) && !raycastHit3.transform.IsChildOf(transform) && raycastHit3.distance < num5 && raycastHit3.distance < num4)
+					if (!(raycastHit3.distance <= 0f) && !(raycastHit3.collider is TerrainCollider) && !(raycastHit3.transform == transform) && !raycastHit3.transform.IsChildOf(transform) && raycastHit3.distance < num5 && raycastHit3.distance < num4 && !DejaMort(raycastHit3.transform))
 					{
 						num5 = raycastHit3.distance;
 						raycastHit2 = raycastHit3;
@@ -1403,6 +1403,10 @@ namespace BlightedHorizon
 						NetGame.I.DamageStructureRpc(networkObject, num * (1f + num3), 0);
 						pinv.WearHeld(1f);
 					}
+					else if (DecorPhysique.Frapper(hit.collider, hit.point, vector2, heavy ? 30f : 18f))
+					{
+						FxRpc(7, hit.point);
+					}
 				}
 			}
 		}
@@ -1561,6 +1565,11 @@ namespace BlightedHorizon
 					pc.Rig.Shoot();
 				}
 				MuzzleLight(at);
+			}
+			if (kind == 6 || kind == 7)
+			{
+				// balle (6) ou coup (7) d'un autre joueur sur un petit objet du décor
+				DecorPhysique.FrapperDeLoin(at, transform.position + Vector3.up * 1.4f, kind == 6 ? 4f : 20f);
 			}
 			PlayHit(kind, at);
 		}
@@ -2020,6 +2029,13 @@ namespace BlightedHorizon
 			return "<size=80%>" + Key("Clic gauche") + "  Lancer</size>";
 		}
 
+		/// Un corps qui tombe ne protège pas ceux qui sont derrière lui.
+		private static bool DejaMort(Transform t)
+		{
+			Infected z = t.GetComponentInParent<Infected>();
+			return z != null && z.Dead;
+		}
+
 		public bool Shot(ItemDef def, Vector3 from, Vector3 dir, float damage, float range, bool ignite = false)
 		{
 			int num = Physics.RaycastNonAlloc(from, dir, hits, range, -1, QueryTriggerInteraction.Ignore);
@@ -2028,7 +2044,7 @@ namespace BlightedHorizon
 			for (int i = 0; i < num; i++)
 			{
 				RaycastHit raycastHit = hits[i];
-				if (!(raycastHit.transform == base.transform) && !raycastHit.transform.IsChildOf(base.transform) && raycastHit.distance < num2)
+				if (!(raycastHit.transform == base.transform) && !raycastHit.transform.IsChildOf(base.transform) && raycastHit.distance < num2 && !DejaMort(raycastHit.transform))
 				{
 					num2 = raycastHit.distance;
 					hit = raycastHit;
@@ -2155,6 +2171,10 @@ namespace BlightedHorizon
 			if (componentInParent4 != null || deployable != null)
 			{
 				NetGame.I.DamageStructureRpc((componentInParent4 != null) ? componentInParent4.NetworkObject : deployable.NetworkObject, damage, 1);
+			}
+			if (IsOwner && DecorPhysique.Frapper(hit.collider, hit.point, dir, Mathf.Clamp(damage * 0.14f, 1.5f, 9f)))
+			{
+				FxRpc(6, hit.point);
 			}
 			Impact(hit.point, hit.normal);
 			return true;
@@ -2423,7 +2443,7 @@ namespace BlightedHorizon
 				for (int i = 0; i < num3; i++)
 				{
 					Collider collider = overlap[i];
-					if (!(collider is TerrainCollider) && !(collider == hit.collider) && !collider.transform.IsChildOf(transform))
+					if (!(collider is TerrainCollider) && !(collider == hit.collider) && !collider.transform.IsChildOf(transform) && !DejaMort(collider.transform))
 					{
 						ghostValid = false;
 						pWhy = "Pas assez de place";
@@ -2620,7 +2640,7 @@ namespace BlightedHorizon
 						ghostValid = true;
 						for (int j = 0; j < num10; j++)
 						{
-							if (!(overlap[j] is TerrainCollider) && !overlap[j].transform.IsChildOf(transform))
+							if (!(overlap[j] is TerrainCollider) && !overlap[j].transform.IsChildOf(transform) && !DejaMort(overlap[j].transform))
 							{
 								ghostValid = false;
 								pWhy = "Quelque chose gêne";

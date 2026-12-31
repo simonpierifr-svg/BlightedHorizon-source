@@ -80,6 +80,11 @@ namespace BlightedHorizon
 
 		public bool Fitted => fitted;
 
+		private CorpsPhysique corps;
+
+		/// Vrai tant que la physique porte le corps.
+		public bool EnChute => corps != null;
+
 		public static CharacterRig Spawn(string model, Transform parent, float height, Action<Material> tint = null, string tenue = null, string civil = null)
 		{
 			GameObject gameObject = Lot.Charger<GameObject>("Characters/" + model);
@@ -524,6 +529,33 @@ namespace BlightedHorizon
 			}
 		}
 
+		/// Mort avec chute physique. Joue l'animation habituelle, et rend faux, si le squelette, la distance ou le nombre de corps ne s'y prêtent pas.
+		public bool MourirPhysique(Transform racine, Vector3 vitesse)
+		{
+			if (dead)
+			{
+				return false;
+			}
+			corps = (fitted && anim != null) ? CorpsPhysique.Creer(this, racine, vitesse) : null;
+			if (corps == null)
+			{
+				Die();
+				return false;
+			}
+			dead = true;
+			anim.enabled = false; // sinon l'animation reprend les os
+			return true;
+		}
+
+		/// Pousse un corps en train de tomber (vitesse en m/s, déjà réglée selon le coup).
+		public void Elan(Vector3 point, Vector3 elan)
+		{
+			if (corps != null)
+			{
+				corps.Elan(point, elan);
+			}
+		}
+
 		public void SetVisible(bool shadowsOnly)
 		{
 			if (skin != null)
@@ -541,6 +573,10 @@ namespace BlightedHorizon
 				FitHeight(targetHeight, (transform.parent != null) ? transform.parent.position.y : transform.position.y);
 				skin.enabled = true;
 				anim.cullingType = AnimationCullingType.BasedOnRenderers;
+			}
+			if (corps != null && !corps.Appliquer())
+			{
+				corps = null; // figé : les os gardent leur dernière pose
 			}
 			if (zombiePose && !dead && torso != null && skin.isVisible)
 			{
@@ -598,11 +634,29 @@ namespace BlightedHorizon
 			if (bone != null)
 			{
 				hidden.Add(bone);
+				Detacher(bone);
+			}
+		}
+
+		private void Detacher(Transform bone)
+		{
+			if (corps != null)
+			{
+				corps.Retirer(bone);
 			}
 		}
 
 		public void Revive()
 		{
+			if (corps != null)
+			{
+				corps.Annuler();
+				corps = null;
+			}
+			if (anim != null)
+			{
+				anim.enabled = true;
+			}
 			dead = false;
 			hidden.Clear();
 			fallT = -1f;
@@ -652,6 +706,7 @@ namespace BlightedHorizon
 			if (!sharedMesh.isReadable)
 			{
 				hidden.Add(bone);
+				Detacher(bone);
 				return null;
 			}
 			HashSet<int> hashSet = new HashSet<int>();
@@ -743,6 +798,7 @@ namespace BlightedHorizon
 			}
 			UnityEngine.Object.Destroy(mesh);
 			hidden.Add(bone);
+			Detacher(bone);
 			Gore.Stump((bone.parent != null) ? bone.parent : bone, bone.position);
 			if (list.Count < 3)
 			{

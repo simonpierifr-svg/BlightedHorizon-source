@@ -66,7 +66,7 @@ namespace BlightedHorizon
                 else if (a[i] == "-essai-nage") essaiNage = true;
                 else if (a[i] == "-essai-loup") essaiLoup = true;
                 else if (a[i] == "-essai-sac") essaiSac = true;
-                else if (a[i] == "-essai-quai" || a[i] == "-essai-fabrique" || a[i] == "-essai-sac-mort" || a[i] == "-essai-sauvegarde-ecrire" || a[i] == "-essai-sauvegarde-relire") essaiJeu = a[i].Substring(7);
+                else if (a[i] == "-essai-quai" || a[i] == "-essai-corps" || a[i] == "-essai-decor" || a[i] == "-essai-horde" || a[i] == "-essai-fabrique" || a[i] == "-essai-sac-mort" || a[i] == "-essai-sauvegarde-ecrire" || a[i] == "-essai-sauvegarde-relire") essaiJeu = a[i].Substring(7);
                 else if (a[i] == "-essai-gens") essaiGens = true;
                 else if (a[i] == "-cinema" && more) cinema = a[i + 1];
                 else if (a[i] == "-infecte") infecte = true;
@@ -76,6 +76,7 @@ namespace BlightedHorizon
                 else if (a[i] == "-sans-hud") sansHud = true;
                 else if (a[i] == "-planche-icones") planche = true;
                 else if (a[i] == "-diag-rendu") diagRendu = true;
+                else if (a[i] == "-diag-allege") diagAllege = true;
                 else if (a[i] == "-ab-rendu") abRendu = true;
                 else if (a[i] == "-diag-flamme") diagFlamme = true;
                 else if (a[i] == "-feu") feu = true;
@@ -179,7 +180,7 @@ namespace BlightedHorizon
             }
         }
 
-        static string tour, meubles;
+        static string tour, meubles; static bool diagAllege;
         static int meteo = -1;
         bool tenirHeure;
 
@@ -254,6 +255,22 @@ namespace BlightedHorizon
                 ScreenCapture.CaptureScreenshot(f0); Log("vue " + n++ + " " + vue + " caméra " + camPos.ToString("F1") + (cy != null ? " heure " + cy.time.ToString("F1") + " nuit " + cy.Night01.ToString("F2") : "") + (Weather.I != null ? " météo " + Weather.I.Current + " pluie " + Weather.I.Rain.ToString("F2") : "")
                     + (rue == null ? " rue absente" : " rue " + (rue.Active ? "active" : "endormie") + " force " + rue.Contexte.Force.ToString("F2") + " mouillé " + rue.Contexte.Mouille.ToString("F2") + (rue.Contexte.Abri ? " abri" : "")) + (LampesIle.I != null ? " lampes" + LampesIle.I.Etat() : ""));
                 for (int f = 0; f < 3 || f < 60 && !DejaPrise(f0); f++) yield return null;
+                if (diagRendu) { DiagRendu(Camera.main); DiagLod(Camera.main); }
+                if (diagAllege)
+                {
+                    // même partie, même place : modèles pleins, puis allégés avec un seuil de plus en plus franc ; triangles sur 12 images (les ombres ne sont pas refaites à chaque image)
+                    var rs = FindObjectsByType<MeshRenderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None); float seuil = QualitySettings.meshLodThreshold; string texte = "";
+                    foreach (float e in new[] { 0f, 1f, 2f, 4f, 0f })
+                    {
+                        foreach (var r in rs) if (r != null) r.forceMeshLod = (short)(e == 0f ? 0 : -1);
+                        QualitySettings.meshLodThreshold = Mathf.Max(1f, e);
+                        for (int k = 0; k < 4; k++) yield return null;
+                        long max = 0, somme = 0; for (int k = 0; k < 12; k++) { yield return null; long t = RenderStats.Triangles; max = System.Math.Max(max, t); somme += t; }
+                        texte += (e == 0f ? " | plein" : " | seuil " + e) + " moyen=" + somme / 12 + " max=" + max;
+                        ScreenCapture.CaptureScreenshot(Path.Combine(dir, "allege_" + q[0] + "_" + (int)e + ".png")); yield return null;
+                    }
+                    QualitySettings.meshLodThreshold = seuil; Log("allège " + q[0] + " (seuil d'origine " + seuil + ")" + texte);
+                }
                 if (MesuresAudit.Quoi != "tour") continue;
                 // -mesure tour : temps par image à chaque vue, sans synchro verticale, sur 3 s après 1,5 s de calme
                 QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; yield return new WaitForSecondsRealtime(1.5f);
@@ -962,7 +979,7 @@ namespace BlightedHorizon
             if (essaiSac) { yield return EssaiManette.Sac(Log, dir); count = 0; }
             if (essaiJeu != null)
             {
-                yield return essaiJeu == "quai" ? EssaiManette.Quai(Log, dir) : essaiJeu == "fabrique" ? EssaiManette.Fabrique(Log, dir) : EssaiManette.SacDeMort(Log, dir);
+                yield return essaiJeu == "quai" ? EssaiManette.Quai(Log, dir) : essaiJeu == "corps" ? EssaiManette.Corps(Log, dir) : essaiJeu == "horde" ? EssaiManette.Horde(Log, dir) : essaiJeu == "decor" ? EssaiManette.Decor(Log, dir) : essaiJeu == "fabrique" ? EssaiManette.Fabrique(Log, dir) : EssaiManette.SacDeMort(Log, dir);
                 yield return null; Application.Quit(); yield break;
             }
             if (essaiLoup) { yield return EssaiManette.LoupEtBarque(Log, dir); yield return null; Application.Quit(); yield break; }

@@ -1,0 +1,198 @@
+--- a/Assets/BlightedHorizon/Scripts/WorldGenerator.cs
++++ b/Assets/BlightedHorizon/Scripts/WorldGenerator.cs
+@@ -27,6 +27,10 @@
+ 			public string[] roles0;
+ 
+ 			public string[] roles1;
++
++			public Mesh ombrePres;
++
++			public Mesh ombreLoin;
+ 		}
+ 
+ 		private class KitBatch
+@@ -35,6 +39,11 @@
+ 
+ 			public readonly Dictionary<string, List<CombineInstance>> l1 = new Dictionary<string, List<CombineInstance>>();
+ 
++			// formes qui projettent l'ombre de la façade, toutes matières réunies : de près et au loin
++			public readonly List<CombineInstance> ombrePres = new List<CombineInstance>();
++
++			public readonly List<CombineInstance> ombreLoin = new List<CombineInstance>();
++
+ 			public Matrix4x4 w2l;
+ 		}
+ 
+@@ -2137,6 +2146,13 @@
+ 					m = kb.w2l * Matrix4x4.TRS(at, KitRot(outward), Vector3.one) * Matrix4x4.Scale(vector);
+ 					Add(kb.l0, kitPiece.lod0, kitPiece.roles0);
+ 					Add(kb.l1, kitPiece.lod1, kitPiece.roles1);
++					if (kitPiece.ombrePres == null)
++					{
++						kitPiece.ombrePres = FormeOmbre(id, kitPiece, loin: false);
++						kitPiece.ombreLoin = FormeOmbre(id, kitPiece, loin: true);
++					}
++					kb.ombrePres.Add(new CombineInstance { mesh = kitPiece.ombrePres, transform = m });
++					kb.ombreLoin.Add(new CombineInstance { mesh = kitPiece.ombreLoin, transform = m });
+ 				}
+ 			}
+ 			void Add(Dictionary<string, List<CombineInstance>> d, Mesh mesh, string[] roles)
+@@ -2162,6 +2178,66 @@
+ 			KitAdd(id, at, outward, Vector3.one);
+ 		}
+ 
++		/// Forme d'une pièce de façade pour la carte d'ombres : positions soudées, toutes matières réunies.
++		/// De près, seules les parties dont l'ombre ne change pas prennent le modèle simple ; au loin, tout sauf le balcon (ses barreaux se voient).
++		private static Mesh FormeOmbre(string id, KitPiece p, bool loin)
++		{
++			bool etage = id.StartsWith("kit_fenetre_etage");
++			List<Vector3> points = new List<Vector3>();
++			List<int> indices = new List<int>();
++			Dictionary<Vector3Int, int> places = new Dictionary<Vector3Int, int>();
++			Prendre(p.lod0, p.roles0, simple: false);
++			Prendre(p.lod1, p.roles1, simple: true);
++			Mesh mesh = new Mesh
++			{
++				name = "Ombre " + id
++			};
++			mesh.SetVertices(points);
++			mesh.SetTriangles(indices, 0);
++			return mesh;
++			bool Simple(string role)
++			{
++				if (loin)
++				{
++					return id != "kit_balcon";
++				}
++				return id == "kit_bandeau" || id == "kit_socle" || (etage && role == "pierre") || (id == "kit_fenetre_etage_vitre" && role == "verre");
++			}
++			void Prendre(Mesh source, string[] roles, bool simple)
++			{
++				Vector3[] sommets = source.vertices;
++				for (int i = 0; i < source.subMeshCount && i < roles.Length; i++)
++				{
++					// le fond noir des fenêtres d'étage est plaqué sur un mur plein : son ombre ne tombe que derrière lui
++					if (Simple(roles[i]) != simple || (etage && roles[i] == "fond"))
++					{
++						continue;
++					}
++					int[] tri = source.GetTriangles(i);
++					for (int j = 0; j + 2 < tri.Length; j += 3)
++					{
++						int a = Place(sommets[tri[j]]), b = Place(sommets[tri[j + 1]]), c = Place(sommets[tri[j + 2]]);
++						if (a != b && b != c && a != c)
++						{
++							indices.Add(a);
++							indices.Add(b);
++							indices.Add(c);
++						}
++					}
++				}
++			}
++			int Place(Vector3 v)
++			{
++				Vector3Int cle = Vector3Int.RoundToInt(v * 10000f);
++				if (!places.TryGetValue(cle, out int n))
++				{
++					n = (places[cle] = points.Count);
++					points.Add(v);
++				}
++				return n;
++			}
++		}
++
+ 		private void KitEnd(Transform root, Dictionary<string, Material> mats, float size)
+ 		{
+ 			if (kb == null || kb.l0.Count == 0)
+@@ -2176,19 +2252,67 @@
+ 			go.transform.SetParent(root, worldPositionStays: false);
+ 			go.transform.localPosition = Vector3.zero;
+ 			go.transform.localRotation = Quaternion.identity;
+-			Renderer[] renderers = Build(kb.l0, " (détaillé)", shadows: true);
+-			Renderer[] renderers2 = Build(kb.l1, " (simple)", shadows: false);
++			// aucun des deux niveaux ne projette d'ombre : c'est le travail des formes réunies plus bas
++			Renderer[] renderers = Build(kb.l0, " (détaillé)");
++			Renderer[] renderers2 = Build(kb.l1, " (simple)");
++			float finDetail = Mathf.Clamp(0.9f / Mathf.Max(4f, size), 0.06f, 0.2f);
+ 			LODGroup lODGroup = go.AddComponent<LODGroup>();
+ 			lODGroup.SetLODs(new LOD[2]
+ 			{
+-				new LOD(Mathf.Clamp(0.9f / Mathf.Max(4f, size), 0.06f, 0.2f), renderers),
++				new LOD(finDetail, renderers),
+ 				new LOD(0.012f, renderers2)
+ 			});
+ 			lODGroup.fadeMode = LODFadeMode.CrossFade;
+ 			lODGroup.animateCrossFading = true;
+ 			lODGroup.RecalculateBounds();
++			Ombres();
+ 			kb = null;
+-			Renderer[] Build(Dictionary<string, List<CombineInstance>> d, string suffix, bool shadows)
++			// ombre de la façade : un seul dessin par bâtiment. Elle s'arrête exactement où s'arrête le modèle détaillé, comme avant ;
++			// la forme simple prend le relais vers 60 m (champ de 70°, biais 1), dans la dernière cascade du soleil où un point d'ombre fait plus de 10 cm
++			void Ombres()
++			{
++				GameObject o = new GameObject("Ombres de la façade")
++				{
++					hideFlags = Hide
++				};
++				o.transform.SetParent(go.transform, worldPositionStays: false);
++				float relais = lODGroup.size * 0.714f / 60f;
++				Renderer pres = Forme("Façade ombre (proche)", kb.ombrePres);
++				LODGroup g = o.AddComponent<LODGroup>();
++				g.SetLODs((relais > finDetail * 1.1f && relais < 1f)
++					? new LOD[2] { new LOD(relais, new Renderer[1] { pres }), new LOD(finDetail, new Renderer[1] { Forme("Façade ombre (loin)", kb.ombreLoin) }) }
++					: new LOD[1] { new LOD(finDetail, new Renderer[1] { pres }) });
++				g.fadeMode = LODFadeMode.CrossFade;
++				g.animateCrossFading = true;
++				// même repère et même taille que la façade : les deux groupes changent au même moment
++				g.localReferencePoint = lODGroup.localReferencePoint;
++				g.size = lODGroup.size;
++				Renderer Forme(string nom, List<CombineInstance> pieces)
++				{
++					int n = 0;
++					foreach (CombineInstance c in pieces)
++					{
++						n += c.mesh.vertexCount;
++					}
++					Mesh mesh = new Mesh
++					{
++						name = nom,
++						indexFormat = ((n > 65000) ? IndexFormat.UInt32 : IndexFormat.UInt16)
++					};
++					mesh.CombineMeshes(pieces.ToArray(), mergeSubMeshes: true, useMatrices: true);
++					mesh.RecalculateBounds();
++					mesh.UploadMeshData(markNoLongerReadable: true);
++					GameObject gameObject = new GameObject(nom);
++					gameObject.hideFlags = Hide;
++					gameObject.transform.SetParent(o.transform, worldPositionStays: false);
++					gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
++					MeshRenderer meshRenderer = gameObject.AddComponent<MeshRenderer>();
++					meshRenderer.sharedMaterial = mats["fond"]; // opaque et sans découpe ; laissé de côté par les murs mouillés
++					meshRenderer.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
++					return meshRenderer;
++				}
++			}
++			Renderer[] Build(Dictionary<string, List<CombineInstance>> d, string suffix)
+ 			{
+ 				List<Renderer> list = new List<Renderer>();
+ 				foreach (KeyValuePair<string, List<CombineInstance>> item in d)
+@@ -2209,7 +2333,7 @@
+ 						gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+ 						MeshRenderer meshRenderer = gameObject.AddComponent<MeshRenderer>();
+ 						meshRenderer.sharedMaterial = value;
+-						meshRenderer.shadowCastingMode = (shadows ? ShadowCastingMode.On : ShadowCastingMode.Off);
++						meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
+ 						list.Add(meshRenderer);
+ 					}
+ 				}
+--- a/Assets/BlightedHorizon/Scripts/Dev/CaptureAuto.cs
++++ b/Assets/BlightedHorizon/Scripts/Dev/CaptureAuto.cs
+@@ -669,7 +669,7 @@
+                     Mesh m = r is SkinnedMeshRenderer sk ? sk.sharedMesh : (r.TryGetComponent<MeshFilter>(out var mf) ? mf.sharedMesh : null);
+                     if (m == null) continue;
+                     long t = 0; for (int q = 0; q < m.subMeshCount; q++) t += (long)m.GetIndexCount(q) / 3;
+-                    bool vis = GeometryUtility.TestPlanesAABB(planes, r.bounds);
++                    bool vis = r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly && GeometryUtility.TestPlanesAABB(planes, r.bounds);
+                     bool sh = r.shadowCastingMode != UnityEngine.Rendering.ShadowCastingMode.Off && d < shadowDist + size;
+                     Add(m.name, m.subMeshCount, t, vis, sh);
+                 }

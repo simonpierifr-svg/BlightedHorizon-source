@@ -500,6 +500,14 @@ namespace BlightedHorizon
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             pad = (Gamepad)InputSystem.AddDevice("DualShockGamepad");
             pad.MakeCurrent();
+            // temps du jeu fixé image par image : l'essai donne le même résultat sur une machine lente
+            const float pas = 0.04f; Time.captureDeltaTime = pas; OnDemandRendering.renderFrameInterval = 1000;
+            IEnumerator Jeu(float s) { for (int i = 0; i < Mathf.CeilToInt(s / pas); i++) yield return null; }
+            IEnumerator Photo(string n)
+            {
+                OnDemandRendering.renderFrameInterval = 1; Time.captureDeltaTime = 0.0001f; for (int i = 0; i < 3; i++) yield return null;
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, n)); yield return null; yield return null; Time.captureDeltaTime = pas; OnDemandRendering.renderFrameInterval = 1000;
+            }
             var pc = GameManager.I.LocalPlayer;
             var stats = pc.GetComponent<PlayerStats>();
             Vector3 depart = pc.transform.position;
@@ -508,46 +516,46 @@ namespace BlightedHorizon
             {
                 foreach (var v in UnityEngine.Object.FindObjectsByType<Infected>(FindObjectsSortMode.None)) if (v.NetworkObject.IsSpawned) v.NetworkObject.Despawn();
                 pc.Teleport(depart); stats.invincible = false; stats.health = 100f;
-                yield return Attendre(0.5f);
+                yield return Jeu(0.5f);
                 Vector3 av = Quaternion.Euler(0f, pc.Yaw, 0f) * Vector3.forward;
                 Infected.ModeleImpose = m; var inf = NetBoot.I.SpawnInfected(false, pc.transform.position + av * 4f); Infected.ModeleImpose = -1;
-                yield return Attendre(0.3f);
+                yield return Jeu(0.3f);
                 if (inf == null) { Note(noms[m] + " : apparaît", false); continue; }
                 int os = 0; for (int b = 0; b < 5; b++) if (inf.Os(b) != null) os++;
                 Note(noms[m] + " : tête et membres repérés", os == 5, os + " sur 5");
                 Vector3 p0 = inf.transform.position; inf.Hear(pc.transform.position, 30f);
                 // il vient et mord
-                float t = Time.realtimeSinceStartup, proche = 99f;
-                while (Time.realtimeSinceStartup - t < 9f && stats.health > 97f && !inf.Dead) { Viser(pc, inf); proche = Mathf.Min(proche, Vector3.Distance(inf.transform.position, pc.transform.position)); yield return null; }
+                float t = Time.time, proche = 99f;
+                while (Time.time - t < 9f && stats.health > 97f && !inf.Dead) { Viser(pc, inf); proche = Mathf.Min(proche, Vector3.Distance(inf.transform.position, pc.transform.position)); yield return null; }
                 Note(noms[m] + " : marche vers le joueur", Vector3.Distance(inf.transform.position, p0) > 1f, "au plus près " + proche.ToString("F1") + " m");
-                Note(noms[m] + " : attaque", stats.health < 97f, "santé " + stats.health.ToString("F0") + " après " + (Time.realtimeSinceStartup - t).ToString("F1") + " s");
-                ScreenCapture.CaptureScreenshot(Path.Combine(dir, "combat_" + m + "_attaque.png"));
-                yield return Attendre(0.2f);
-                stats.invincible = true; t = Time.realtimeSinceStartup; int coups = 0; bool vu = false;
-                while (!inf.Dead && Time.realtimeSinceStartup - t < 25f)
+                Note(noms[m] + " : attaque", stats.health < 97f, "santé " + stats.health.ToString("F0") + " après " + (Time.time - t).ToString("F1") + " s");
+                yield return Photo("combat_" + m + "_attaque.png");
+                yield return Jeu(0.2f);
+                stats.invincible = true; t = Time.time; int coups = 0; bool vu = false;
+                while (!inf.Dead && Time.time - t < 25f)
                 {
                     Viser(pc, inf); Envoyer((pad.rightTrigger, 1f)); yield return null; yield return null; Envoyer((pad.rightTrigger, 0f)); coups++;
-                    float c = Time.realtimeSinceStartup;
-                    while (Time.realtimeSinceStartup - c < 0.45f) { Viser(pc, inf); if (!vu && coups == 2 && Time.realtimeSinceStartup - c > 0.25f) { vu = true; ScreenCapture.CaptureScreenshot(Path.Combine(dir, "combat_" + m + "_coup.png")); } yield return null; }
+                    float c = Time.time;
+                    while (Time.time - c < 0.45f) { Viser(pc, inf); if (!vu && coups == 2 && Time.time - c > 0.25f) { vu = true; yield return Photo("combat_" + m + "_coup.png"); } yield return null; }
                 }
-                Note(noms[m] + " : meurt sous les coups", inf.Dead, coups + " coups, " + (Time.realtimeSinceStartup - t).ToString("F1") + " s");
-                pc.SetLook(pc.Yaw, 32f); yield return Attendre(2.5f);
+                Note(noms[m] + " : meurt sous les coups", inf.Dead, coups + " coups, " + (Time.time - t).ToString("F1") + " s");
+                pc.SetLook(pc.Yaw, 32f); yield return Jeu(2.5f);
                 var peau = inf.GetComponentInChildren<SkinnedMeshRenderer>();
                 Note(noms[m] + " : couché au sol", inf.Os(0) != null && inf.Os(0).position.y - inf.transform.position.y < 0.7f, "tête à " + (inf.Os(0) != null ? (inf.Os(0).position.y - inf.transform.position.y).ToString("F2") : "?") + " m" + (peau == null ? ", sans peau" : ""));
-                ScreenCapture.CaptureScreenshot(Path.Combine(dir, "combat_" + m + "_mort.png"));
-                yield return Attendre(0.5f);
+                yield return Photo("combat_" + m + "_mort.png");
+                yield return Jeu(0.5f);
                 // décapité
                 Infected.ModeleImpose = m; var i2 = NetBoot.I.SpawnInfected(false, pc.transform.position + Quaternion.Euler(0f, pc.Yaw, 0f) * new Vector3(0.6f, 0f, 2.2f)); Infected.ModeleImpose = -1;
-                yield return Attendre(0.4f);
-                if (i2 != null && i2.Os(0) != null) { i2.Hit(50f, 0, true, i2.Os(0).position, av); pc.SetLook(pc.Yaw, 15f); yield return Attendre(0.35f); ScreenCapture.CaptureScreenshot(Path.Combine(dir, "combat_" + m + "_tete.png")); yield return Attendre(0.3f); Note(noms[m] + " : tué net par la tête", i2.Dead); }
+                yield return Jeu(0.4f);
+                if (i2 != null && i2.Os(0) != null) { i2.Hit(50f, 0, true, i2.Os(0).position, av); pc.SetLook(pc.Yaw, 15f); yield return Jeu(0.35f); yield return Photo("combat_" + m + "_tete.png"); yield return Jeu(0.3f); Note(noms[m] + " : tué net par la tête", i2.Dead); }
             }
             // trace d'explosion : une fois la fumée retombée
-            pc.Teleport(depart); pc.SetLook(pc.Yaw, 20f); yield return Attendre(0.5f);
+            pc.Teleport(depart); pc.SetLook(pc.Yaw, 20f); yield return Jeu(0.5f);
             Fx.Explosion(pc.transform.position + Quaternion.Euler(0f, pc.Yaw, 0f) * Vector3.forward * 5f, 2.5f);
-            yield return Attendre(18f);
-            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "explosion_trace.png"));
-            yield return Attendre(1f);
-            Application.Quit();
+            yield return Jeu(18f);
+            yield return Photo("explosion_trace.png");
+            yield return Jeu(1f);
+            Time.captureDeltaTime = 0f; Bilan("combat", dir); Application.Quit();
         }
 
         static void Viser(PlayerController pc, Infected i)
@@ -603,6 +611,139 @@ namespace BlightedHorizon
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             if (SystemInfo.graphicsDeviceName.Contains("llvmpipe")) { Alleger(); OnDemandRendering.renderFrameInterval = 1; }
             pad = (Gamepad)InputSystem.AddDevice("DualShockGamepad"); pad.MakeCurrent();
+        }
+
+        /// Direction où le sol reste sec et à peu près plat sur 20 m : le joueur apparaît parfois face à la mer.
+        static Vector3 VersLaTerre(PlayerController pc, WorldGenerator w)
+        {
+            Vector3 p = pc.transform.position, choix = Vector3.forward; float mieux = float.MaxValue;
+            for (int a = 0; a < 24; a++)
+            {
+                Vector3 d = Quaternion.Euler(0f, a * 15f, 0f) * Vector3.forward; float note = 0f, avant = w.HeightAt(p.x, p.z);
+                for (int k = 1; k <= 10; k++) { float h = w.HeightAt(p.x + d.x * k * 2f, p.z + d.z * k * 2f); note += Mathf.Abs(h - avant) + (h < 0.8f ? 20f : 0f); avant = h; }
+                if (note < mieux) { mieux = note; choix = d; }
+            }
+            pc.SetLook(Quaternion.LookRotation(choix).eulerAngles.y, 0f); return choix;
+        }
+
+        /// -essai-corps : des infectés tués par balle, masse et explosion tombent selon la physique ; une foule serrée s'écarte. Temps du jeu fixé image par image.
+        public static IEnumerator Corps(Action<string> journal, string dir)
+        {
+            Preparer(journal);
+            var pc = GameManager.I.LocalPlayer; var w = GameManager.I.world; pc.GetComponent<PlayerStats>().invincible = true;
+            const float pas = 0.05f; Time.captureDeltaTime = pas; OnDemandRendering.renderFrameInterval = 1000;
+            IEnumerator Jeu(float s) { for (int i = 0; i < Mathf.CeilToInt(s / pas); i++) yield return null; }
+            IEnumerator Photo(string n)
+            {
+                OnDemandRendering.renderFrameInterval = 1; Time.captureDeltaTime = 0.0001f; for (int i = 0; i < 3; i++) yield return null;
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, n + ".png")); yield return null; yield return null; Time.captureDeltaTime = pas; OnDemandRendering.renderFrameInterval = 1000;
+            }
+            Vector3 av = VersLaTerre(pc, w), cote = Vector3.Cross(Vector3.up, av);
+            Vector3 Sol(Vector3 p) { p.y = w.HeightAt(p.x, p.z); return p; }
+            Vector3 centre = Sol(pc.transform.position + av * 5f);
+            var elans = new[] { ("balle", av * 2f), ("masse", (av + cote * 0.5f).normalized * 4f), ("explosion", (av + Vector3.up * 0.5f) * 7f) };
+            var morts = new List<(string nom, Infected z, Vector3 pied, Vector3 elan)>();
+            for (int i = 0; i < 3; i++) morts.Add((elans[i].Item1, NetBoot.I.SpawnInfected(false, Sol(centre + cote * (i - 1) * 2.2f)), Vector3.zero, elans[i].Item2));
+            yield return Jeu(0.5f); Regarder(pc, centre + Vector3.up * 0.7f);
+            for (int i = 0; i < 3; i++) { var m = morts[i]; m.pied = m.z.transform.position; morts[i] = m; m.z.Tuer(m.elan); }
+            yield return Jeu(0.1f);
+            foreach (var m in morts) Note("corps " + m.nom + " : tombe selon la physique", m.z.rig != null && m.z.rig.EnChute);
+            yield return Jeu(0.15f); yield return Photo("corps_0"); yield return Jeu(0.4f); yield return Photo("corps_1"); yield return Jeu(0.9f); yield return Photo("corps_2"); yield return Jeu(2.5f); yield return Photo("corps_3");
+            foreach (var m in morts)
+            {
+                Vector3 h = m.z.rig.hips.position; float haut = h.y - w.HeightAt(h.x, h.z), loin = Vector3.Distance(new Vector3(h.x, 0f, h.z), new Vector3(m.pied.x, 0f, m.pied.z));
+                Note("corps " + m.nom + " : couché sur le sol", haut > -0.05f && haut < 0.6f, "bassin à " + haut.ToString("F2") + " m du sol, déplacé de " + loin.ToString("F1") + " m"); 
+            }
+            foreach (var m in morts) { Vector3 h = m.z.rig.hips.position; pc.Teleport(Sol(h - av * 1.7f + cote * 0.5f) + Vector3.up * 0.05f); yield return Jeu(0.2f); Regarder(pc, h); yield return Photo("corps_fin_" + m.nom); }
+            yield return Jeu(8f);
+            Note("corps : figés à la fin", CorpsPhysique.EnCours == 0, CorpsPhysique.EnCours + " encore actifs");
+            foreach (var m in morts) if (m.z != null) m.z.Remove();
+            yield return Jeu(0.3f);
+            var serre = new float[2];
+            for (int essai = 0; essai < 2; essai++)
+            {
+                Foule.Actif = essai == 1; var foule = new List<Infected>(); Vector3 c2 = Sol(pc.transform.position + av * 14f);
+                for (int i = 0; i < 12; i++) foule.Add(NetBoot.I.SpawnInfected(false, Sol(c2 + cote * (i % 4 - 1.5f) * 0.7f + av * (i / 4) * 0.7f)));
+                yield return Jeu(0.3f); foreach (var z in foule) if (z != null) z.Hear(pc.transform.position, 60f);
+                float somme = 0f; int n = 0; float proche = 99f;
+                for (int k = 0; k < 14; k++)
+                {
+                    yield return Jeu(0.5f); float total = 0f; int nb = 0;
+                    foreach (var z in foule) if (z != null && !z.Dead) { float mini = 99f; foreach (var y in foule) if (y != null && y != z && !y.Dead) mini = Mathf.Min(mini, Vector3.Distance(z.transform.position, y.transform.position)); total += mini; nb++; proche = Mathf.Min(proche, Vector3.Distance(z.transform.position, pc.transform.position)); }
+                    if (nb > 0) { somme += total / nb; n++; }
+                    if (k == 5) { Regarder(pc, foule[5] != null ? foule[5].transform.position + Vector3.up : c2); yield return Photo("foule_" + (essai == 1 ? "apres" : "avant")); }
+                }
+                serre[essai] = somme / Mathf.Max(1, n); Note("foule " + (essai == 1 ? "avec" : "sans") + " écartement : les infectés avancent", proche < 11f, "au plus près " + proche.ToString("F1") + " m, voisin moyen à " + serre[essai].ToString("F2") + " m");
+                foreach (var z in foule) if (z != null) z.Remove();
+                yield return Jeu(0.3f);
+            }
+            Note("foule : plus d'espace entre voisins", serre[1] > serre[0] + 0.1f, serre[0].ToString("F2") + " m sans, " + serre[1].ToString("F2") + " m avec");
+            Time.captureDeltaTime = 0f; Bilan("corps", dir); Application.Quit();
+        }
+
+        /// -essai-horde : 30 infectés immobiles de 5 à 50 m ; triangles et photo avec les corps pleins, puis allégés.
+        public static IEnumerator Horde(Action<string> journal, string dir)
+        {
+            Preparer(journal);
+            var pc = GameManager.I.LocalPlayer; var w = GameManager.I.world; pc.GetComponent<PlayerStats>().invincible = true;
+            Vector3 av = VersLaTerre(pc, w), cote = Vector3.Cross(Vector3.up, av), o = pc.transform.position; var horde = new List<Infected>();
+            for (int i = 0; i < 30; i++) { Vector3 p = o + av * (5f + i * 1.55f) + cote * ((i * 7 % 5 - 2) * (0.7f + i * 0.09f)); p.y = w.HeightAt(p.x, p.z) + 0.05f; horde.Add(NetBoot.I.SpawnInfected(false, p)); }
+            for (int i = 0; i < 6; i++) yield return null;
+            foreach (var z in horde) if (z != null) z.enabled = false;
+            Time.captureDeltaTime = 0.0001f; Regarder(pc, o + av * 14f + Vector3.up * 1.2f);
+            var peaux = new List<SkinnedMeshRenderer>(); int avecNiveaux = 0;
+            foreach (var z in horde) if (z != null) foreach (var s in z.GetComponentsInChildren<SkinnedMeshRenderer>()) { peaux.Add(s); if (s.sharedMesh != null && s.sharedMesh.lodCount > 1) avecNiveaux++; }
+            var moyen = new long[4];
+            for (int e = 0; e < 4; e++)
+            {
+                // sans corps, pleins, allégés, pleins : la première mesure donne le décor seul
+                foreach (var s in peaux) { s.enabled = e > 0; s.forceMeshLod = (short)(e == 2 ? -1 : 0); }
+                for (int i = 0; i < 4; i++) yield return null;
+                for (int i = 0; i < 12; i++) { yield return null; moyen[e] += RenderStats.Triangles / 12; }
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, "horde_" + new[] { "sans", "pleins", "alleges", "pleins2" }[e] + ".png")); yield return null; yield return null;
+            }
+            Note("horde : corps avec niveaux", avecNiveaux > 0, avecNiveaux + " sur " + peaux.Count);
+            Note("horde : moins de triangles", moyen[2] < moyen[1] && moyen[2] < moyen[3], "décor " + moyen[0] + ", pleins " + moyen[1] + ", allégés " + moyen[2] + ", pleins " + moyen[3]);
+            Time.captureDeltaTime = 0f; Bilan("horde", dir); Application.Quit();
+        }
+
+        /// -essai-decor : des objets légers sont touchés par une balle, un coup puis une explosion, et se reposent. Temps du jeu fixé image par image.
+        public static IEnumerator Decor(Action<string> journal, string dir)
+        {
+            Preparer(journal);
+            var pc = GameManager.I.LocalPlayer; var w = GameManager.I.world; pc.GetComponent<PlayerStats>().invincible = true;
+            const float pas = 0.04f; Time.captureDeltaTime = pas; OnDemandRendering.renderFrameInterval = 1000;
+            IEnumerator Jeu(float s) { for (int i = 0; i < Mathf.CeilToInt(s / pas); i++) yield return null; }
+            IEnumerator Photo(string n)
+            {
+                OnDemandRendering.renderFrameInterval = 1; Time.captureDeltaTime = 0.0001f; for (int i = 0; i < 3; i++) yield return null;
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, n + ".png")); yield return null; yield return null; Time.captureDeltaTime = pas; OnDemandRendering.renderFrameInterval = 1000;
+            }
+            Vector3 av = VersLaTerre(pc, w), cote = Vector3.Cross(Vector3.up, av);
+            Vector3 Sol(Vector3 p) { p.y = w.HeightAt(p.x, p.z); return p; }
+            string[] ids = { "plastic_monobloc_chair_01", "old_tyre", "Barrel_01", "cardboard_box_01", "painted_wooden_chair_01", "wooden_bucket_01" };
+            Vector3 centre = Sol(pc.transform.position + av * 7f); var l = new List<(string id, GameObject o, Vector3 p, Quaternion r)>();
+            for (int i = 0; i < ids.Length; i++)
+            {
+                var o = PropLibrary.SpawnNative(ids[i], Sol(centre + cote * (i - 2.5f) * 1.1f + av * (i % 2) * 0.8f), 20f * i, null);
+                if (o == null) { Note("decor : " + ids[i] + " existe", false); continue; }
+                l.Add((ids[i], o, o.transform.position, o.transform.rotation));
+            }
+            yield return Jeu(0.5f); Regarder(pc, centre + Vector3.up * 0.5f); yield return Photo("decor_0_avant");
+            Note("decor : rien ne bouge sans choc", DecorPhysique.EnMouvement == 0, DecorPhysique.EnMouvement + " en mouvement");
+            var chaise = l[0].o.GetComponentInChildren<Collider>(); Vector3 vise = chaise.bounds.center + Vector3.up * chaise.bounds.extents.y * 0.5f;
+            Note("decor : une balle fait réagir la chaise", DecorPhysique.Frapper(chaise, vise, av, 6f)); yield return Jeu(4f);
+            Note("decor : la chaise a bougé", Vector3.Distance(l[0].o.transform.position, l[0].p) > 0.1f || Quaternion.Angle(l[0].o.transform.rotation, l[0].r) > 5f, "déplacée de " + Vector3.Distance(l[0].o.transform.position, l[0].p).ToString("F2") + " m, tournée de " + Quaternion.Angle(l[0].o.transform.rotation, l[0].r).ToString("F0") + "°");
+            yield return Photo("decor_1_balle");
+            Vector3 boum = Sol(centre + av * 0.4f + cote * 0.4f); BlightedHorizon.Explosion.Fx(boum + Vector3.up * 0.2f, 5f);
+            yield return Jeu(0.08f); yield return Photo("decor_2_boule"); yield return Jeu(0.28f); yield return Photo("decor_3_vol"); yield return Jeu(0.7f); yield return Photo("decor_4_poussiere"); yield return Jeu(2f); yield return Photo("decor_5_panache");
+            yield return Jeu(16f); int loin = 0, sous = 0; var texte = new List<string>();
+            foreach (var x in l) { float d = Vector3.Distance(x.o.transform.position, x.p); if (d > 0.3f) loin++; var b = x.o.GetComponentInChildren<Renderer>().bounds; if (b.center.y < w.HeightAt(b.center.x, b.center.z) - 0.05f) sous++; texte.Add(x.id + " " + d.ToString("F1") + " m"); }
+            Note("decor : l'explosion disperse les objets", loin >= 5, string.Join(", ", texte));
+            Note("decor : aucun objet sous le sol", sous == 0, sous + " sous le sol");
+            Note("decor : tout s'est reposé", DecorPhysique.EnMouvement == 0, DecorPhysique.EnMouvement + " en mouvement");
+            yield return Photo("decor_6_apres");
+            Time.captureDeltaTime = 0f; Bilan("decor", dir); Application.Quit();
         }
 
         static void Bilan(string essai, string dir)

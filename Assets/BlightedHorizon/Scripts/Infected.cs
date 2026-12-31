@@ -111,6 +111,22 @@ namespace BlightedHorizon
 
 		private PlayerController biteTarget;
 
+		/// Évitement entre infectés (serveur).
+		public Foule.Agent foule;
+
+		public float Rayon => cc.radius;
+
+		// chute du corps : dernier coup reçu, gardé parce qu'il peut arriver avant ou après la mort
+		private Vector3 vitesseVue;
+
+		private Vector3 elanRecu;
+
+		private Vector3 pointRecu;
+
+		private float tElan = -9f;
+
+		private float tMort = -9f;
+
 		public bool Brute => bruteVar.Value;
 
 		public bool Burning => burningVar.Value;
@@ -139,6 +155,7 @@ namespace BlightedHorizon
 
 		private void Awake()
 		{
+			foule = new Foule.Agent();
 			cc = GetComponent<CharacterController>();
 			cc.height = 1.8f;
 			cc.radius = 0.33f;
@@ -190,9 +207,13 @@ namespace BlightedHorizon
 					rig.HideBone(Bone(i));
 				}
 			}
-			if (Dead && rig != null)
+			if (Dead)
 			{
-				rig.Die();
+				cc.enabled = false;
+				if (rig != null)
+				{
+					rig.Die(); // mort avant notre arrivée : l'animation suffit
+				}
 			}
 			NetworkVariable<bool> networkVariable = deadVar;
 			networkVariable.OnValueChanged = (NetworkVariable<bool>.OnValueChangedDelegate)Delegate.Combine(networkVariable.OnValueChanged, (NetworkVariable<bool>.OnValueChangedDelegate)((bool a, bool b) =>
@@ -363,6 +384,8 @@ namespace BlightedHorizon
 				return;
 			}
 			bool flag = part == 0;
+			// avant que le coup ne déplace l'infecté ; un tir à la tête compte 999 points de dégâts
+			Vector3 elan = ElanDuCoup(flag ? Mathf.Min(damage, 60f) : damage, point, dir);
 			if ((Brute & flag) && health > damage * 3f)
 			{
 				flag = false;
@@ -377,7 +400,7 @@ namespace BlightedHorizon
 				if (flag)
 				{
 					health = 0f;
-					HitFxRpc(point, dir, 70);
+					HitFxRpc(point, dir, 70, elan);
 					Die(countKill: true);
 					return;
 				}
@@ -395,10 +418,53 @@ namespace BlightedHorizon
 			{
 				cc.Move(Vector3.ProjectOnPlane(dir, Vector3.up).normalized * 0.4f);
 			}
-			HitFxRpc(point, dir, flag ? 70 : 30);
+			HitFxRpc(point, dir, flag ? 70 : 30, elan);
 			if (health <= 0f)
 			{
 				Die(countKill: true);
+			}
+		}
+
+		/// Vitesse (m/s) que le coup donnerait au corps s'il était mortel.
+		private Vector3 ElanDuCoup(float damage, Vector3 point, Vector3 dir)
+		{
+			if (dir.sqrMagnitude < 0.0001f)
+			{
+				return Vector3.zero;
+			}
+			Vector3 d = dir.normalized;
+			// NetGame.Explode vise toujours 1 m au-dessus des pieds, exactement
+			bool souffle = damage > 20f && (point - transform.position - Vector3.up).sqrMagnitude < 0.0001f;
+			float force = souffle ? Mathf.Lerp(5f, 9f, Mathf.InverseLerp(20f, 200f, damage)) : Mathf.Lerp(0.8f, 3.6f, Mathf.InverseLerp(10f, 110f, damage));
+			if (souffle)
+			{
+				d = (d + Vector3.up * 0.55f).normalized;
+			}
+			return d * (force * (Brute ? 0.4f : 1f));
+		}
+
+		private void RecevoirElan(Vector3 point, Vector3 elan)
+		{
+			if (Dead)
+			{
+				if (rig != null && Time.time - tMort < 0.6f)
+				{
+					rig.Elan(point, elan);
+				}
+				return;
+			}
+			elanRecu = elan;
+			pointRecu = point;
+			tElan = Time.time;
+		}
+
+		/// Essais et captures (serveur) : tue l'infecté en donnant cette vitesse (m/s) à son corps. 2 = balle, 4 = masse, 8 = explosion.
+		public void Tuer(Vector3 elan, float hauteur = 1.2f)
+		{
+			if (IsServer && !Dead)
+			{
+				HitFxRpc(transform.position + Vector3.up * hauteur, elan.normalized, 30, elan);
+				Die(countKill: false);
 			}
 		}
 
@@ -423,7 +489,19 @@ namespace BlightedHorizon
 				lostT = 0f;
 				StunFxRpc();
 			}
+			else if (Time.time - tMort < 0.3f && dir.sqrMagnitude > 0.0001f)
+			{
+				// coup de mêlée mortel : la mort est passée juste avant, la poussée va au corps (la masse et les coups chargés poussent bien plus)
+				dir.y = 0f;
+				ElanRpc((dir.normalized + Vector3.up * 0.15f) * Mathf.Min(dist * 1.8f, 3f) * (Brute ? 0.4f : 1f));
+			}
 		
+		}
+
+		[Rpc(SendTo.Everyone)]
+		private void ElanRpc(Vector3 elan)
+		{
+			RecevoirElan(transform.position + Vector3.up * 1.2f, elan);
 		}
 
 		[Rpc(SendTo.Everyone)]
@@ -437,8 +515,9 @@ namespace BlightedHorizon
 		}
 
 		[Rpc(SendTo.Everyone)]
-		private void HitFxRpc(Vector3 point, Vector3 dir, int amount)
+		private void HitFxRpc(Vector3 point, Vector3 dir, int amount, Vector3 elan)
 		{
+			RecevoirElan(point, elan);
 			Gore.Burst(point, dir, amount, (amount > 50) ? 5f : 3.5f);
 			if (rig != null && !Dead)
 			{
@@ -484,9 +563,11 @@ namespace BlightedHorizon
 
 		private void OnDiedVisual()
 		{
-			if (rig != null)
+			tMort = Time.time;
+			cc.enabled = false; // chez les clients aussi : un mort ne barre plus le passage
+			if (rig != null && rig.MourirPhysique(transform, vitesseVue) && Time.time - tElan < 0.5f)
 			{
-				rig.Die();
+				rig.Elan(pointRecu, elanRecu);
 			}
 			if (GameAudio.I != null)
 			{
@@ -623,6 +704,10 @@ namespace BlightedHorizon
 					infected.Voice(key, IsChasing ? 0.9f : 0.6f);
 				}
 				float num = Flat(transform.position, lastPos);
+				if (deltaTime > 0.0001f)
+				{
+					vitesseVue = Vector3.Lerp(vitesseVue, Vector3.ClampMagnitude((transform.position - lastPos) / deltaTime, 8f), Mathf.Min(1f, deltaTime * 10f));
+				}
 				lastPos = transform.position;
 				stepT -= num;
 				if (stepT <= 0f)
@@ -633,6 +718,10 @@ namespace BlightedHorizon
 						GameAudio.I.Step(transform.position, i.world.BiomeAt(transform.position.x, transform.position.z), water: false, 0.3f, 12f);
 					}
 				}
+			}
+			if (burnFx != null && rig != null && rig.EnChute && rig.hips != null)
+			{
+				burnFx.transform.position = rig.hips.position; // les flammes suivent le corps
 			}
 			if (IsServer && burningVar.Value)
 			{
@@ -720,6 +809,7 @@ namespace BlightedHorizon
 			GameSettings settings = gm.settings;
 			bool isNight = gm.cycle.IsNight;
 			Vector3 position = transform.position;
+			foule.vitesse = Vector3.zero; // à l'arrêt sauf s'il marche plus bas
 			target = gm.NearestPlayer(position, out var dist);
 			if (target != null && Zones.Safe(target.transform.position))
 			{
@@ -903,11 +993,23 @@ namespace BlightedHorizon
 				sideT -= dt;
 				vector5 = (vector5 * 0.25f + new Vector3(0f - vector5.z, 0f, vector5.x) * sideDir).normalized;
 			}
-			Vector3 vector6 = position + vector5 * 0.8f;
+			// dégagement en cours : on le laisse faire ; sinon la foule corrige la vitesse
+			Vector3 pas = vector5 * num4;
+			if (sideT <= 0f)
+			{
+				bool etroit = etape < trajet.Count || (barricade != null && magnitude < 2.5f);
+				pas = Foule.Choisir(this, foule, vector5, num4, (state == State.Chase) ? Mathf.Min(magnitude, dist) : magnitude, etroit, dt);
+			}
+			Vector3 vector6 = position + pas.normalized * 0.8f;
 			bool flag3 = gm.world.HeightAt(vector6.x, vector6.z) < -0.8f;
 			Vector3 b = position;
-			cc.Move(((flag3 ? Vector3.zero : (vector5 * num4)) + Vector3.up * vy) * dt);
-			if (Flat(transform.position, b) < 0.3f * num4 * dt)
+			cc.Move(((flag3 ? Vector3.zero : pas) + Vector3.up * vy) * dt);
+			if (dt > 0.0001f)
+			{
+				foule.vitesse = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(transform.position - b, Vector3.up) / dt, num4);
+			}
+			// ralentir derrière les autres n'est pas être coincé
+			if (Flat(transform.position, b) < 0.3f * (flag3 ? num4 : pas.magnitude) * dt)
 			{
 				stuckT += dt;
 				if (stuckT > 0.5f)
@@ -925,7 +1027,7 @@ namespace BlightedHorizon
 			{
 				stuckT = Mathf.Max(0f, stuckT - dt);
 			}
-			Face(vector5, dt);
+			Face(pas + vector5 * (num4 * 0.5f), dt);
 			SetSpeed(Flat(transform.position, b) / Mathf.Max(dt, 0.0001f));
 		}
 

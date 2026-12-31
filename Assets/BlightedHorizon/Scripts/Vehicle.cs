@@ -324,6 +324,10 @@ namespace BlightedHorizon
 			vector.y = 0f;
 			float num = vector.magnitude / Mathf.Max(deltaTime, 0.0001f);
 			lastPos = transform.position;
+			if (!IsBoat && num > 2.5f && num < 20f)
+			{
+				DecorPhysique.Bousculer(transform.position + transform.forward * 0.8f + Vector3.up * 0.5f, vector / Mathf.Max(deltaTime, 0.0001f), 0.75f);
+			}
 			if (anim != null)
 			{
 				string text;

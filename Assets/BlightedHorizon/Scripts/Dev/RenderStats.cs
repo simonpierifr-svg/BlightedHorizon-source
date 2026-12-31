@@ -21,6 +21,8 @@ namespace BlightedHorizon
             tris = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count");
         }
 
+        public static long Triangles { get { Start(); return V(tris); } }
+
         static long V(ProfilerRecorder r) => r.Valid ? r.LastValue : -1;
 
         public static bool GpuDriven
