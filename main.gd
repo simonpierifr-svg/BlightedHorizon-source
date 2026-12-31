@@ -1,6 +1,6 @@
 extends Node3D
 ## Assemble le monde, le joueur et les infectés. Options après « -- » :
-## -photo=sortie.png -images=N : capture brute ; -vers=x,z,cap : place le joueur ; -sans-infectes ; -bilan : mesures puis fermeture.
+## -photo=sortie.png -images=N : capture brute ; -vers=x,z,cap : place le joueur ; -sans-infectes ; -sans-titre ; -bilan : mesures puis fermeture.
 
 var monde: Node3D
 var joueur: Node3D
@@ -60,6 +60,11 @@ static var _intro_vue: bool = false
 func _mission() -> void:
 	if not _intro_vue:
 		_intro_vue = true
+		if joueur and not _args.has("sans-titre"):
+			var titre := EcranTitre.new()
+			add_child(titre)
+			titre.lancer(monde, joueur)
+			await titre.jouer
 		var intro := IntroFilmee.new()
 		add_child(intro)
 		intro.lancer(monde)
