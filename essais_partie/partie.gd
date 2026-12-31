@@ -68,8 +68,8 @@ func charger(passer: bool) -> void:
 	for i in 3000:
 		await get_tree().process_frame
 		principal = get_tree().current_scene
-		if principal and is_instance_valid(principal.get("joueur")) and principal.get("meute"): break
-	monde = principal.monde; j = principal.joueur; meute = principal.meute; corriger_nav(); _pp = j.global_position; coince_p = _pp
+		if principal and is_instance_valid(principal.get("joueur")) and principal.joueur.is_inside_tree(): break
+	monde = principal.monde; j = principal.joueur; _pp = j.global_position; coince_p = _pp
 	j.connect("mort", func() -> void: morts += 1; dire("!! MORT du joueur en %s, étape %s" % [r(j.global_position), mission.etape if mission else "-"]))
 	j.connect("reapparu", func() -> void: _pp = j.global_position; dire("réapparu en %s" % r(j.global_position)))
 	_s_prec = j.sante; _mun_prec = j.munitions.duplicate(); _obj_prec = j.objet
@@ -83,7 +83,7 @@ func attendre_mission(passer: bool) -> void:
 		elif passer and n % 15 == 12: btn(JOY_BUTTON_A, false)
 		await image()
 	btn(JOY_BUTTON_A, false); await image(); await image()
-	mission = principal.get_node_or_null("Mission")
+	mission = principal.get_node_or_null("Mission"); meute = principal.meute; corriger_nav()
 	verif("la mission démarre", mission != null and j.actif, "après %d images" % n)
 	if passer:
 		var vy: float = -9.0; for i in 12: await image(); vy = maxf(vy, j.velocity.y)
