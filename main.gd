@@ -41,16 +41,16 @@ func _ready() -> void:
 			pass
 		elif monde and monde.has_method("lieu") and "actif" in joueur:
 			joueur.set("actif", false)
-	if monde and not _args.has("sans-infectes") and ResourceLoader.exists("res://infectes/meute.gd"):
-		meute = (load("res://infectes/meute.gd") as GDScript).new()
-		meute.name = "Meute"
-		add_child(meute)
+	# en partie normale, la meute n'arrive qu'après le titre et l'intro
+	var partie := joueur != null and monde != null and monde.has_method("lieu") and not (_args.has("photo") or _args.has("bilan") or _args.has("sans-mission"))
+	if not partie:
+		_lacher_meute()
 	for i in 3:
 		await get_tree().physics_frame
 	var fondu := create_tween()
 	fondu.tween_property(ecran.get_child(0), "modulate:a", 0.0, 0.8)
 	fondu.tween_callback(ecran.queue_free)
-	if joueur and monde and monde.has_method("lieu") and not (_args.has("photo") or _args.has("bilan") or _args.has("sans-mission")):
+	if partie:
 		_mission()
 	if _args.has("photo") or _args.has("bilan"):
 		_controle(ecran)
@@ -69,12 +69,24 @@ func _mission() -> void:
 		add_child(intro)
 		intro.lancer(monde)
 		await intro.finie
+	# le bouton qui passe l'intro ne doit pas faire sauter le joueur
+	while Input.is_action_pressed("sauter") or Input.is_action_pressed("interagir"):
+		await get_tree().process_frame
+	await get_tree().physics_frame
+	_lacher_meute()
 	if "actif" in joueur:
 		joueur.set("actif", true)
 	var m := Mission.new()
 	m.name = "Mission"
 	add_child(m)
 	m.lancer(monde, joueur, meute)
+
+func _lacher_meute() -> void:
+	if monde == null or _args.has("sans-infectes") or not ResourceLoader.exists("res://infectes/meute.gd"):
+		return
+	meute = (load("res://infectes/meute.gd") as GDScript).new()
+	meute.name = "Meute"
+	add_child(meute)
 
 func _piece(chemin: String) -> Node3D:
 	if not ResourceLoader.exists(chemin):

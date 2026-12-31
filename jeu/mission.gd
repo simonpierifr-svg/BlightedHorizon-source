@@ -6,6 +6,7 @@ signal etape_changee(e: int)
 enum Etape { REJOINDRE, CHERCHER, APPEL, TENIR, PARTIR, FINI }
 
 const DUREE_APPEL := 90.0
+const RAYON_CAMP := 45.0
 const VAGUES: Array = [[1.0, 5], [30.0, 6], [60.0, 8]]
 const REPLIQUES: Array = [
 	[2.0, "Radio : « …ici le Vigilant, bateau de pêche… répétez… »"],
@@ -32,6 +33,8 @@ var _suivis: Dictionary = {}
 var _tension: AudioStreamPlayer
 var _verif: float = 0.0
 var _fin: CanvasLayer
+var _absent: bool = false
+var _cam_fin: Camera3D
 
 func lancer(monde_: Node3D, joueur_: Node3D, meute_: Node) -> void:
 	monde = monde_
@@ -147,7 +150,14 @@ func _process(delta: float) -> void:
 	if joueur == null or etape == Etape.FINI:
 		return
 	duree += delta
-	_t += delta
+	# l'appel n'avance que si le joueur tient vraiment le camp
+	var absent := etape == Etape.TENIR and _loin("camp") > RAYON_CAMP
+	if absent != _absent:
+		_absent = absent
+		if etape == Etape.TENIR:
+			_dire("Le signal faiblit. Revenez au camp." if absent else "Signal rétabli.", 4.0)
+	if not absent:
+		_t += delta
 	_verif -= delta
 	if _verif <= 0.0:
 		_verif = 0.5
@@ -253,6 +263,7 @@ func _terminer() -> void:
 	_aller(Etape.FINI)
 	if "actif" in joueur:
 		joueur.set("actif", false)
+	_filmer_fin()
 	_tension.stop()
 	var th := AudioStreamPlayer.new()
 	th.stream = load("res://sons/histoire/theme_fin.ogg")
@@ -296,5 +307,33 @@ func _terminer() -> void:
 	b.add_child(q)
 	add_child(_fin)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	r.grab_focus()
-	create_tween().tween_property(fond, "modulate:a", 1.0, 2.5)
+	r.disabled = true
+	q.disabled = true
+	var f := create_tween()
+	f.tween_interval(3.5)
+	f.tween_property(fond, "modulate:a", 1.0, 2.5)
+	f.tween_callback(func() -> void:
+		r.disabled = false
+		q.disabled = false
+		r.grab_focus())
+
+## Dernier plan : le ponton, la fusée rouge et le lac, caméra qui recule lentement.
+func _filmer_fin() -> void:
+	var p := _lieu("ponton").origin
+	var terre := _lieu("camp").origin - p
+	terre.y = 0.0
+	terre = terre.normalized()
+	var cote := terre.cross(Vector3.UP)
+	_cam_fin = Camera3D.new()
+	_cam_fin.fov = 46.0
+	_cam_fin.far = 1500.0
+	add_child(_cam_fin)
+	_cam_fin.make_current()
+	var a := p + terre * 7.0 + cote * 3.0
+	var b := p + terre * 11.0 + cote * 4.0
+	var placer := func(k: float) -> void:
+		var o: Vector3 = a.lerp(b, k)
+		o.y = maxf(float(monde.call("hauteur", o.x, o.z)), 0.0) + 2.2 + k * 0.8
+		_cam_fin.look_at_from_position(o, p - terre * 20.0 + Vector3.UP * 2.5)
+	placer.call(0.0)
+	create_tween().tween_method(placer, 0.0, 1.0, 7.0)
