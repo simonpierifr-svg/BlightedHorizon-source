@@ -447,7 +447,7 @@ namespace BlightedHorizon
 				if (Res("I_parquet") != null && !Kenney.On)
 				{
 					Material parquet = Sol("I_parquet", 0.2f, 2.4f), chevrons = Sol("I_chevrons", 0.25f, 3f), carrelage = Sol("I_carrelage", 0.3f, 3.2f);
-					Material lino = Sol("I_lino", 0.3f, 3.5f), garage = Sol("I_garage", 0.15f, 1.5f), moquette = Sol("I_moquette", 0.05f, 3f);
+					Material lino = Sol("I_lino", 0.3f, 2f), garage = Sol("I_garage", 0.15f, 1.5f), moquette = Sol("I_moquette", 0.05f, 3f);
 					Material peinture = Photo("I_peinture", null, 0.12f), parpaing = Photo("I_parpaing", null, 0.08f), blanc = Photo("I_platre_blanc", null, 0.1f), bleu = Photo("I_enduit_bleu", null, 0.12f);
 					Mats.Tiling(parpaing, new Vector2(1.3f, 1.3f));
 					iSolMaison = new Material[4] { parquet, chevrons, parquet, carrelage };
@@ -462,7 +462,7 @@ namespace BlightedHorizon
 					iPlafondPlatre = Photo("I_plafond_platre", null, 0.08f);
 					Mats.Tiling(iPlafondPlatre, new Vector2(2.5f, 2.5f));
 					iPlafondDalles = Photo("I_dalles_plafond", null, 0.1f);
-					Mats.Tiling(iPlafondDalles, new Vector2(2.2f, 2.2f));
+					Mats.Tiling(iPlafondDalles, new Vector2(1.6667f, 1.6667f));
 					iMurAtelier = new Material[3] { parpaing, peinture, parpaing };
 					mPlinthe = Mats.Lit();
 					mPlinthe.name = "Plinthe";
@@ -2242,6 +2242,12 @@ namespace BlightedHorizon
 				{
 					Material material = Mats.Lit(array[i], 0.22f);
 					Mats.Albedo(material, tex);
+					if (Res("C_bois_peint") != null)
+					{
+						Mats.Albedo(material, Res("C_bois_peint"));
+						Mats.Normal(material, Res("C_bois_peint_nor"));
+						Mats.Mask(material, Res("C_bois_peint_mask"), 0.35f);
+					}
 					Mats.Tiling(material, new Vector2(1.5f, 1.5f));
 					material.name = "Menuiserie " + i;
 					kCadres[i] = material;
@@ -5365,8 +5371,8 @@ namespace BlightedHorizon
 			nBloc = 0;
 		}
 
-		/// Règles de génération actuelles. Une ancienne sauvegarde garde les siennes, sinon ses arbres et ses caisses changeraient de place.
-		public const int Monde = 2;
+		/// Règles de génération actuelles. Une ancienne sauvegarde garde les siennes, sinon ses arbres et ses caisses changeraient de place. Bit 2 (valeur 4) : né avec la troisième passe des lieux, rien à épargner (voir Epargner).
+		public const int Monde = 6;
 
 		internal int monde = Monde;
 
@@ -6164,10 +6170,10 @@ namespace BlightedHorizon
 				Layer("forest", Palette.Forest * 1.25f, Palette.Forest * 0.95f, 0.22f, 0.18f, 11f, 5f, 2.4f),
 				Layer("prairie", Palette.Prairie * 1.15f, Palette.Hex("8C8650"), 0.2f, 0.16f, 23f, 4.6f, 2f),
 				Layer("sand", Palette.Sand, Palette.Sand * 0.86f, 0.1f, 0.08f, 37f, 7f, 1.2f),
-				Layer("rock", Palette.Rock, Palette.Rock * 0.6f, 0.34f, 0.2f, 41f, 8f, 4.5f, 0.04f),
-				Layer("snow", Palette.Snow, Palette.Snow * 0.92f, 0.04f, 0.02f, 53f, 9f, 0.5f, 0.04f),
+				Layer("rock", Palette.Rock, Palette.Rock * 0.6f, 0.34f, 0.2f, 41f, 16f, 4.5f, 0.04f),
+				Layer("snow", Palette.Snow, Palette.Snow * 0.92f, 0.04f, 0.02f, 53f, 16f, 0.5f, 0.04f),
 				Layer("mud", Palette.Mud, Palette.Mud * 0.7f, 0.25f, 0.2f, 67f, 6f, 2.6f, 0.2f),
-				Layer("asphalt", Palette.Asphalt, Palette.Asphalt * 0.75f, 0.14f, 0.3f, 79f, 5f, 1.8f, 0.12f),
+				Layer("asphalt", Palette.Asphalt, Palette.Asphalt * 0.75f, 0.14f, 0.3f, 79f, 12f, 1.8f, 0.12f),
 				Layer("leaves", Palette.Forest, Palette.Mud, 0.25f, 0.2f, 91f, 4f, 2.4f)
 			};
 			float[,,] array2 = new float[num2, num2, 8];
@@ -7777,7 +7783,7 @@ namespace BlightedHorizon
 			};
 			Texture2D tex = ProcTex.Ground(Palette.Rock, Palette.Rock * 0.6f, 0.34f, 0.2f, 41f, out var normal, 4.5f, 256, 1f);
 			Material material10 = ((Res("T_rock") != null) ? Mat(Res("T_rock"), new Color(0.92f, 0.9f, 0.88f), 0.1f, Res("T_rock_nor")) : Mat(tex, Color.white, 0.12f, normal));
-			Mats.Tiling(material10, new Vector2(2f, 2f));
+			Mats.Tiling(material10, new Vector2(1f, 1f));
 			Transform parent2 = Group("Rochers");
 			bool flag6 = PropLibrary.Has("boulder_01");
 			int num33 = 0;

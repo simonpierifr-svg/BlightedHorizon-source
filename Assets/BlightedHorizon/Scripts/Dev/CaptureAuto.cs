@@ -66,6 +66,7 @@ namespace BlightedHorizon
                 else if (a[i] == "-essai-nage") essaiNage = true;
                 else if (a[i] == "-essai-loup") essaiLoup = true;
                 else if (a[i] == "-essai-sac") essaiSac = true;
+                else if (a[i] == "-essai-quai" || a[i] == "-essai-fabrique" || a[i] == "-essai-sac-mort" || a[i] == "-essai-sauvegarde-ecrire" || a[i] == "-essai-sauvegarde-relire") essaiJeu = a[i].Substring(7);
                 else if (a[i] == "-essai-gens") essaiGens = true;
                 else if (a[i] == "-cinema" && more) cinema = a[i + 1];
                 else if (a[i] == "-infecte") infecte = true;
@@ -104,7 +105,7 @@ namespace BlightedHorizon
         static bool camLibre;
         static int interieur = -1, intCoin;
         static bool sansHud, planche, etapesArc, essaiMenu, essaiMort, essaiCombat, essaiNage, essaiSac, essaiGens, essaiLoup;
-        static string mains, cinema;
+        static string mains, cinema, essaiJeu;
         static int photo;
 
         // planche de contrôle : toutes les icônes d'objets dans une seule image (+ index des ids)
@@ -812,6 +813,12 @@ namespace BlightedHorizon
             }
             // en mode -tour, la nuit s'installe dès l'entrée en partie : la lumière a toute l'attente pour se poser
             tenirHeure = tour != null && time >= 0f;
+            // la sauvegarde se contrôle dès l'entrée en partie, avant que le temps ne passe
+            if (essaiJeu != null && essaiJeu.StartsWith("sauvegarde"))
+            {
+                yield return essaiJeu == "sauvegarde-ecrire" ? EssaiManette.SauvegardeEcrire(Log, dir) : EssaiManette.SauvegardeRelire(Log, dir);
+                yield return null; Application.Quit(); yield break;
+            }
             float t0 = Time.realtimeSinceStartup;
             while (Time.realtimeSinceStartup - t0 < wait || tour != null && (GameManager.I == null || GameManager.I.LocalPlayer == null) && Time.realtimeSinceStartup - t0 < 600f) yield return null;
             if (meteo >= 0 && Weather.I != null) { Weather.I.Imposer((WeatherKind)meteo); Log("météo imposée : " + (WeatherKind)meteo); yield return null; yield return null; }
@@ -953,6 +960,11 @@ namespace BlightedHorizon
             if (cinema != null) { yield return Cinema(); count = 0; }
             if (essaiGens) { yield return EssaiManette.Gens(Log, dir); count = 0; }
             if (essaiSac) { yield return EssaiManette.Sac(Log, dir); count = 0; }
+            if (essaiJeu != null)
+            {
+                yield return essaiJeu == "quai" ? EssaiManette.Quai(Log, dir) : essaiJeu == "fabrique" ? EssaiManette.Fabrique(Log, dir) : EssaiManette.SacDeMort(Log, dir);
+                yield return null; Application.Quit(); yield break;
+            }
             if (essaiLoup) { yield return EssaiManette.LoupEtBarque(Log, dir); yield return null; Application.Quit(); yield break; }
             if (essaiNage) { yield return EssaiManette.Nage(Log, dir); count = 0; }
             if (essaiGens || essaiSac || essaiNage) { yield return null; Application.Quit(); yield break; }

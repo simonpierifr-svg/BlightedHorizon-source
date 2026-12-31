@@ -1186,7 +1186,7 @@ namespace BlightedHorizon
 				weaponName.rectTransform.anchoredPosition = new Vector2(0f, arme ? 50f : 14f);
 			}
 			// le nom s'efface : l'objet est déjà dans la main. Un outil presque cassé reste signalé.
-			float etat = (!arme && def != null && def.maxCondition > 0f) ? Mathf.Clamp01(held.condition / def.maxCondition) : -1f;
+			float etat = (arme || def == null) ? -1f : Items.Etat(held);
 			bool use = etat >= 0f && etat < 0.25f;
 			Fondu(armeGroup, (!menu && (use || Time.time - armeT < 3.5f)) ? 1f : 0f, dt * 3f);
 			if (condRoot.gameObject.activeSelf != etat >= 0f)

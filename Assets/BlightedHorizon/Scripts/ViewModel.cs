@@ -1049,7 +1049,7 @@ namespace BlightedHorizon
 					face = -face;
 				}
 				palmRot = Quaternion.LookRotation(f, -back) * Quaternion.Inverse(Quaternion.LookRotation(along, face));
-				gripPoint = c + Quaternion.Inverse(palmRot) * (f * (0.02f - a * 0.5f) + back * (0.019f + cmin * 0.5f));
+				gripPoint = c + Quaternion.Inverse(palmRot) * (f * (0.02f - a * 0.5f) + back * ((id == "balles" ? 0.062f : 0.019f) + cmin * 0.5f) /* boîte creuse : posée sur le bout des doigts, sinon ils en traversent le fond */);
 				gripRadius = 0.016f;
 				return 9;
 			}

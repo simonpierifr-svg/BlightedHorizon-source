@@ -428,11 +428,11 @@ namespace BlightedHorizon
 			Tie(b, bolt ? 0.084f : 0.127f, 0.007f, 0.0042f * thick);
 			if (fire)
 			{
-				float[] c = Range(len - 0.085f, len - 0.01f, 33);
+				float[] c = Range(len - 0.105f, len - 0.006f, 33);
 				b.Round(5, c, delegate(int i, float f)
 				{
 					float k = i / 32f;
-					return 0.0042f + Mathf.Sin(Mathf.PI * Mathf.Clamp01(k * 0.96f + 0.02f)) * (0.0062f + 0.0014f * Mathf.Abs(Mathf.Sin(Mathf.PI * (k * 7f + f / (Mathf.PI * 2f)))));
+					return 0.0045f + Mathf.Sin(Mathf.PI * Mathf.Clamp01(k * 0.96f + 0.02f)) * (0.0105f + 0.002f * Mathf.Abs(Mathf.Sin(Mathf.PI * (k * 7f + f / (Mathf.PI * 2f)))));
 				}, 14, 1f, 14f);
 			}
 			else
@@ -587,7 +587,7 @@ namespace BlightedHorizon
 			t.Apply(updateMipmaps: true, makeNoLongerReadable: true);
 			Material m = Mats.Lit(Color.white, 0.22f);
 			Mats.Albedo(m, t);
-			Mats.Cutout(m, 0.4f, doubleSided: false);
+			Mats.Cutout(m, 0.4f, doubleSided: true);
 			return m;
 		}
 

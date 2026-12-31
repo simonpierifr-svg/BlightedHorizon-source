@@ -37,6 +37,45 @@ namespace BlightedHorizon
 			return value;
 		}
 
+		/// Résistance d'un objet posé quand il est neuf.
+		public static float Solidite(string kind)
+		{
+			return kind switch
+			{
+				"armoire_outils" => 1000f,
+				"porte_metal" => 1200f,
+				"porte_bois" => 300f,
+				"sacs_sable" => 1500f,
+				"barricade_piques" => 600f,
+				"piege" => 150f,
+				_ => 200f,
+			};
+		}
+
+		/// L'objet a un état qu'on peut réparer ; condition maximale dans max. Un objet à poser neuf porte 0, abîmé sa résistance restante.
+		public static bool Usable(ItemDef d, out float max)
+		{
+			max = ((d == null) ? 0f : ((d.kind == ItemKind.Deployable) ? Solidite(d.id) : d.maxCondition));
+			return max > 0f;
+		}
+
+		/// État de 0 à 1 pour l'affichage ; -1 quand il n'y a rien à montrer (ressource, objet à poser neuf).
+		public static float Etat(ItemStack st)
+		{
+			ItemDef d = st.Def;
+			if (st.IsEmpty || !Usable(d, out float max) || (d.kind == ItemKind.Deployable && st.condition <= 0f))
+			{
+				return -1f;
+			}
+			return UnityEngine.Mathf.Clamp01(st.condition / max);
+		}
+
+		/// Condition à donner à un objet posé qu'on ramasse : 0 s'il est intact.
+		public static float EtatRamasse(string kind, float resistance)
+		{
+			return (resistance >= Solidite(kind) - 0.5f) ? 0f : UnityEngine.Mathf.Max(1f, UnityEngine.Mathf.Round(resistance));
+		}
+
 		private static ItemDef Add(string id, string name, ItemKind kind, int stack, string desc)
 		{
 			ItemDef itemDef = new ItemDef

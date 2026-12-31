@@ -706,13 +706,14 @@ namespace BlightedHorizon
 					break;
 				}
 			}
-			if (!found)
-			{
-				Vector3 v = PropLibrary.NativeDims("bh_torche");
-				tip = new Vector3(v.x * 0.48f, 0f, 0f);
-			}
 			model.transform.localRotation = Quaternion.FromToRotation(dir, Vector3.forward) * model.transform.localRotation;
 			tip = model.transform.localRotation * tip;
+			if (!found)
+			{
+				// matière unique : au milieu de la tête, mesuré sur le modèle tel qu'il est posé (il est agrandi à 1 m avant réglage)
+				Bounds b = Bounds(gameObject);
+				tip = gameObject.transform.InverseTransformPoint(b.center + Vector3.forward * b.extents.z * 0.74f);
+			}
 			ParticleSystem particleSystem = Gore.Fire(gameObject.transform, tip);
 			if (particleSystem != null)
 			{

@@ -275,7 +275,7 @@ namespace BlightedHorizon
 				return null;
 			}
 			Renderer[] array;
-			if (id == "soufre_brut")
+			if (id == "soufre_brut" && !model.StartsWith("bh_"))
 			{
 				array = componentsInChildren2;
 				foreach (Renderer obj in array)
@@ -285,7 +285,7 @@ namespace BlightedHorizon
 					obj.sharedMaterial = material;
 				}
 			}
-			if (id == "minerai_riche")
+			if (id == "minerai_riche" && !model.StartsWith("bh_"))
 			{
 				array = componentsInChildren2;
 				foreach (Renderer obj2 in array)
@@ -295,7 +295,7 @@ namespace BlightedHorizon
 					obj2.sharedMaterial = material2;
 				}
 			}
-			if (id == "minerai")
+			if (id == "minerai" && !model.StartsWith("bh_"))
 			{
 				array = componentsInChildren2;
 				foreach (Renderer obj3 in array)
@@ -314,10 +314,16 @@ namespace BlightedHorizon
 			Vector3 vector = bounds.size;
 			gameObject.transform.rotation = Quaternion.identity;
 			bool flag = false;
+			bool plat = false;
 			if (model.StartsWith("V:") || model == "D:roue")
 			{
 				// monture et roue : debout, de trois quarts
 				gameObject.transform.rotation = Quaternion.Euler(0f, model == "V:ane" ? 82f : -32f, 0f);
+			}
+			else if (model == "stone_fire_pit")
+			{
+				// modèle enregistré couché : sans ce redressement, l'icône montrait le dessous du foyer
+				gameObject.transform.rotation = Quaternion.Euler(0f, 30f, 0f) * Quaternion.Euler(-90f, 0f, 0f);
 			}
 			else if (model.StartsWith("bh_"))
 			{
@@ -330,7 +336,11 @@ namespace BlightedHorizon
 				Array.Sort(array2);
 				ItemDef itemDef = Items.Get(id);
 				flag = vector.x >= vector.y && vector.x > 2.2f * array2[1] && (itemDef == null || itemDef.kind != ItemKind.Deployable);
-				gameObject.transform.rotation = (flag ? Quaternion.Euler(0f, 0f, 38f) : Quaternion.Euler(0f, 30f, 0f)) * Quaternion.Euler(0f, 180f, 0f) * gameObject.transform.rotation;
+				// objet posé à plat (plan, carte, circuit, gants…) : vue plongeante, sinon on ne lit que sa tranche
+				plat = !flag && vector.y < 0.3f * Mathf.Min(vector.x, vector.z);
+				// meuble ou objet à poser : de trois quarts, avant vers la droite, pour montrer sa profondeur ; le reste de face
+				bool volume = !plat && (id == "casque_os" || id == "batterie" || (itemDef != null && itemDef.kind == ItemKind.Deployable && !id.StartsWith("porte") && id != "serrure_code" && id != "panneau"));
+				gameObject.transform.rotation = (flag ? Quaternion.Euler(0f, 0f, 38f) : Quaternion.Euler(0f, volume ? 2f : 30f, 0f)) * Quaternion.Euler(0f, 180f, 0f) * gameObject.transform.rotation;
 			}
 			else
 			{
@@ -353,7 +363,7 @@ namespace BlightedHorizon
 			}
 			Camera cam = IconCamera();
 			cam.enabled = false;
-			Vector3 normalized = (flag ? new Vector3(-0.12f, 0.45f, -1f) : new Vector3(-0.5f, 0.6f, -0.7f)).normalized;
+			Vector3 normalized = (flag ? new Vector3(-0.12f, 0.45f, -1f) : (plat ? new Vector3(-0.36f, 1f, -0.62f) : new Vector3(-0.5f, 0.6f, -0.7f))).normalized;
 			// au-dessus et du côté éclairé : l'inverse montrait le dessous et le dos, dans l'ombre
 			cam.transform.position = bounds.center + normalized * (bounds.extents.magnitude * 4f + 1f);
 			cam.transform.LookAt(bounds.center);

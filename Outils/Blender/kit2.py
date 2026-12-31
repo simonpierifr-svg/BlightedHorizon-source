@@ -1,6 +1,6 @@
 """Construction du joueur et kit de façade : matières et maillages.
   kit2.py matieres <cache> <Resources/Textures>   planches C_* (clayonnage calculé ici, le reste à partir de photos Poly Haven CC0)
-  kit2.py facades <Resources/Kit>                 maillages du kit (descente, clim, angle, volets, balcon), écrits au format natif d'Unity
+  kit2.py facades <Resources/Kit> [noms]          maillages du kit (descente, clim, angle, volets, balcon, fenêtres, porte, corniche), au format natif d'Unity
   kit2.py pierres <cache>                         contours des pierres de C_pierre en saillie, à recopier dans BuildingBlock.cs
 Les murs du joueur sont dessinés par BuildingBlock.cs (FormesConstruction). Unités : mètres."""
 import sys, os, math, random, re, json, struct, urllib.request
@@ -357,15 +357,232 @@ def volets(l, vieux):
         s.r[C][3].extend(i0 + t for k in range(0, len(T), 3) for t in (T[k:k + 3][::-1] if mir else T[k:k + 3]))
     return s
 
-def facades(D):
-    import subprocess
-    for nom, f in dict(kit_descente=descente, kit_descente_bas=descente_bas, kit_clim=clim, kit_angle=angle, kit_balcon=balcon).items():
-        for l in (0, 1): ecrire_asset(f"{D}/{nom}_LOD{l}.asset", f(l))
-    for l in (0, 1): p = f"{D}/kit_fenetre_etage_volets_LOD{l}.asset"; ecrire_asset(p, volets(l, lire_asset(open(p).read())))
+# ---------------------------------------------------------------- fenêtres, porte et corniche usées
+PLANCHES = [.091, .235, .382, .525, .668, .808]  # milieux des planches de M_planks : une pièce de bois ne montre jamais un joint
+
+class Bois(Piece):
+    """comme Piece, avec des pièces de bois dont le fil suit la longueur et qui tiennent dans une seule planche de l'image"""
+    fil = ref = None
+    def face(s, role, pts, n, uv):
+        if s.fil is not None and role in ("cadre", "planche"):
+            m = unit(np.asarray(n, "f8") if np.ndim(n) == 1 else sum(np.asarray(k, "f8") for k in n)); t = np.cross(m, s.fil); a = [np.dot(p, t) for p in pts]; c = (min(a) + max(a)) / 2 if s.ref is None else np.dot(s.ref[0], t); k, e = .84, 1.5 if role == "cadre" else 1.
+            uv = [((s.uc + (x - c) * (k if s.ref is None else min(k, .122 / s.ref[1]))) / e, (np.dot(p, s.fil) * k + s.dv) / e) if np.linalg.norm(t) > .3 else ((s.uc + p[0] * .05) / e, p[1] * k / e) for x, p in zip(a, pts)]
+        super().face(role, pts, n, uv)
+    def piece(s, role, c, d, ch=0., x=(1, 0, 0), y=(0, 1, 0), sauf=(), rnd=random):
+        X = unit(np.asarray(x, "f8")); Y = np.asarray(y, "f8"); Y = unit(Y - X * np.dot(X, Y)); s.fil = [X, Y, np.cross(X, Y)][int(np.argmax(d))]; s.uc = rnd.choice(PLANCHES); s.dv = rnd.random(); s.boite(role, c, d, ch, x=x, y=y, sauf=sauf); s.fil = None
+    def ajoute(s, q, O, R):
+        """recopie une autre pièce, tournée puis déplacée"""
+        for r, (P, N, U, T) in q.r.items():
+            i = len(s.r[r][0]); s.r[r][0].extend(O + R @ p for p in P); s.r[r][1].extend(R @ n for n in N); s.r[r][2].extend(U); s.r[r][3].extend(i + t for t in T)
+
+def tour(a, axe):
+    """matrice de rotation de a degrés autour de l'axe 0, 1 ou 2"""
+    c, q = math.cos(math.radians(a)), math.sin(math.radians(a)); M = np.eye(3); i, j = [(1, 2), (2, 0), (0, 1)][axe]; M[i, i] = M[j, j] = c; M[i, j] = -q; M[j, i] = q; return M
+
+def carreau(s, r, z, x0, x1, y0, y1, etat, dos=False, ep=.004):
+    """verre d'un petit bois : entier (0), fêlé (1), cassé (2) ou presque vide (3). Chaque morceau penche un peu : les reflets se brisent"""
+    def pose(P, a=.5, tranche=()):
+        c = sum(np.array(p) for p in P) / len(P); gx, gy = r.gauss(0, a), r.gauss(0, a); Z = lambda p: z + math.radians(gx) * (p[0] - c[0]) + math.radians(gy) * (p[1] - c[1]); Q = [V3(p[0], p[1], Z(p)) for p in P]; n = V3(-math.radians(gx), -math.radians(gy), 1); u = [(p[0], p[1]) for p in P]; s.face("verre", Q, n, u)
+        if dos: s.face("verre", [q - V3(0, 0, ep) for q in Q], -n, u)
+        for i, j in tranche: A, B = Q[i], Q[j]; t = B - A; s.face("verre", [A, B, B - V3(0, 0, ep), A - V3(0, 0, ep)], np.cross(t, (0, 0, 1)) * (1 if np.dot(np.cross(t, (0, 0, 1)), (A + B) / 2 - V3(*c, z)) > 0 else -1), [(0, 0), (.1, 0), (.1, .01), (0, .01)])
+    if etat == 0: return pose([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], .35)
+    w, h = x1 - x0, y1 - y0; cx, cy = x0 + w * r.uniform(.35, .65), y0 + h * r.uniform(.4, .65); n = {1: 6, 2: 10, 3: 8}[etat]; A = sorted((k + r.uniform(-.38, .38)) * 2 * math.pi / n for k in range(n))
+    def bord(a):
+        c, q = math.cos(a), math.sin(a); t = min(((x1 if c > 0 else x0) - cx) / c if abs(c) > 1e-9 else 9, ((y1 if q > 0 else y0) - cy) / q if abs(q) > 1e-9 else 9); return cx + c * t, cy + q * t
+    B = [bord(a) for a in A]; f = [r.uniform(.72, .99) for _ in A]
+    for k in range(n):
+        a, b = B[k], B[(k + 1) % n]; a0, a1 = A[k], A[(k + 1) % n] + (2 * math.pi if k == n - 1 else 0)
+        coin = [c for _, c in sorted(((-t, (px, py)) for px in (x0, x1) for py in (y0, y1) for t in (math.atan2(py - cy, px - cx) + q * 2 * math.pi for q in (0, 1, 2)) if a0 < t < a1))]  # coins du carreau compris dans le morceau
+        if etat == 1: pose([a, (cx, cy), b] + coin, .35); continue
+        bas = (a[1] + b[1]) / 2 < cy  # les morceaux du bas tiennent mieux
+        if r.random() < ({2: .22, 3: .62}[etat] if bas else {2: .42, 3: .75}[etat]): continue
+        L = lambda p, g: (cx + (p[0] - cx) * g, cy + (p[1] - cy) * g); t = r.uniform(.25, .75); m = (a[0] * (1 - t) + b[0] * t, a[1] * (1 - t) + b[1] * t); pt = L(m, r.uniform(.3, .78) if etat == 2 else r.uniform(.6, .88)); pose([a, L(a, f[k]), pt, L(b, f[(k + 1) % n])] + [b] + coin, 1.1, ((1, 2), (2, 3)))
+
+def baie(s, X, Y, zf, za, zr, r, l):
+    """encadrement de pierre : piédroits en deux assises, linteau, appui en pente avec larmier ; arêtes usées. X demi-largeur, Y hauteur du jour"""
+    P = "pierre"; b = .11; h0 = .16; cz = lambda a, z: (a + z) / 2
+    if l:
+        for x in (-1, 1): s.boite(P, (x * (X + b / 2), Y / 2, cz(zr, zf)), (b, Y, zf - zr), sauf=("-z", "-y", "+y"))
+        s.boite(P, (0, Y + h0 / 2, cz(zr, zf)), (2 * (X + b), h0, zf - zr), sauf=("-z",)); s.boite(P, (0, -.035, cz(zr, za)), (2 * (X + b), .07, za - zr), sauf=("-z",)); return
+    for x in (-1, 1):
+        c = Y * r.uniform(.42, .58)
+        for y0, y1 in ((0, c), (c, Y)): e = r.uniform(-.003, .003); s.boite(P, (x * (X + b / 2 + abs(e) / 2), (y0 + y1) / 2, cz(zr, zf + e)), (b - abs(e), y1 - y0 - .003, zf + e - zr), .009, sauf=("-z",))
+    s.boite(P, (0, Y + h0 / 2, cz(zr, zf + .006)), (2 * (X + b) + .012, h0, zf + .006 - zr), .012, sauf=("-z",))
+    # appui : dessus en pente, nez arrondi, goutte d'eau dessous
+    W = X + b; C = [(zr, .0), (zf - .05, -.004), (za - .012, -.016), (za - .002, -.024), (za, -.034), (za - .004, -.066), (za - .012, -.07), (za - .022, -.07), (za - .024, -.062), (za - .032, -.062), (za - .034, -.07), (zr, -.07)]
+    for i in range(len(C) - 1):
+        (z0, y0), (z1, y1) = C[i], C[i + 1]; n = V3(0, z1 - z0, -(y1 - y0)); s.face(P, [V3(-W, y0, z0), V3(W, y0, z0), V3(W, y1, z1), V3(-W, y1, z1)], n, [(-W, y0 - z0), (W, y0 - z0), (W, y1 - z1), (-W, y1 - z1)])
+    for x in (-1, 1): Q = [C[k] for k in (0, 1, 2, 3, 4, 5, 6, 11)]; s.face(P, [V3(x * W, y, z) for z, y in Q], (x, 0, 0), [(z, y) for z, y in Q])
+
+def menuiserie(s, r, X, Y, z, etats, dos, mince=.026, casse=False):
+    """dormant, deux vantaux qui ont pris du jeu, petit bois, mastic et verre ; etats : bas gauche, haut gauche, bas droit, haut droit"""
+    C = "cadre"; A = ("-z",) if not dos else (); d = .042
+    for x in (-1, 1): s.piece(C, (x * (X - d / 2), Y / 2, z - .018), (d, Y, .06), .004, sauf=A + ("-y", "+y"), rnd=r)
+    s.piece(C, (0, Y - d / 2, z - .018), (2 * X - 2 * d, d, .06), .004, sauf=A + ("-x", "+x"), rnd=r); s.piece(C, (0, .025, z - .010), (2 * X - 2 * d, .05, .075), .006, sauf=A + ("-x", "+x"), rnd=r)
+    w, h = X - d - .003, Y - d - .055; m, tb = .046, h * .66
+    for k, x in enumerate((-1, 1)):
+        q = Bois(list(s.r)); e = .034; f = A + ("-y", "+y"); g = A + ("-x", "+x")
+        for a in (m / 2, w - m / 2): q.piece(C, (a, h / 2, 0), (m, h, e), .004, sauf=A, rnd=r)
+        for y, t in ((.036, .072), (h - .023, .046)): q.piece(C, (w / 2, y, 0), (w - 2 * m, t, e - .003), .004, sauf=g, rnd=r)
+        pend = casse and k == 1
+        if pend: q.piece(C, (w / 2 - .02, tb - .055, .004), (w - 2 * m, mince, e - .010), .003, x=(1, -.21, 0), sauf=A, rnd=r)  # petit bois décloué d'un côté
+        else: q.piece(C, (w / 2, tb, 0), (w - 2 * m, mince, e - .008), .003, sauf=g, rnd=r)
+        zc = -.003
+        for j, (y0, y1) in enumerate(((.072, tb - mince / 2), (tb + mince / 2, h - .046))):
+            et = etats[2 * k + j]; carreau(q, r, zc, m - .002, w - m + .002, y0 - .002, y1 + .002, et, dos)
+            for (a, b), n in ((((m, y0), (w - m, y0)), V3(0, 1, 1)), (((w - m, y0), (w - m, y1)), V3(-1, 0, 1)), (((w - m, y1), (m, y1)), V3(0, -1, 1)), (((m, y1), (m, y0)), V3(1, 0, 1))):  # solins de mastic, manquants par endroits
+                if r.random() < (.12 if et == 0 else .35): continue
+                a, b = V3(*a, zc), V3(*b, zc); i = V3(n[0], n[1], 0) * .010; t = unit(b - a) * .010; q.fil = unit(b - a); q.uc, q.dv = r.choice(PLANCHES), r.random(); q.face(C, [a + V3(0, 0, .012), b + V3(0, 0, .012), b + i - t, a + i + t], n, [(0, 0)] * 4); q.fil = None
+        jeu = r.uniform(-.35, .35) if x < 0 else r.uniform(-.6, .6); R = tour(jeu, 2)
+        if x > 0: R = R @ np.diag([-1., 1, 1])  # vantail de droite en miroir
+        i0 = {n: len(s.r[n][3]) for n in q.r}; s.ajoute(q, V3(x * (X - d), .052, z + .006 + .002 * k), R)
+        if x > 0:
+            for n in q.r: T = s.r[n][3]; T[i0[n]:] = [t for j in range(i0[n], len(T), 3) for t in (T[j], T[j + 2], T[j + 1])]
+        for y in (.16, .84): s.tube("fond" if "fond" in s.r else C, [(x * (X - d), Y * y - .035, z + .024), (x * (X - d), Y * y + .035, z + .024)], .007, 5, bouts=(1, 1))  # paumelles
+    s.piece(C, (0, Y / 2, z + .026), (.026, h - .01, .012), .003, sauf=("-z", "-y", "+y"), rnd=r)  # battement
+
+def fenetre_etage(genre, l):
+    roles = ["pierre", "fond", "planche"] if genre == "condamnee" else ["pierre", "fond", "cadre", "verre"]
+    s = Bois(roles); r = random.Random({"brisee": 5, "vitre": 23, "condamnee": 41}[genre]); X, Y = .6, 1.45; baie(s, X, Y, .17, .21, -.02, r, l); z = .004; s.face("fond", [V3(-X, 0, z), V3(X, 0, z), V3(X, Y, z), V3(-X, Y, z)], (0, 0, 1), [(0, 0), (1, 0), (1, 1), (0, 1)])
+    if genre == "condamnee":
+        K = "planche"; d = .05
+        if not l:
+            for x in (-1, 1): s.piece(K, (x * (X - d / 2), Y / 2, .085), (d, Y, .055), .004, sauf=("-z", "-y", "+y"), rnd=r)
+            s.piece(K, (0, Y - d / 2, .085), (2 * X - 2 * d, d, .055), .004, sauf=("-z", "-x", "+x"), rnd=r); s.piece(K, (0, .025, .085), (2 * X - 2 * d, .05, .055), .004, sauf=("-z", "-x", "+x"), rnd=r); s.piece(K, (.02, Y * .5, .09), (.05, Y - .1, .04), .004, sauf=("-z", "-y", "+y"), rnd=r)
+        for k, (y, a, la, L, dx) in enumerate(((.20, 2.5, .15, 1.40, .01), (.47, -1.8, .125, 1.36, -.02), (.72, 1.2, .16, 1.43, .02), (.985, -7.5, .13, 1.40, .0), (1.25, 3.0, .145, 1.38, -.01))): planche(s, r, dx, y, .172 + (.0265 if k == 3 else 0), L, la, a, l, 2 if k != 3 else 1)
+        if not l: planche(s, r, .33, .60, .199, .80, .115, 74., l, 1, clous=((.36, 2),)) 
+        return s
+    if l:
+        for x in (-.575, 0, .575): s.boite("cadre", (x, Y / 2, .1), (.05 if x else .1, Y, .05), sauf=("-z", "-y", "+y"))
+        for y, h in ((.06, .12), (.97, .026), (Y - .045, .09)): s.boite("cadre", (0, y, .1), (1.1, h, .045), sauf=("-z", "-x", "+x"))
+        zc = .1
+        if genre == "vitre": [s.face("verre", [V3(a, .12, zc), V3(b, .12, zc), V3(b, 1.36, zc), V3(a, 1.36, zc)], (0, 0, 1), [(0, 0), (1, 0), (1, 1), (0, 1)]) for a, b in ((-.55, -.05), (.05, .55))]
+        else:
+            s.r = {k: v for k, v in s.r.items() if k != "verre"}
+        return s
+    menuiserie(s, r, X, Y, .095, (1, 0, 0, 0) if genre == "vitre" else (2, 3, 3, 2), False, casse=genre == "brisee")
+    if genre == "brisee":  # éclats tombés sur l'appui
+        for k in range(7): x, zz, e = r.uniform(-.5, .5), r.uniform(.14, .19), r.uniform(.012, .035); P = [V3(x + e * math.cos(t) * r.uniform(.5, 1.3), .0 + .001 * k, zz + .5 * e * math.sin(t)) for t in (r.uniform(0, 1), r.uniform(2, 3), r.uniform(4, 5.4))]; s.face("verre", P, (r.gauss(0, .12), 1, r.gauss(.05, .1)), [(p[0], p[2]) for p in P])
+    return s
+
+def planche(s, r, x, y, z, L, la, ang, l, rang=2, clous=None):
+    """planche clouée : bouts fendus, bois gauchi, clous enfoncés de travers"""
+    s.ref = (V3(x, y, z), la); planche_(s, r, x, y, z, L, la, ang, l, clous); s.ref = None
+
+def planche_(s, r, x, y, z, L, la, ang, l, clous):
+    K = "planche"; a = math.radians(ang); X = V3(math.cos(a), math.sin(a), 0); Y = V3(-math.sin(a), math.cos(a), 0); ep = .024; O = V3(x, y, z)
+    if l: s.fil = X; s.uc, s.dv = r.choice(PLANCHES), r.random(); s.boite(K, O + V3(0, 0, ep / 2), (L, la, ep), x=X, y=Y, sauf=("-z",)); s.fil = None; return
+    B = [-.5, -.17, .2, .5]; g = [-L / 2 + r.uniform(0, .035) for _ in B]; d = [L / 2 - r.uniform(0, .035) for _ in B]; fd = r.random() < .6; bout = d if r.random() < .5 else g
+    if fd: bout[r.choice((1, 2))] *= .93  # bout éclaté
+    ar = r.uniform(-.006, .009); vr = r.uniform(-.006, .006); s.fil = X; s.uc, s.dv = r.choice(PLANCHES), r.random(); F = lambda u, b, h: O + X * u + Y * (b * la) + V3(0, 0, h + ar * (1 - (2 * u / L) ** 2) + vr * b * 2 * (2 * u / L) + (.0 if abs(b) < .4 else -.002 * (h > ep / 2)))
+    for i in range(3):
+        U = [(g[i], g[i + 1]), (-L * .17, -L * .17), (L * .17, L * .17), (d[i], d[i + 1])]
+        for (p, q), (p2, q2) in zip(U, U[1:]): s.face(K, [F(p, B[i], ep), F(p2, B[i], ep), F(q2, B[i + 1], ep), F(q, B[i + 1], ep)], V3(0, 0, 1) + Y * (.25 * (i - 1)), [(0, 0)] * 4)
+        for e, sg in ((g, -1), (d, 1)): t = Y * la * (B[i + 1] - B[i]) + X * (e[i + 1] - e[i]); s.fil = V3(0, 0, 1); s.face(K, [F(e[i], B[i], 0), F(e[i + 1], B[i + 1], 0), F(e[i + 1], B[i + 1], ep), F(e[i], B[i], ep)], np.cross(t, (0, 0, 1)) * sg, [(0, 0)] * 4); s.fil = X
+    for b, i, sg in ((-.5, 0, -1), (.5, 3, 1)): s.face(K, [F(g[i], b, 0), F(d[i], b, 0), F(d[i], b, ep), F(g[i], b, ep)], Y * sg, [(0, 0)] * 4)
+    s.fil = None
+    for u0, n in clous or ((-.655, 2), (.655, 2)):
+        for j in range(n):
+            b = (.27 if j else -.27) + r.uniform(-.06, .06); u = (u0 + r.uniform(-.012, .012)) / (1 if clous else math.cos(a)); c = F(u, b, ep); sort = r.uniform(.001, .004) if r.random() < .75 else r.uniform(.012, .022); t = unit(V3(r.gauss(0, .12), r.gauss(0, .12), 1)); s.tube("fond", [c - t * .004, c + t * sort], .0032 if sort > .01 else .0062, 5, bouts=(0, sort <= .01))
+            if sort > .01: s.tube("fond", [c + t * sort, c + t * (sort + .0022)], .0068, 6, bouts=(1, 1))
+
+def fenetre_rdc(genre, l):
+    s = Bois(["pierre", "cadre", "verre"] if genre == "brisee" else ["pierre"]); r = random.Random(77 if genre == "brisee" else 78); X, Y = .575, 1.15; baie(s, X, Y, .055, .07, -.02, r, l)
+    if l:
+        if genre == "brisee":
+            s.r = {k: v for k, v in s.r.items() if k != "verre"}
+            for x in (-.555, 0, .555): s.boite("cadre", (x, Y / 2, -.05), (.05 if x else .09, Y, .05), sauf=("-y", "+y"))
+            for y, h in ((.05, .1), (.76, .026), (Y - .04, .08)): s.boite("cadre", (0, y, -.05), (1.06, h, .045), sauf=("-x", "+x"))
+        return s
+    # tableau : l'épaisseur du mur est habillée de la même pierre jusqu'à l'intérieur
+    P = "pierre"; zi = -.25
+    for x in (-1, 1): s.boite(P, (x * (X + .012), Y / 2, (zi - .02) / 2), (.03, Y, -.02 - zi), .004, sauf=("-y", "+y", "+z"))
+    s.boite(P, (0, Y + .012, (zi - .02) / 2), (2 * X, .03, -.02 - zi), .004, sauf=("-x", "+x", "+z")); s.boite(P, (0, -.014, (zi - .02) / 2), (2 * X + .04, .03, -.02 - zi), .006, sauf=("-x", "+x", "+z"))
+    if genre == "brisee": menuiserie(s, r, X, Y, -.055, (2, 2, 3, 2), True, casse=False)
+    return s
+
+def porte(l):
+    """encadrement de porte : dés, piédroits moulurés à trois ressauts, linteau à clef, corniche à larmier, tableau profond, seuil usé, huisserie avec feuillure et paumelles"""
+    s = Bois(["pierre", "cadre"]); P, C = "pierre", "cadre"; X, Y = .6, 2.2; r = random.Random(9)
+    if l:
+        for x in (-1, 1): s.boite(P, (x * .68, Y / 2, .0), (.16, Y, .14), sauf=("-y", "+y")); s.boite(C, (x * .57, Y / 2, -.09), (.06, Y, .07), sauf=("-y", "+y"))
+        s.boite(P, (0, Y + .11, .0), (1.52, .22, .14)); s.boite(P, (0, Y + .27, .06), (1.54, .06, .2)); s.boite(P, (0, -.06, .035), (1.54, .12, .57), sauf=("-y",)); s.boite(C, (0, Y - .03, -.09), (1.08, .06, .07), sauf=("-x", "+x")); return s
+    for x in (-1, 1):
+        s.boite(P, (x * (X + .0825), .14, .025), (.175, .28, .11), .010, sauf=("-y",))  # dé
+        c = 1.18 + .06 * x
+        for y0, y1 in ((.28, c), (c, Y)):
+            e = r.uniform(0, .003); s.boite(P, (x * (X + .035), (y0 + y1) / 2, -.0), (.07, y1 - y0 - .003, .076 - e), .008, sauf=("-y", "+y") if y0 < .3 else ("+y",))
+            s.boite(P, (x * (X + .085), (y0 + y1) / 2, .005), (.034, y1 - y0 - .003, .095 - e), .006, sauf=("-y", "+y") if y0 < .3 else ("+y",)); s.boite(P, (x * (X + .131), (y0 + y1) / 2, .012), (.062, y1 - y0 - .003, .116 - e), .011, sauf=("-y", "+y") if y0 < .3 else ("+y",))
+        s.boite(P, (x * (X + .004), Y / 2, -.15), (.03, Y, .22), .004, sauf=("-y", "+y"))  # tableau, jusqu'au nu intérieur
+    s.boite(P, (0, Y + .006, -.15), (2 * X, .03, .22), .004, sauf=("-x", "+x"))
+    # linteau en trois claveaux et clef saillante
+    for a, b in ((-.762, -.10), (.10, .762)):
+        s.boite(P, ((a + b) / 2, Y + .035, .0), (b - a, .07, .076), .008, sauf=()); s.boite(P, ((a + b) / 2, Y + .13, .010), (b - a, .12, .108), .010)
+    h0, h1 = Y - .018, Y + .205; T = [(-.082, h0), (.082, h0), (.108, h1), (-.108, h1)]; zz = .092; q = .010
+    I = [(-.082 + q, h0 + q), (.082 - q, h0 + q), (.108 - q, h1 - q), (-.108 + q, h1 - q)]; s.face(P, [V3(a, b, zz) for a, b in I], (0, 0, 1), I)
+    for i in range(4): a, b, c, d = T[i], T[(i + 1) % 4], I[(i + 1) % 4], I[i]; n = V3(b[1] - a[1], a[0] - b[0], 0); n = unit(n); s.face(P, [V3(*a, zz - q), V3(*b, zz - q), V3(*c, zz), V3(*d, zz)], n + V3(0, 0, 1), [a, b, c, d]); s.face(P, [V3(*a, -.03), V3(*b, -.03), V3(*b, zz - q), V3(*a, zz - q)], n, [(a[0] + .1, a[1]), (b[0] + .1, b[1]), b, a])
+    moulure(s, [(-.0, .0), (.055, .0), (.062, .012), (.068, .028), (.088, .046), (.112, .054), (.112, .050), (.120, .050), (.122, .054), (.140, .056), (.146, .062), (.146, .088), (.140, .096), (.09, .104), (-.0, .108)], -.77, .77, Y + .192, r, 7, .006)
+    # seuil : usé au milieu, nez arrondi
+    N = 8; xs = [-.77 + 1.54 * i / N for i in range(N + 1)]; us = lambda x: -.016 * math.exp(-(x / .28) ** 2); C2 = lambda x: [(-.25, us(x) * .4), (.0, us(x)), (.285, us(x) * 1.25 - .003), (.308, us(x) * 1.2 - .010), (.32, us(x) * .8 - .026), (.32, -.12)]
+    for i in range(N):
+        A, B = C2(xs[i]), C2(xs[i + 1])
+        for k in range(5): (z0, y0), (z1, y1) = A[k], A[k + 1]; n0 = V3(0, z1 - z0, -(y1 - y0)); s.face(P, [V3(xs[i], y0, z0), V3(xs[i + 1], B[k][1], z0), V3(xs[i + 1], B[k + 1][1], z1), V3(xs[i], y1, z1)], n0, [(xs[i], y0 - z0), (xs[i + 1], B[k][1] - z0), (xs[i + 1], B[k + 1][1] - z1), (xs[i], y1 - z1)])
+    for x in (-1, 1): Q = C2(x * .77) + [(-.25, -.12)]; s.face(P, [V3(x * .77, y, z) for z, y in Q], (x, 0, 0), [(z, y) for z, y in Q])
+    # huisserie : montant, feuillure et couvre-joint
+    for x in (-1, 1):
+        s.piece(C, (x * .577, Y / 2, -.092), (.05, Y, .085), .004, sauf=("-y", "+y"), rnd=r); s.piece(C, (x * .5465, Y / 2, -.075), (.013, Y - .02, .030), .003, sauf=("-y", "+y"), rnd=r); s.piece(C, (x * .590, Y / 2 + .02, -.044), (.030, Y - .02, .014), .004, sauf=("-z", "-y", "+y"), rnd=r)
+    s.piece(C, (0, Y - .023, -.092), (1.104, .05, .085), .004, sauf=("-x", "+x"), rnd=r); s.piece(C, (0, Y - .0535, -.075), (1.08, .013, .030), .003, sauf=("-x", "+x"), rnd=r); s.piece(C, (0, Y - .010, -.044), (1.15, .030, .014), .004, sauf=("-z", "-x", "+x"), rnd=r)
+    for y in (.28, 1.08, 1.88): s.boite(C, (-.5505, y, -.112), (.004, .10, .034), sauf=("-x",)); s.tube(C, [(-.546, y - .05, -.128), (-.546, y + .05, -.128)], .007, 5, bouts=(1, 1))
+    s.boite(C, (.5505, 1.02, -.112), (.004, .16, .026), sauf=("+x",)); return s
+
+def moulure(s, prof, x0, x1, y, r, n, casse, joint=0.):
+    """profil (z, y) étiré de x0 à x1, normales douces, arêtes épaufrées par endroits ; joint : creux aux deux bouts"""
+    P = "pierre"; m = len(prof); Q = [V3(0, b, a) for a, b in prof]; nn = [unit(V3(0, prof[i + 1][0] - prof[i][0], -(prof[i + 1][1] - prof[i][1]))) for i in range(m - 1)]; xs = [x0] + ([x0 + .006] if joint else []) + [x0 + (x1 - x0) * (i + r.uniform(-.25, .25)) / n for i in range(1, n)] + ([x1 - .006] if joint else []) + [x1]; L = [0]
+    for a, b in zip(Q, Q[1:]): L.append(L[-1] + np.linalg.norm(b - a))
+    vif = [0 < i < m - 1 and np.dot(nn[i - 1], nn[i]) < .93 for i in range(m)]; G = []
+    for k, x in enumerate(xs):
+        bout = k in (0, len(xs) - 1); col = []
+        for i in range(m):
+            p = Q[i].copy(); bi = unit(nn[max(0, i - 1)] + nn[min(m - 2, i)])
+            if vif[i] and not bout and Q[i][2] > .04: p -= bi * casse * (r.random() ** 3 * 2.2 if r.random() < .55 else .1)
+            if bout and joint and 0 < i < m - 1: p -= bi * joint
+            col.append(V3(x, y, 0) + p)
+        G.append(col)
+    def nor(i, j): t = nn[i]; o = nn[j] if 0 <= j < m - 1 else t; return unit(t + o) if np.dot(t, o) > .55 else t
+    for k in range(len(xs) - 1):
+        for i in range(m - 1): a, b = nor(i, i - 1), nor(i, i + 1); s.face(P, [G[k][i], G[k + 1][i], G[k + 1][i + 1], G[k][i + 1]], [a, a, b, b], [(xs[k], y + L[i]), (xs[k + 1], y + L[i]), (xs[k + 1], y + L[i + 1]), (xs[k], y + L[i + 1])])
+    for col, sg in ((G[0], -1), (G[-1], 1)):
+        for t in oreilles([(p[2], p[1]) for p in col]): s.face(P, [col[k] for k in t], (sg, 0, 0), [(col[k][2], col[k][1]) for k in t])
+
+def oreilles(q):
+    """découpe un polygone simple en triangles"""
+    I = list(range(len(q))); T = []; c = lambda a, b, d: (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]); sg = 1 if sum(q[k - 1][0] * q[k][1] - q[k][0] * q[k - 1][1] for k in I) > 0 else -1
+    while len(I) > 3:
+        for k in range(len(I)):
+            a, b, d = I[k - 1], I[k], I[(k + 1) % len(I)]
+            if sg * c(q[a], q[b], q[d]) > 1e-12 and not any(min(sg * c(q[a], q[b], q[m]), sg * c(q[b], q[d], q[m]), sg * c(q[d], q[a], q[m])) >= -1e-12 for m in I if m not in (a, b, d)): T.append((a, b, d)); I.pop(k); break
+        else: I.pop(1)
+    return T + [tuple(I)]
+
+def corniche(l):
+    """un mètre de corniche : filet, doucine, larmier avec goutte d'eau, dessus en pente ; pierre épaufrée, joint à chaque bout"""
+    s = Piece(["pierre"]); r = random.Random(15)
+    if l: moulure(s, [(0, 0), (.06, 0), (.10, .09), (.22, .2), (.31, .23), (.318, .32), (0, .36)], -.5, .5, 0, r, 1, 0); return s
+    pr = [(0, 0), (.048, 0), (.056, .006), (.058, .034), (.050, .042), (.058, .050)] + [(.060 + .15 * t - .020 * math.sin(2 * math.pi * t), .054 + .145 * t) for t in (.12, .3, .5, .7, .88)] + [(.212, .204), (.222, .214), (.262, .216), (.264, .226), (.284, .226), (.286, .216), (.300, .217), (.311, .226), (.314, .300), (.306, .316), (.288, .325), (0, .36)]
+    moulure(s, pr, -.5, .5, 0, r, 6, .010, .005); return s
+
+def facades(D, noms=()):
+    F = dict(kit_descente=descente, kit_descente_bas=descente_bas, kit_clim=clim, kit_angle=angle, kit_balcon=balcon, kit_corniche=corniche, kit_porte=porte); F.update({f"kit_fenetre_etage_{g}": (lambda l, g=g: fenetre_etage(g, l)) for g in ("brisee", "vitre", "condamnee")}); F.update({f"kit_fenetre_rdc_{g}": (lambda l, g=g: fenetre_rdc(g, l)) for g in ("brisee", "vide")})
+    for nom, f in F.items():
+        for l in (0, 1):
+            if not noms or nom in noms: ecrire_asset(f"{D}/{nom}_LOD{l}.asset", f(l))
+    for l in (0, 1):
+        p = f"{D}/kit_fenetre_etage_volets_LOD{l}.asset"
+        if not noms or "kit_fenetre_etage_volets" in noms: ecrire_asset(p, volets(l, lire_asset(open(p).read())))
 
 if __name__ == "__main__":
     A = sys.argv[1:]
     if A[0] == "matieres": clayonnage(A[1], A[2]) if "sans_clay" not in A else None; matieres(A[1], A[2])
-    elif A[0] == "facades": facades(A[1])
+    elif A[0] == "facades": facades(A[1], A[2:])
     elif A[0] == "pierres":
         for s, q in pierres(A[1]): print("new[] { " + ", ".join(f"{x:.3f}f, {y:.3f}f" for x, y in q) + " },")

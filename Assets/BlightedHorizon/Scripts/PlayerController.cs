@@ -784,39 +784,69 @@ namespace BlightedHorizon
 			}
 		}
 
-		// place libre où descendre : à droite, à gauche, derrière, devant, sinon sur le véhicule ; ni dans un mur ni au fond de l'eau
+		// place libre où descendre : côtés, puis arrière et avant, sinon sur le véhicule ; ni dans un mur ni au fond de l'eau.
+		// Le sec (quai, berge) passe avant l'eau où l'on a pied, qui passe avant la nage : accosté à gauche, on ne tombe pas à droite.
 		private Vector3 ExitSpot(Vehicle v)
 		{
 			Transform t = v.transform;
-			for (int i = 0; i < 4; i++)
+			GameManager g = GameManager.I;
+			bool barque = v.IsBoat;
+			float haut = (barque ? 2.6f : 1.5f);
+			int essais = (barque ? 8 : 4);
+			int meilleur = int.MaxValue;
+			Vector3 choix = t.position + Vector3.up * 1.7f;
+			for (int i = 0; i < essais; i++)
 			{
-				Vector3 dir = (i < 2) ? t.right : -t.forward;
-				float ecart = (i < 2) ? (v.IsBoat ? 2f : 1.4f) : (v.IsBoat ? 3.4f : 1.7f);
-				Vector3 p = t.position + dir * ((i % 2 == 0) ? ecart : (0f - ecart)) + Vector3.up * 1.5f;
-				if (Physics.Raycast(p, Vector3.down, out var sol, 6f, -261, QueryTriggerInteraction.Ignore))
+				bool cote = i % 4 < 2;
+				Vector3 dir = cote ? t.right : (-t.forward);
+				float ecart = (barque ? (cote ? ((i < 4) ? 2f : 3f) : ((i < 4) ? 3.4f : 4.6f)) : (cote ? 1.4f : 1.7f));
+				Vector3 p = t.position + dir * ((i % 2 == 0) ? ecart : (0f - ecart)) + Vector3.up * haut;
+				bool touche = Physics.Raycast(p, Vector3.down, out var sol, haut + 4.5f, -261, QueryTriggerInteraction.Ignore);
+				if (touche)
 				{
 					p = sol.point + Vector3.up * 0.1f;
 				}
-				GameManager g = GameManager.I;
-				if (g != null && g.world != null)
+				int rang = 0;
+				if (g != null && g.world != null && g.world.HeightAt(p.x, p.z) < 0f && !Zones.Dry(p))
 				{
 					float nage = -0.1f - g.settings.swimDepth;
-					if (p.y < nage && !Zones.Dry(p) && g.world.HeightAt(p.x, p.z) < 0f)
+					if (!touche || p.y < nage)
 					{
 						p.y = nage;
+						rang = 2;
+					}
+					else if (p.y < -0.3f)
+					{
+						rang = 1;
 					}
 				}
-				if (Physics.CheckCapsule(p + Vector3.up * 0.5f, p + Vector3.up * 1.45f, 0.27f, -261, QueryTriggerInteraction.Ignore))
+				else if (!touche)
+				{
+					rang = 4;
+				}
+				if (touche && rang < 2 && sol.normal.y < 0.7f)
+				{
+					rang = 3;
+				}
+				if (rang >= meilleur || Physics.CheckCapsule(p + Vector3.up * 0.5f, p + Vector3.up * 1.45f, 0.27f, -261, QueryTriggerInteraction.Ignore))
 				{
 					continue;
 				}
-				if (Physics.Linecast(p + Vector3.up, t.position + Vector3.up, out var mur, -261, QueryTriggerInteraction.Ignore) && mur.collider.GetComponentInParent<Vehicle>() != v)
+				// un mur entre les deux : on regarde à hauteur d'homme jusqu'au-dessus du véhicule, puis on descend (le bord d'un quai n'est pas un mur)
+				Vector3 dessus = new Vector3(t.position.x, Mathf.Max(p.y, t.position.y) + 1f, t.position.z);
+				if (Mur(p + Vector3.up, dessus, v) || Mur(dessus, t.position + Vector3.up, v))
 				{
 					continue;
 				}
-				return p;
+				meilleur = rang;
+				choix = p;
 			}
-			return t.position + Vector3.up * 1.7f;
+			return choix;
+		}
+
+		private static bool Mur(Vector3 de, Vector3 vers, Vehicle v)
+		{
+			return Physics.Linecast(de, vers, out var mur, -261, QueryTriggerInteraction.Ignore) && mur.collider.GetComponentInParent<Vehicle>() != v;
 		}
 
 		private void Gravity(float dt, Vector3 move)

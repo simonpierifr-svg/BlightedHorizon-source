@@ -152,6 +152,9 @@ namespace BlightedHorizon
 
 		public bool World => owner.Value.ToString() == "La Garde";
 
+		/// Machine du monde où un joueur peut laisser ses objets.
+		public bool Machine => World && (Kind == "recycleur" || Kind == "excavatrice");
+
 		public bool IsContainer
 		{
 			get
@@ -328,11 +331,7 @@ namespace BlightedHorizon
 			Inventory inv = localPlayer.Inventory.inv;
 			if (fromSlot >= 0 && fromSlot < inv.slots.Length && !inv.slots[fromSlot].IsEmpty)
 			{
-				if (!localPlayer.IsServer)
-				{
-					inv.slots[fromSlot] = default;
-					inv.Notify();
-				}
+				// le serveur seul retire la pile : coffre plein, verrouillé ou repris par un autre, elle ne disparaît pas de l'écran
 				PutRpc(fromSlot, toSlot);
 			}
 		}
@@ -345,33 +344,7 @@ namespace BlightedHorizon
 				contents.Value = pendingContents ?? "";
 				owner.Value = pendingOwner ?? "";
 				ownerId.Value = pendingOwnerId;
-				NetworkVariable<float> networkVariable = health;
-				float value;
-				if (Kind == "armoire_outils")
-				{
-					value = 1000f;
-				}
-				else if (Kind == "porte_metal")
-				{
-					value = 1200f;
-				}
-				else if (Kind == "porte_bois")
-				{
-					value = 300f;
-				}
-				else if (Kind == "sacs_sable")
-				{
-					value = 1500f;
-				}
-				else if (Kind == "barricade_piques")
-				{
-					value = 600f;
-				}
-				else
-				{
-					value = ((Kind == "piege") ? 150f : 200f);
-				}
-				networkVariable.Value = value;
+				health.Value = Items.Solidite(Kind);
 				if (Kind == "piege")
 				{
 					active.Value = true;
@@ -1778,11 +1751,9 @@ namespace BlightedHorizon
 				num = inventory.Add(itemStack);
 			}
 			contents.Value = inventory.Serialize();
-			if (num > 0)
-			{
-				itemStack.amount = num;
-			}
-			playerInventory.ServerGive((num > 0) ? itemStack.ToString() : "");
+			playerInventory.ServerGive("");
+			itemStack.amount = num;
+			playerInventory.ServerRendre(fromSlot, itemStack);
 		}
 
 		private static void GiveTo(ulong client, string stacks)
@@ -1798,15 +1769,19 @@ namespace BlightedHorizon
 		public void PickUpRpc(RpcParams p = default(RpcParams))
 		{
 			string who = NetBoot.PlayerName(p.Receive.SenderClientId);
-			if (!World)
+			// un sac se vide, il ne se ramasse pas
+			if (!World && IsSpawned && Items.Get(Kind) != null)
 			{
-				if (Kind != "sac" && (!SenderCan(p) || !Raid.CanBuild(transform.position, who)))
+				if (!SenderCan(p) || !Raid.CanBuild(transform.position, who))
 				{
 					Deny(p);
 				}
-				else if (!IsContainer || contents.Value.Length <= 0 || !(Kind != "sac"))
+				else if (!IsContainer || contents.Value.Length <= 0)
 				{
-					GiveTo(p.Receive.SenderClientId, ItemStack.Of(Kind, 1).ToString());
+					// l'objet garde ses coups, et la serrure revient avec lui
+					ItemStack pris = ItemStack.Of(Kind, 1);
+					pris.condition = Items.EtatRamasse(Kind, health.Value);
+					GiveTo(p.Receive.SenderClientId, pris.ToString() + (Locked ? (hasCode.Value ? ";serrure_code:1:0" : ";cadenas:1:0") : ""));
 					NetworkObject.Despawn();
 				}
 			}

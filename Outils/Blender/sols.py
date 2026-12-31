@@ -61,8 +61,8 @@ def fissures(rng, L, liste):
 SOLS = {
     'snow': dict(L=12.0, g=8, graine=3, net=5., clair=1.02, srcs=[('snow_02', 3.6, .60, (1, 1, 1.005), .8, 6, .9), ('T:snow', 4.6, .33, (1, 1, 1), 1., 6, .9), ('T:snow', 3.6, .07, (1, 1, 1), 1., -1.2, .9)]),
     'prairie': dict(L=8.25, g=8, graine=5, net=5., clair=1., srcs=[('T:prairie', 2.6, .42, (1, 1, 1), 1., 0, .7), ('sparse_grass', 2.2, .26, (.90, .99, .84), 1.05, 0, .7), ('withered_grass', 2.2, .17, (1.10, 1.08, 1.12), .95, 0, .7), ('leafy_grass', 2.1, .15, (1.0, 1.0, .95), .95, 0, .7)]),
-    'rock': dict(L=11.25, g=6, graine=11, net=3.5, clair=1., srcs=[('T:rock', 5.0, .58, (1, 1, 1), 1., 1, .6), ('rock_face_04', 3.2, .24, (.96, .97, .97), 1.1, 0, .7), ('dark_rock_02', 3.4, .18, (1.0, 1.0, 1.0), 1.1, 0, .7)]),
-    'asphalt': dict(L=9.0, g=7, graine=7, net=4., clair=1., srcs=[('T:asphalt', 3.2, .5, (1, 1, 1), 1., 8, .9), ('clean_asphalt', 2.6, .3, (.97, .97, .98), .9, 4, .9), ('asphalt_04', 4.0, .2, (1.05, 1.05, 1.05), .9, 2, .8)]),
+    'rock': dict(L=12.0, g=7, graine=11, net=3.5, clair=1., srcs=[('T:rock', 5.0, .58, (1, 1, 1), 1., 1, .6), ('rock_face_04', 3.2, .24, (.96, .97, .97), 1.1, 0, .7), ('dark_rock_02', 3.4, .18, (1.0, 1.0, 1.0), 1.1, 0, .7)]),
+    'asphalt': dict(L=9.0, g=9, graine=8, net=3., clair=1., srcs=[('T:asphalt', 3.2, .5, (1, 1, 1), 1., 12, .95), ('clean_asphalt', 2.6, .3, (1, 1, 1), .95, 4, .95), ('asphalt_04', 4.0, .2, (1.01, 1.0, 1.0), .6, 3, .95)]),
 }
 
 def sol(n):
@@ -99,11 +99,13 @@ def sol(n):
     f = {'snow': .020, 'prairie': .07, 'rock': .05, 'asphalt': .035}[n]; col *= 1 + f * bruit(rng, N, 9)[..., None]
     if n == 'prairie': col *= 1 + bruit(rng, N, 14)[..., None] * np.array([.05, -.02, .03], 'f4')
     if n == 'asphalt':
-        dist, lar = fissures(rng, L, [(.12, .2, .5, 5.2, .0045), (.62, .08, 1.9, 3.4, .0035), (.55, .72, -.35, 3.0, .003), (.25, .75, 1.2, 1.6, .0025), (.85, .5, 2.6, 1.8, .0025)])
-        creux = np.exp(-(dist / lar) ** 2 / 1.2) * np.clip(lar / .0035, .35, 1); bord = np.exp(-dist / .02) * np.clip(lar / .004, 0, 1); col *= (1 - .72 * creux - .10 * bord)[..., None]
+        # beaucoup de petites fissures réparties partout : aucune n'est assez grande pour qu'on la reconnaisse d'un carreau à l'autre
+        dist, lar = fissures(rng, L, [((i % 5 + rng.uniform(.1, .9)) / 5, (i // 5 + rng.uniform(.1, .9)) / 5, rng.uniform(0, 6.28), rng.uniform(.5, 1.5), rng.uniform(.0016, .003)) for i in range(25)])
+        creux = np.exp(-(dist / lar) ** 2 / 1.2) * np.clip(lar / .0035, .35, 1); bord = np.exp(-dist / .02) * np.clip(lar / .004, 0, 1); col *= (1 - .6 * creux - .08 * bord)[..., None]
         h = -flou(creux, .8) * 2.2; rel[..., 0] -= (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * .5; rel[..., 1] += (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * .5
         mas[..., 0] *= 1 - .6 * creux; mas[..., 1] -= 90 * creux; mas[..., 2] *= 1 - .8 * creux
-    lent = flou(col.mean(2), N / 7); col *= (lent.mean() / lent)[..., None]  # aucune tache large qui se répéterait
+    if n == 'asphalt': g1 = col.mean(2, keepdims=True); col = g1 + (col - g1) * .55  # gravillons colorés éteints
+    lent = flou(col.mean(2), N / (18 if n == 'asphalt' else 7)); col *= (lent.mean() / lent)[..., None]  # aucune tache large qui se répéterait
     col *= mc * S['clair'] / col.mean((0, 1)); rel -= rel.mean((0, 1)); q = np.sqrt((rel ** 2).sum(2)); rel *= np.minimum(1, .93 / (q + 1e-6))[..., None]; z = np.sqrt(np.clip(1 - (rel ** 2).sum(2), .05, 1))
     u8 = lambda x: np.clip(x + .5, 0, 255).astype('u1'); nor = u8(np.stack([rel[..., 0], rel[..., 1], z], -1) * 127.5 + 127.5); mm = np.dstack([np.zeros((N, N), 'u1'), u8(mas)]); os.makedirs(OUT, exist_ok=True)
     if n == 'asphalt':

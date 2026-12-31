@@ -13,8 +13,8 @@ namespace BlightedHorizon
 		// centre du morceau en mètres, dans le repère du modèle Blender recentré (x à droite, y vers le fond)
 		private static readonly Dictionary<string, Func<float, float, bool>> Garde = new Dictionary<string, Func<float, float, bool>>
 		{
-			{ "balles", (x, y) => Mathf.Abs(x) < 0.036f && y > -0.0272f },
-			{ "cartouches", (x, y) => Mathf.Abs(x) < 0.057f && y > -0.0285f },
+			{ "balles", (x, y) => x > -0.052f && x < 0.015f && y > -0.0295f },
+			{ "cartouches", (x, y) => y > -0.03f },
 			{ "engrenages", (x, y) => x * x + y * y < 0.0004f },
 			{ "pieces", (x, y) => (x + 0.03f) * (x + 0.03f) + (y - 0.02f) * (y - 0.02f) < 0.0002f },
 			{ "ressort", (x, y) => y > -0.02f },

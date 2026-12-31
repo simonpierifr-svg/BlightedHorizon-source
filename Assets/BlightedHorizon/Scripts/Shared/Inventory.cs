@@ -53,13 +53,22 @@ namespace BlightedHorizon
 			return num;
 		}
 
+		/// Deux objets vont sur la même pile s'ils sont identiques ; un objet posé puis ramassé abîmé ne se mêle pas aux neufs.
+		public static bool Empilable(ItemStack a, ItemStack b)
+		{
+			ItemDef def = a.Def;
+			return a.id == b.id && def != null && def.stack > 1 && (def.kind != ItemKind.Deployable || Mathf.RoundToInt(a.condition) == Mathf.RoundToInt(b.condition));
+		}
+
+		/// Range une pile et renvoie ce qui n'a pas tenu. Un objet inconnu (retiré du jeu, vieille sauvegarde) garde sa pile telle quelle.
 		public int Add(ItemStack st, int preferFrom = 0)
 		{
-			ItemDef def = st.Def;
-			if (def == null || st.amount <= 0)
+			if (st.IsEmpty)
 			{
 				return 0;
 			}
+			ItemDef def = st.Def;
+			int pile = ((def != null) ? def.stack : st.amount);
 			int num = st.amount;
 			for (int i = 0; i < addLimit; i++)
 			{
@@ -67,9 +76,9 @@ namespace BlightedHorizon
 				{
 					break;
 				}
-				if (!slots[i].IsEmpty && slots[i].id == st.id && def.stack > 1)
+				if (!slots[i].IsEmpty && Empilable(slots[i], st))
 				{
-					int num2 = Mathf.Clamp(def.stack - slots[i].amount, 0, num);
+					int num2 = Mathf.Clamp(pile - slots[i].amount, 0, num);
 					slots[i].amount += num2;
 					num -= num2;
 				}
@@ -88,7 +97,7 @@ namespace BlightedHorizon
 					}
 					if (slots[k].IsEmpty)
 					{
-						int num3 = Mathf.Min(def.stack, num);
+						int num3 = Mathf.Min(pile, num);
 						slots[k] = new ItemStack
 						{
 							id = st.id,
@@ -105,7 +114,7 @@ namespace BlightedHorizon
 
 		public int Add(string id, int amount, int preferFrom = 0)
 		{
-			return Add(ItemStack.Of(id, amount), preferFrom);
+			return (Items.Get(id) == null) ? 0 : Add(ItemStack.Of(id, amount), preferFrom);
 		}
 
 		public bool Remove(string id, int amount)
@@ -153,7 +162,7 @@ namespace BlightedHorizon
 			{
 				return false;
 			}
-			if (!itemStack.IsEmpty && !itemStack2.IsEmpty && itemStack.id == itemStack2.id && itemStack.Def != null && itemStack.Def.stack > 1)
+			if (!itemStack2.IsEmpty && Empilable(itemStack, itemStack2))
 			{
 				int num = Mathf.Clamp(itemStack.Def.stack - itemStack2.amount, 0, itemStack.amount);
 				itemStack2.amount += num;
@@ -193,8 +202,10 @@ namespace BlightedHorizon
 			return stringBuilder.ToString();
 		}
 
-		public void Deserialize(string s)
+		/// Relit un contenu. Ce qui n'a plus de case (coffre rapetissé depuis la sauvegarde) va dans les cases libres, et à défaut dans reste.
+		public void Deserialize(string s, List<ItemStack> reste = null)
 		{
+			List<ItemStack> horsCase = null;
 			for (int i = 0; i < slots.Length; i++)
 			{
 				slots[i] = default;
@@ -211,11 +222,27 @@ namespace BlightedHorizon
 					int num = text.IndexOf('=');
 					if (num >= 0)
 					{
-						int num2 = int.Parse(text.Substring(0, num));
-						if (num2 >= 0 && num2 < slots.Length)
+						ItemStack st = ItemStack.Parse(text.Substring(num + 1));
+						if (int.TryParse(text.Substring(0, num), out var num2) && num2 >= 0 && num2 < slots.Length && slots[num2].IsEmpty)
 						{
-							slots[num2] = ItemStack.Parse(text.Substring(num + 1));
+							slots[num2] = st;
 						}
+						else if (!st.IsEmpty)
+						{
+							(horsCase ??= new List<ItemStack>()).Add(st);
+						}
+					}
+				}
+			}
+			if (horsCase != null)
+			{
+				foreach (ItemStack item in horsCase)
+				{
+					ItemStack st = item;
+					st.amount = Add(st);
+					if (st.amount > 0)
+					{
+						reste?.Add(st);
 					}
 				}
 			}

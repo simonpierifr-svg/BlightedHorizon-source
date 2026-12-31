@@ -38,3 +38,7 @@ Poly Haven (CC0 1.0, https://polyhaven.com/textures) :
 - W_bardage « weathered_plank_siding », W_bardage_use « weathered_brown_planks », R_bardeaux « grey_roof_01 », R_tuiles_mousse « roof_07 »
 - Neige T_snow « snow_02 » (raccords et salissures retravaillés par code) ; béton cassé F_concrete recomposé à partir de photos de béton Poly Haven
 - Murs du joueur C_* : « castle_wall_varriation », « japanese_cedar_bark », « metal_plate_02 », « rusty_metal_04 », « rusty_metal_sheet », « wood_peeling_paint_weathered » (recomposés par code)
+- Livraison 24 (Outils/Blender/sols.py et murs24.py), photos Poly Haven CC0 recomposées : T_asphalt « asphalt_02 », « clean_asphalt », « asphalt_04 » ; T_rock « rock_face_03 », « rock_face_04 », « dark_rock_02 » ;
+  M_roof « concrete_floor_damaged_01 », « rough_concrete » ; W_enduit et I_parpaing « rough_concrete » ; W_beton_tache « plaster_grey_04 » ; M_bunker « wood_textured_concrete » ; I_moquette « dirty_carpet »
+- Calculés par code pour le projet, sans photo : I_lino, I_dalles_plafond, I_wallpaper, I_ceiling, M_paille, D_pied, D_poussiere, D_tache (ces lignes remplacent les sources données plus haut pour les mêmes noms)
+- F_brick et F_plaster : réductions de W_brique et W_enduit

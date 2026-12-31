@@ -64,6 +64,20 @@ namespace BlightedHorizon
 			return result;
 		}
 
+		/// Prend un seul objet « id », d'abord dans la case demandée (celle de la main), sinon dans la dernière qui en a. Garde son état.
+		public static ItemStack TakeOne(Inventory inv, string id, int slot = -1)
+		{
+			if (slot < 0 || slot >= inv.addLimit || inv.slots[slot].IsEmpty || inv.slots[slot].id != id)
+			{
+				slot = inv.addLimit - 1;
+				while (slot >= 0 && (inv.slots[slot].IsEmpty || inv.slots[slot].id != id))
+				{
+					slot--;
+				}
+			}
+			return Take(inv, slot, 1);
+		}
+
 		public static int Transfer(Inventory src, int slot, Inventory dst, int amount = -1)
 		{
 			if (slot < 0 || slot >= src.slots.Length || src.slots[slot].IsEmpty)

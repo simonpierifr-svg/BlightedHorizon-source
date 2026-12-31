@@ -9,8 +9,8 @@ namespace BlightedHorizon
     /// </summary>
     public partial class WorldGenerator
     {
-        // Constructions du joueur dans une partie faite avant cette passe : le lieu où il a bâti garde son ancien dessin.
-        // Bit 2 du numéro de règles : la question a été réglée pour cette partie ; bits 3 à 7 : lieux à laisser tels quels.
+        // Constructions du joueur dans une partie faite avant la troisième passe : le lieu où il a bâti garde son dessin (voir Epargner, Lieux3).
+        // Bit 2 du numéro de règles : la question a été réglée pour cette partie ; bits 3 à 7 : lieux de la troisième passe à laisser tels quels.
         public static readonly List<Vector3> Bases = new List<Vector3>();
         public static int BasesGraine = -1;
         static readonly string[] enrichis = { "nomades", "camp", "radio", "plateforme", "petite_plateforme", "epuration", "gare", "decharge", "dome", "hopital", "supermarche" };
@@ -20,18 +20,10 @@ namespace BlightedHorizon
             if (monde < 2 || !Reel || Kenney.On) return;
             Palette_();
             if (mGravier == null) { mGravier = Photo("T_rock", null, 0.08f); Mats.Tiling(mGravier, new Vector2(1f, 1f)); }
-            if ((monde & 4) == 0 && BasesGraine == seed)
-            {
-                for (int i = 0; i < enrichis.Length; i++)
-                {
-                    Poi q = Pois.Find(x => x.id == enrichis[i]); if (q == null) continue;
-                    foreach (Vector3 v in Bases) if (new Vector2(v.x - q.position.x, v.z - q.position.z).magnitude < q.radius * 1.2f + 4f) monde |= 1 << (3 + i % 5);
-                }
-                monde |= 4;
-            }
+            Epargner();
             foreach (Poi p in Pois)
             {
-                int i = System.Array.IndexOf(enrichis, p.id); if (i < 0 || (monde >> (3 + i % 5) & 1) != 0 || plans.ContainsKey(p.id)) continue;
+                int i = System.Array.IndexOf(enrichis, p.id); if (i < 0 || plans.ContainsKey(p.id)) continue;
                 Transform g = _root.Find(p.displayName); if (g == null) continue;
                 Site s = Reperer(p, g, i);
                 switch (p.id)
@@ -49,6 +41,7 @@ namespace BlightedHorizon
                 }
                 Physics.SyncTransforms();
             }
+            Enrichir3();
         }
 
         // ============================================================ repérage et mise en place

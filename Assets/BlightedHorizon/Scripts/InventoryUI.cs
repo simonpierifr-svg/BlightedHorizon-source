@@ -161,6 +161,8 @@ namespace BlightedHorizon
 
 		private string tab = "Outils";
 
+		public string OngletActif => tab;
+
 		private Recipe selected;
 
 		private IContainer container;
@@ -1077,7 +1079,7 @@ namespace BlightedHorizon
 			{
 				return;
 			}
-			else if (s.index >= 30 || st.Def.kind == ItemKind.Wear)
+			else if (s.index >= 30 || (st.Def != null && st.Def.kind == ItemKind.Wear))
 			{
 				QuickMove(s);
 			}
@@ -1222,7 +1224,7 @@ namespace BlightedHorizon
 				{
 					text = K(GameInput.South, "Enlever");
 				}
-				else if (st.Def.kind == ItemKind.Wear)
+				else if (st.Def != null && st.Def.kind == ItemKind.Wear)
 				{
 					text = K(GameInput.South, "Porter");
 				}
@@ -1264,7 +1266,7 @@ namespace BlightedHorizon
 				me.Drop(s.index);
 				if (GameHud.I != null)
 				{
-					GameHud.I.Toast("Jeté : " + itemStack.Def.name + ((itemStack.amount > 1) ? (" ×" + itemStack.amount) : ""), 1.4f);
+					GameHud.I.Toast("Jeté : " + (itemStack.Def?.name ?? "Objet inconnu") + ((itemStack.amount > 1) ? (" ×" + itemStack.amount) : ""), 1.4f);
 				}
 			}
 		}
@@ -1364,8 +1366,15 @@ namespace BlightedHorizon
 				return;
 			}
 			ItemDef def = itemStack.Def;
+			if (def == null)
+			{
+				infoName.text = "<b>Objet inconnu</b>";
+				infoDesc.text = "Cet objet vient d'une autre version du jeu. Il est gardé tel quel.";
+				return;
+			}
 			infoName.text = "<b>" + def.name + "</b>" + ((itemStack.amount > 1) ? ("  <color=#B4BDB9>×" + itemStack.amount + "</color>") : "");
-			string text = ((def.maxCondition > 0f) ? ("\n<color=#E4E8E4>État " + Mathf.RoundToInt(itemStack.condition / def.maxCondition * 100f) + " %</color>") : "");
+			float etat = Items.Etat(itemStack);
+			string text = ((etat >= 0f) ? ("\n<color=#E4E8E4>État " + Mathf.RoundToInt(etat * 100f) + " %</color>") : "");
 			if (def.damage > 0f)
 			{
 				text = text + ((text.Length > 0) ? "  " : "\n") + "<color=#E4E8E4>Dégâts " + def.damage + "</color>";
@@ -1379,8 +1388,7 @@ namespace BlightedHorizon
 			{
 				return 0;
 			}
-			ItemDef d = st.Def;
-			return (st.id.GetHashCode() * 397 ^ st.amount) * 101 + ((d != null && d.maxCondition > 0f) ? Mathf.RoundToInt(st.condition / d.maxCondition * 100f) : 0);
+			return (st.id.GetHashCode() * 397 ^ st.amount) * 101 + Mathf.RoundToInt(Items.Etat(st) * 100f);
 		}
 
 		private void Update()

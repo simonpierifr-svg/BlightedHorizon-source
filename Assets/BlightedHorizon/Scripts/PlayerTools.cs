@@ -2440,7 +2440,7 @@ namespace BlightedHorizon
 			if (lmb && ghostValid && cooldown <= 0f)
 			{
 				cooldown = 0.5f;
-				NetGame.I.PlaceDeployableRpc(def.id, pPos, pYaw);
+				NetGame.I.PlaceDeployableRpc(def.id, pPos, pYaw, 24 + pinv.selected);
 				if (def.id == "lit")
 				{
 					Say("Lit de camp posé : tu réapparaîtras ici");

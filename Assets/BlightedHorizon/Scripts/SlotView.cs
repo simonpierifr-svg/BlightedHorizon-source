@@ -139,7 +139,11 @@ namespace BlightedHorizon
 				amount.text = ((n > 1) ? ("×" + n) : "");
 			}
 			ItemDef def = ((id != null) ? st.Def : null);
-			float etat = ((def != null && def.maxCondition > 0f) ? Mathf.Clamp01(st.condition / def.maxCondition) : -2f);
+			float etat = ((id != null) ? Items.Etat(st) : -2f);
+			if (etat < 0f)
+			{
+				etat = -2f;
+			}
 			if (Mathf.Abs(etat - shownCond) > 0.004f)
 			{
 				shownCond = etat;

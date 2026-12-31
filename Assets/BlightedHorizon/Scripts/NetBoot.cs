@@ -477,6 +477,10 @@ namespace BlightedHorizon
 				{
 					StartSolo(result);
 				}
+				else if (commandLineArgs[j] == "-continuer")
+				{
+					Continue(host: false);
+				}
 				else if (commandLineArgs[j] == "-heberger")
 				{
 					StartHosting(result);
@@ -581,6 +585,10 @@ namespace BlightedHorizon
 			}
 			Respawner.Start(component, save == null);
 			Zones.StartHost(worldGenerator);
+			if (save != null)
+			{
+				SaveGame.ApplyMachines(save);
+			}
 			Events.StartHost();
 			Harvest.QuietFx = false;
 			SpawnPlayer(manager.LocalClientId);

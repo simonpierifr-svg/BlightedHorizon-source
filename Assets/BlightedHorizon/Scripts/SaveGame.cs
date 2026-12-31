@@ -27,7 +27,7 @@ namespace BlightedHorizon
 			{
 				try
 				{
-					if (File.Exists(LastFile) && int.TryParse(File.ReadAllText(LastFile).Trim(), out var result) && File.Exists(PathFor(result)))
+					if (File.Exists(LastFile) && int.TryParse(File.ReadAllText(LastFile).Trim(), out var result) && WorldSave.Exists(PathFor(result)))
 					{
 						return result;
 					}
@@ -62,6 +62,25 @@ namespace BlightedHorizon
 			return pending.Find(name);
 		}
 
+		/// Un survivant quitte la partie : ses affaires sont gardées pour la prochaine sauvegarde (elles étaient perdues).
+		public static void Retenir(string name, string inventory, string blueprints, Vector3 position)
+		{
+			if (string.IsNullOrEmpty(name))
+			{
+				return;
+			}
+			pending ??= new WorldSave();
+			WorldSave.Survivor s = pending.Find(name);
+			if (s == null)
+			{
+				s = new WorldSave.Survivor { name = name };
+				pending.survivors.Add(s);
+			}
+			s.inventory = inventory;
+			s.blueprints = blueprints;
+			s.position = position;
+		}
+
 		public static string ServerId(int seed)
 		{
 			return "ile_" + seed;
@@ -91,8 +110,21 @@ namespace BlightedHorizon
 				day = i2.cycle.day,
 				time = i2.cycle.time,
 				nights = i.nights.Value,
-				kills = i.kills.Value
+				kills = i.kills.Value,
+				horde = i2.HordeReste
 			};
+			foreach (float barricade in i.barricadeHealth)
+			{
+				data.barricades.Add(barricade);
+			}
+			foreach (KeyValuePair<int, string> caisse in i.CaissesEntamees)
+			{
+				data.caisses.Add(new WorldSave.Caisse
+				{
+					index = caisse.Key,
+					contents = caisse.Value
+				});
+			}
 			foreach (int item in i.depleted)
 			{
 				data.depleted.Add(item);
@@ -138,6 +170,15 @@ namespace BlightedHorizon
 						yaw = item3.transform.eulerAngles.y,
 						health = item3.health.Value,
 						active = item3.active.Value
+					});
+				}
+				else if (item3 != null && item3.IsSpawned && item3.Machine && item3.contents.Value.Length > 0)
+				{
+					data.machines.Add(new WorldSave.Machine
+					{
+						kind = item3.Kind,
+						contents = item3.contents.Value.ToString(),
+						pos = item3.transform.position
 					});
 				}
 			}
@@ -230,14 +271,25 @@ namespace BlightedHorizon
 			try
 			{
 				string path = PathFor(seed);
-				if (!File.Exists(path))
-				{
-					return null;
-				}
-				Data d = JsonUtility.FromJson<Data>(File.ReadAllText(path));
+				Data d = WorldSave.Read<Data>(path);
 				if (d != null && d.monde < 2)
 				{
-					Migrer(d, path);
+					Migrer(d, File.Exists(path) ? path : path + ".bak");
+				}
+				// partie née avant la troisième passe des lieux : là où le joueur a bâti, le décor ne change pas
+				WorldGenerator.Bases.Clear();
+				WorldGenerator.BasesGraine = -1;
+				if (d != null && (d.monde & 4) == 0)
+				{
+					WorldGenerator.BasesGraine = d.seed;
+					foreach (WorldSave.Block b in d.blocks)
+					{
+						WorldGenerator.Bases.Add(b.origin);
+					}
+					foreach (WorldSave.Placed p in d.placed)
+					{
+						WorldGenerator.Bases.Add(p.pos);
+					}
 				}
 				return d;
 			}
@@ -269,6 +321,7 @@ namespace BlightedHorizon
 			}
 			d.depleted.Clear();
 			d.searched.Clear();
+			d.caisses.Clear();
 			d.monde = 2;
 			d.migre = true;
 		}
@@ -314,19 +367,26 @@ namespace BlightedHorizon
 					i.searchedCrates.Add(item2);
 				}
 			}
+			foreach (WorldSave.Caisse caisse in d.caisses)
+			{
+				i.RendreCaisse(caisse.index, caisse.contents);
+			}
+			for (int b = 0; b < d.barricades.Count && b < i.barricadeHealth.Count; b++)
+			{
+				i.barricadeHealth[b] = Mathf.Clamp(d.barricades[b], 0f, i2.settings.barricadeMaxHealth);
+			}
+			i2.ReprendreNuit(d.horde);
 			i.ApplyDepleted();
 			i.ApplyCrates();
+			i.ApplyBarricades();
 			foreach (WorldSave.Block block in d.blocks)
 			{
 				i3.SpawnBlock((Piece)block.piece, block.building, new Vector3Int(block.x, block.y, block.z), block.edge, block.origin, block.yaw, block.tier, block.health);
 				i.ReserveBuilding(block.building);
 			}
-			if (d.vehicles != null)
+			foreach (WorldSave.Ride vehicle in d.vehicles)
 			{
-				foreach (WorldSave.Ride vehicle in d.vehicles)
-				{
-					i3.SpawnVehicle(vehicle.kind, vehicle.pos, vehicle.yaw);
-				}
+				i3.SpawnVehicle(vehicle.kind, vehicle.pos, vehicle.yaw);
 			}
 			foreach (WorldSave.Placed item3 in d.placed)
 			{
@@ -354,6 +414,23 @@ namespace BlightedHorizon
 			}
 		}
 
+		/// Rend leur contenu aux machines du monde, une fois posées ; si la machine n'est plus là, un sac attend à sa place.
+		public static void ApplyMachines(Data d)
+		{
+			foreach (WorldSave.Machine m in d.machines)
+			{
+				Deployable machine = Deployable.All.Find((Deployable x) => x != null && x.Machine && x.Kind == m.kind && x.contents.Value.Length == 0 && Vector3.Distance(x.transform.position, m.pos) < 1.5f);
+				if (machine != null)
+				{
+					machine.contents.Value = m.contents;
+				}
+				else
+				{
+					NetBoot.I.SpawnDeployable("sac", m.pos + Vector3.up * 0.1f, 0f, m.contents, ulong.MaxValue);
+				}
+			}
+		}
+
 		public static void ApplyPlayer(Data d, PlayerController me)
 		{
 			if (d != null && !(me == null))
@@ -369,7 +446,7 @@ namespace BlightedHorizon
 					return;
 				}
 				me.Inventory.ServerLoad((survivor != null) ? survivor.inventory : d.inventory, survivor?.blueprints);
-				me.Stats.health = d.health;
+				me.Stats.health = Mathf.Max(1f, d.health);
 				me.Stats.hunger = d.hunger;
 				me.Stats.thirst = d.thirst;
 				me.Stats.infection = d.infection;

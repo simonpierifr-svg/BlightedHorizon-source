@@ -35,7 +35,7 @@ namespace BlightedHorizon
 
         // goudron du terrain
         Texture goudron, relief, masque;
-        Vector2 tuile = new Vector2(3.75f, 3.75f), decalage, origine;
+        Vector2 tuile = new Vector2(9f, 9f), decalage, origine;
         float forceRelief = 1f, lisseMax = 0.45f;
 
         readonly List<Vector3> points = new List<Vector3>(6000), normales = new List<Vector3>(6000);
@@ -105,7 +105,7 @@ namespace BlightedHorizon
                 goudron = couche.diffuseTexture; relief = couche.normalMapTexture; masque = couche.maskMapTexture;
                 tuile = couche.tileSize; decalage = couche.tileOffset; forceRelief = couche.normalScale; lisseSec = couche.smoothness;
                 if (masque != null) lisseMax = couche.maskMapRemapMax.w;
-                if (tuile.x < 0.01f || tuile.y < 0.01f) tuile = new Vector2(3.75f, 3.75f);
+                if (tuile.x < 0.01f || tuile.y < 0.01f) tuile = new Vector2(9f, 9f);
                 return;
             }
             goudron = Resources.Load<Texture2D>("Textures/T_asphalt"); relief = Resources.Load<Texture2D>("Textures/T_asphalt_nor"); masque = Resources.Load<Texture2D>("Textures/T_asphalt_mask"); lisseSec = 0.1f;

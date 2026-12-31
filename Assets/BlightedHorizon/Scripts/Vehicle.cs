@@ -63,6 +63,8 @@ namespace BlightedHorizon
 			if (IsServer)
 			{
 				kindVar.Value = pendingKind;
+				// un invité qui se déconnecte à la barre ne doit pas emporter la barque
+				NetworkObject.DontDestroyWithOwner = true;
 			}
 			All.Add(this);
 			Build();
@@ -314,6 +316,10 @@ namespace BlightedHorizon
 		private void Update()
 		{
 			float deltaTime = Time.deltaTime;
+			if (IsServer && IsSpawned && !Free && !NetworkManager.ConnectedClients.ContainsKey(rider.Value))
+			{
+				rider.Value = ulong.MaxValue;
+			}
 			Vector3 vector = transform.position - lastPos;
 			vector.y = 0f;
 			float num = vector.magnitude / Mathf.Max(deltaTime, 0.0001f);

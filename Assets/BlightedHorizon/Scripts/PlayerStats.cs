@@ -287,7 +287,7 @@ namespace BlightedHorizon
 		{
 			foreach (ItemStack item in Inventory.ParseList(loot))
 			{
-				pinv.Give(item.id, item.amount, (item.Def != null && item.Def.maxCondition > 0f) ? item.condition : (-1f));
+				pinv.Give(item.id, item.amount, item.condition);
 			}
 		}
 

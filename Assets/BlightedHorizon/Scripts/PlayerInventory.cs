@@ -62,6 +62,9 @@ namespace BlightedHorizon
 
 		private float giveBudget = 300f;
 
+		// gains d'un invité au-delà du débit permis : rendus un peu plus tard au lieu d'être perdus
+		private readonly List<(string id, int n, float etat)> dus = new List<(string, int, float)>();
+
 		public float Armor => Combine((ItemDef d) => d.armor, 0.75f);
 
 		public float BiteProtect => Combine((ItemDef d) => d.biteProtect, 0.8f);
@@ -190,12 +193,36 @@ namespace BlightedHorizon
 				WorldSave.Survivor survivor = (IsOwner ? null : SaveGame.PendingFor(NetBoot.PlayerName(OwnerClientId)));
 				if (survivor != null)
 				{
-					ServerLoad(survivor.inventory, survivor.blueprints);
+					// parti mort, donc sans rien : il garde le sac de départ
+					ServerLoad(string.IsNullOrEmpty(survivor.inventory) ? inv.Serialize() : survivor.inventory, survivor.blueprints);
 				}
 			}
 			else if (IsOwner && state.Value.Length > 0)
 			{
 				ReceiveState(state.Value.ToString());
+			}
+		}
+
+		public override void OnNetworkDespawn()
+		{
+			if (!IsServer || IsOwner || NetworkManager == null || NetworkManager.ShutdownInProgress)
+			{
+				return;
+			}
+			List<ItemStack> rest = new List<ItemStack>();
+			SaveGame.Retenir(NetBoot.PlayerName(OwnerClientId), SaveContents(rest), BlueprintList, transform.position);
+			if (rest.Count > 0)
+			{
+				DropOnServer(transform.position, string.Join(";", rest));
+			}
+		}
+
+		/// Un invité se relève : son sac de départ est créé ici, côté serveur, comme le sien.
+		public void ServerRelever()
+		{
+			if (IsServer && !IsOwner && !Array.Exists(inv.slots, (ItemStack s) => !s.IsEmpty))
+			{
+				GiveStarterKit();
 			}
 		}
 
@@ -249,14 +276,22 @@ namespace BlightedHorizon
 			{
 				if (server && !trusted && !IsOwner && !Items.Creative)
 				{
-					if (a <= 0 || a > 100 || giveBudget < (float)a)
+					if (a <= 0 || a > 300)
 					{
+						return false;
+					}
+					if (giveBudget < (float)a || dus.Count > 0)
+					{
+						if (dus.Count < 32)
+						{
+							dus.Add((id, a, f));
+						}
 						return false;
 					}
 					giveBudget -= a;
 				}
 				ItemStack st = ItemStack.Of(id, a);
-				if (st.Def == null)
+				if (st.Def == null && !trusted)
 				{
 					return false;
 				}
@@ -265,7 +300,7 @@ namespace BlightedHorizon
 					st.condition = f;
 				}
 				ItemDef def = st.Def;
-				bool flag = def.kind == ItemKind.Resource || def.kind == ItemKind.Ammo || def.kind == ItemKind.Wear;
+				bool flag = def == null || def.kind == ItemKind.Resource || def.kind == ItemKind.Ammo || def.kind == ItemKind.Wear;
 				int num = inv.Add(st, (!flag) ? 24 : 0);
 				if ((num > 0) & server)
 				{
@@ -481,12 +516,56 @@ namespace BlightedHorizon
 			}
 		}
 
+		// ce qui bouge ne porte pas un sac : il resterait en l'air
+		private static bool Mobile(Collider c)
+		{
+			return c.GetComponentInParent<Vehicle>() != null || c.GetComponentInParent<CharacterController>() != null || c.GetComponentInParent<Infected>() != null || c.GetComponentInParent<Animal>() != null || c.GetComponentInParent<Soldier>() != null;
+		}
+
+		private static bool Premier(Vector3 de, Vector3 dir, float portee, out RaycastHit proche)
+		{
+			proche = default;
+			bool vu = false;
+			foreach (RaycastHit h in Physics.RaycastAll(de, dir, portee, -261, QueryTriggerInteraction.Ignore))
+			{
+				if ((!vu || h.distance < proche.distance) && !Mobile(h.collider))
+				{
+					proche = h;
+					vu = true;
+				}
+			}
+			return vu;
+		}
+
+		// devant le joueur, jamais de l'autre côté du mur qu'il touche ; en mer profonde, le sac flotte
+		private Vector3 PointDeChute(Vector3 pos)
+		{
+			Vector3 coeur = transform.position + Vector3.up;
+			Vector3 vers = new Vector3(pos.x - coeur.x, 0f, pos.z - coeur.z);
+			float loin = vers.magnitude;
+			pos = coeur;
+			if (loin > 0.01f)
+			{
+				vers /= loin;
+				pos += vers * (Premier(coeur, vers, loin + 0.2f, out var mur) ? Mathf.Max(0f, mur.distance - 0.2f) : loin);
+			}
+			bool vu = Premier(pos, Vector3.down, 7f, out var sol);
+			WorldGenerator w = ((GameManager.I != null) ? GameManager.I.world : null);
+			if ((!vu || sol.point.y < -1f) && w != null && w.HeightAt(pos.x, pos.z) < 0f && !Zones.Dry(pos))
+			{
+				// posé au fond, il serait hors de portée d'un nageur
+				return new Vector3(pos.x, -0.3f, pos.z);
+			}
+			if (vu)
+			{
+				return sol.point;
+			}
+			return transform.position;
+		}
+
 		private void DropOnServer(Vector3 pos, string stacks)
 		{
-			if (Physics.Raycast(pos + Vector3.up * 0.5f, Vector3.down, out var hitInfo, 6f, -1, QueryTriggerInteraction.Ignore))
-			{
-				pos = hitInfo.point;
-			}
+			pos = PointDeChute(pos);
 			List<ItemStack> left = Inventory.ParseList(stacks);
 			while (left.Count > 0 && NetBoot.I != null)
 			{
@@ -594,9 +673,50 @@ namespace BlightedHorizon
 			}
 			foreach (ItemStack item in Inventory.ParseList(stacks))
 			{
-				Apply(Op.Give, item.id, item.amount, 0, (item.Def != null && item.Def.maxCondition > 0f) ? item.condition : (-1f), default, server: true, trusted: true);
+				Apply(Op.Give, item.id, item.amount, 0, item.condition, default, server: true, trusted: true);
 			}
 			Publish();
+		}
+
+		/// Prend un objet à poser, celui de la case tenue si possible, avec son état.
+		public bool ServerTakeOne(string id, int slot, out ItemStack pris)
+		{
+			pris = default;
+			if (!IsServer)
+			{
+				return false;
+			}
+			if (Items.Creative)
+			{
+				pris = ItemStack.Of(id, 1);
+				return true;
+			}
+			pris = InventoryOps.TakeOne(inv, id, slot);
+			if (pris.IsEmpty)
+			{
+				return false;
+			}
+			Publish();
+			return true;
+		}
+
+		/// Remet dans sa case ce qui n'a pas trouvé place dans un coffre.
+		public void ServerRendre(int slot, ItemStack st)
+		{
+			if (!IsServer || st.IsEmpty)
+			{
+				return;
+			}
+			if (slot >= 0 && slot < inv.slots.Length && inv.slots[slot].IsEmpty)
+			{
+				inv.slots[slot] = st;
+				inv.Notify();
+				Publish();
+			}
+			else
+			{
+				ServerGive(st.ToString());
+			}
 		}
 
 		public bool ServerRemove(string id, int n)
@@ -748,6 +868,14 @@ namespace BlightedHorizon
 			if (IsServer)
 			{
 				giveBudget = Mathf.Min(300f, giveBudget + 30f * Time.deltaTime);
+				if (dus.Count > 0 && giveBudget >= (float)dus[0].n)
+				{
+					var (id, n, etat) = dus[0];
+					dus.RemoveAt(0);
+					giveBudget -= n;
+					Apply(Op.Give, id, n, 0, etat, default, server: true, trusted: Items.Get(id) != null);
+					Publish();
+				}
 				if (queue.Count > 0)
 				{
 					Job job = queue[0];
@@ -862,12 +990,13 @@ namespace BlightedHorizon
 			why = null;
 			ItemStack itemStack = inv.slots[slot];
 			ItemDef d = itemStack.Def;
-			if (d == null || d.maxCondition <= 0f)
+			if (!Items.Usable(d, out float max))
 			{
 				why = "Rien à réparer : prenez en main un outil, une arme ou une torche";
 				return null;
 			}
-			float num = 1f - itemStack.condition / d.maxCondition;
+			float etat = Items.Etat(itemStack);
+			float num = ((etat < 0f) ? 0f : (1f - etat));
 			if (num < 0.02f)
 			{
 				why = d.name + " : déjà en parfait état";
@@ -922,7 +1051,7 @@ namespace BlightedHorizon
 				inv.Remove(item2.Item1, item2.Item2);
 			}
 			ItemStack itemStack = inv.slots[slot];
-			itemStack.condition = itemStack.Def.maxCondition;
+			itemStack.condition = ((itemStack.Def.kind == ItemKind.Deployable) ? 0f : itemStack.Def.maxCondition);
 			inv.slots[slot] = itemStack;
 			inv.Notify();
 			return null;

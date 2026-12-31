@@ -24,7 +24,31 @@ namespace BlightedHorizon
 
 		private float populateT;
 
-		private float saveT = 60f;
+		/// Infectés de la horde de cette nuit encore à venir ou debout : repris tels quels au chargement.
+		public int HordeReste
+		{
+			get
+			{
+				int n = hordeAVenir;
+				foreach (Infected z in horde)
+				{
+					if (z != null && !z.Dead)
+					{
+						n++;
+					}
+				}
+				return cycle.IsNight ? n : 0;
+			}
+		}
+
+		/// Vagues de nuit lancées depuis le début de la session (contrôle des essais).
+		public int Vagues { get; private set; }
+
+		private int hordeAVenir;
+
+		private Coroutine hordeCo;
+
+		private readonly List<Infected> horde = new List<Infected>();
 
 		public static GameManager I { get; private set; }
 
@@ -117,6 +141,8 @@ namespace BlightedHorizon
 
 		public void OnWorldReady()
 		{
+			ArreterHorde();
+			Vagues = 0;
 			barricades.Clear();
 			crates.Clear();
 			for (int i = 0; i < world.Openings.Count; i++)
@@ -474,12 +500,41 @@ namespace BlightedHorizon
 			return result;
 		}
 
+		/// Partie chargée en pleine nuit : la vague du soir est déjà passée, on ne la relance pas ; une horde entamée reprend là où elle en était.
+		public void ReprendreNuit(int hordeReste)
+		{
+			wasNight = cycle.IsNight;
+			if (wasNight && hordeReste > 0 && IsHordeNight(cycle.day))
+			{
+				LancerHorde(HordeIndex(cycle.day), hordeReste);
+			}
+		}
+
+		// une seule horde à la fois : celle d'une partie quittée de nuit ne continue pas dans la suivante
+		private void ArreterHorde()
+		{
+			if (hordeCo != null)
+			{
+				StopCoroutine(hordeCo);
+				hordeCo = null;
+			}
+			hordeAVenir = 0;
+			horde.Clear();
+		}
+
+		private void LancerHorde(int index, int size)
+		{
+			ArreterHorde();
+			hordeCo = StartCoroutine(Horde(index, size));
+		}
+
 		private IEnumerator Horde(int index, int size)
 		{
-			int left = size;
+			hordeAVenir = size;
 			int brutes = Mathf.Min(6, index - 1 + ((Players.Count > 1) ? 1 : 0));
 			float runner = Mathf.Min(0.45f, 0.2f + 0.05f * (float)index);
-			List<Infected> members = new List<Infected>();
+			List<Infected> members = horde;
+			members.Clear();
 			while (cycle.IsNight)
 			{
 				members.RemoveAll((Infected z) => z == null || z.Dead);
@@ -492,11 +547,11 @@ namespace BlightedHorizon
 					}
 				}
 				int num = settings.maxInfected * Mathf.Max(1, Players.Count) + 25;
-				if (left > 0 && AliveInfected < num)
+				if (hordeAVenir > 0 && AliveInfected < num)
 				{
 					foreach (PlayerController player in Players)
 					{
-						if (player == null || player.Stats == null || player.Stats.IsDead || left <= 0)
+						if (player == null || player.Stats == null || player.Stats.IsDead || hordeAVenir <= 0)
 						{
 							continue;
 						}
@@ -507,7 +562,7 @@ namespace BlightedHorizon
 						}
 						for (int num2 = 0; num2 < 3; num2++)
 						{
-							if (left <= 0)
+							if (hordeAVenir <= 0)
 							{
 								break;
 							}
@@ -523,22 +578,25 @@ namespace BlightedHorizon
 								infected.hordeMember = true;
 								infected.Investigate(vector + new Vector3(UnityEngine.Random.Range(-4f, 4f), 0f, UnityEngine.Random.Range(-4f, 4f)));
 								members.Add(infected);
-								left--;
+								hordeAVenir--;
 							}
 						}
 					}
 				}
 				yield return new WaitForSeconds(2.5f);
 			}
+			hordeAVenir = 0;
+			members.Clear();
 		}
 
 		private void StartNight()
 		{
+			Vagues++;
 			if (IsHordeNight(cycle.day))
 			{
 				int num = HordeIndex(cycle.day);
 				int size = HordeSize(num);
-				StartCoroutine(Horde(num, size));
+				LancerHorde(num, size);
 				if (Players.Count > 0)
 				{
 					NoiseSystem.LastPosition = Players[0].transform.position;

@@ -596,6 +596,269 @@ namespace BlightedHorizon
             yield return Attendre(0.5f); log("essai loup et barque : " + lignes.FindAll(l => l.StartsWith("ÉCHEC")).Count + " échec(s)");
         }
 
+        // manette virtuelle et rendu allégé sur le serveur, comme pour les autres essais
+        static void Preparer(Action<string> journal)
+        {
+            log = journal;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            if (SystemInfo.graphicsDeviceName.Contains("llvmpipe")) { Alleger(); OnDemandRendering.renderFrameInterval = 1; }
+            pad = (Gamepad)InputSystem.AddDevice("DualShockGamepad"); pad.MakeCurrent();
+        }
+
+        static void Bilan(string essai, string dir)
+        {
+            File.WriteAllLines(Path.Combine(dir, "manette.txt"), lignes);
+            log("essai " + essai + " : " + lignes.FindAll(l => l.StartsWith("ÉCHEC")).Count + " échec(s)");
+        }
+
+        // le corps du joueur touche-t-il un mur ? (son propre volume et le véhicule qu'il vient de quitter ne comptent pas)
+        static bool Coince(PlayerController pc, Vehicle v)
+        {
+            Vector3 p = pc.transform.position;
+            foreach (var c in Physics.OverlapCapsule(p + Vector3.up * 0.55f, p + Vector3.up * 1.45f, 0.22f, -261, QueryTriggerInteraction.Ignore))
+                if (!c.transform.IsChildOf(pc.transform) && c.GetComponentInParent<Vehicle>() != v) return true;
+            return false;
+        }
+
+        static GameObject Bloc(string nom, Vector3 centre, float cap, Vector3 taille)
+        {
+            var o = GameObject.CreatePrimitive(PrimitiveType.Cube); o.name = nom;
+            o.transform.SetPositionAndRotation(centre, Quaternion.Euler(0f, cap, 0f)); o.transform.localScale = taille; return o;
+        }
+
+        /// <summary>-essai-quai : descendre de la barque à quai (à gauche, à droite, devant, quai haut), derrière un mur, puis échouée sur la plage.</summary>
+        public static IEnumerator Quai(Action<string> journal, string dir)
+        {
+            Preparer(journal);
+            var pc = GameManager.I.LocalPlayer; pc.GetComponent<PlayerStats>().invincible = true; var w = GameManager.I.world;
+            if (!Rive(w, out Vector3 bord, out float cap)) { Note("quai : rive trouvée", false); Bilan("quai", dir); yield break; }
+            Quaternion q = Quaternion.Euler(0f, cap, 0f); Vector3 large = q * Vector3.forward, droite = q * Vector3.right;
+            Vector3 b = bord; for (int i = 0; i < 60 && w.HeightAt(b.x, b.z) > -4f; i++) b += large;
+            b.y = 0.2f;
+            var cas = new (string nom, Vector3 pos, float dessus, bool mur)[]
+            {
+                ("quai à gauche", b - droite * 4.1f, 1.35f, false), ("quai à droite", b + droite * 4.1f, 1.35f, false), ("quai devant", b + large * 5.6f, 1.35f, false),
+                ("quai haut à gauche", b - droite * 4.1f, 2.15f, false), ("mur entre la barque et le quai", b - droite * 4.1f, 1.35f, true)
+            };
+            foreach (var c in cas)
+            {
+                var quai = Bloc("Quai d'essai", new Vector3(c.pos.x, c.dessus - 0.1f, c.pos.z), cap, new Vector3(5f, 0.2f, 5f));
+                var mur = c.mur ? Bloc("Mur d'essai", new Vector3(b.x, 2f, b.z) - droite * 1.45f, cap, new Vector3(0.2f, 6f, 14f)) : null;
+                pc.Teleport(b - large * 4f + Vector3.up * 0.5f);
+                Vehicle v = NetBoot.I.SpawnVehicle(0, b, cap); yield return Attendre(1f);
+                pc.StartRiding(v); yield return Attendre(1f);
+                Note("quai : " + c.nom + ", monté dans la barque", !v.Free);
+                pc.StopRiding(); yield return Attendre(1.5f);
+                Vector3 p = pc.transform.position; string ou = "pieds à " + p.y.ToString("F2") + " m, nage " + pc.Swimming;
+                if (c.mur) Note("quai : " + c.nom + ", on ne traverse pas le mur", Vector3.Dot(p - b, -droite) < 1.4f, ou);
+                else Note("quai : " + c.nom + ", debout dessus", !pc.Swimming && Mathf.Abs(p.y - c.dessus) < 0.3f, ou);
+                Note("quai : " + c.nom + ", pas dans un mur et barque libre", !Coince(pc, v) && v.Free, ou);
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, "quai_" + Array.IndexOf(cas, c) + ".png")); yield return Attendre(0.4f);
+                if (v.IsSpawned) v.NetworkObject.Despawn();
+                UnityEngine.Object.Destroy(quai); if (mur != null) UnityEngine.Object.Destroy(mur);
+                yield return Attendre(0.5f);
+            }
+            // plage : la proue vers la terre, stick en avant jusqu'à l'échouage
+            Vector3 r = bord; for (int i = 0; i < 40 && w.HeightAt(r.x, r.z) > -1.5f; i++) r += large;
+            r.y = 0.2f; pc.Teleport(r + large * 4f + Vector3.up * 0.5f); yield return Attendre(0.5f);
+            Vehicle e = NetBoot.I.SpawnVehicle(0, r, cap + 180f); yield return Attendre(1f);
+            pc.StartRiding(e); yield return Attendre(1f);
+            Envoyer((pad.leftStick, new Vector2(0f, 1f))); yield return Attendre(8f); Envoyer((pad.leftStick, Vector2.zero)); yield return Attendre(2f);
+            pc.StopRiding(); yield return Attendre(1.5f);
+            Vector3 pp = pc.transform.position; float sol = w.HeightAt(pp.x, pp.z);
+            Note("berge : on descend en ayant pied, sans nager", !pc.Swimming && sol > -1f, "fond à " + sol.ToString("F2") + " m, pieds à " + pp.y.ToString("F2") + " m");
+            Note("berge : ni sous le sol ni dans un mur", pp.y > sol - 0.2f && !Coince(pc, e) && e.Free);
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "quai_berge.png")); yield return Attendre(0.5f);
+            Bilan("quai", dir);
+        }
+
+        /// <summary>-essai-fabrique : à la manette, R3 divise une pile, L2/R2 changent d'onglet, CARRÉ fabrique et l'objet arrive dans le sac.</summary>
+        public static IEnumerator Fabrique(Action<string> journal, string dir)
+        {
+            Preparer(journal);
+            var me = GameManager.I.LocalPlayer.Inventory; GameManager.I.LocalPlayer.GetComponent<PlayerStats>().invincible = true;
+            for (int i = 0; i < 35; i++) me.inv.slots[i] = default;
+            me.inv.slots[0] = ItemStack.Of("bois", 100); me.inv.slots[1] = ItemStack.Of("pierre", 61); me.inv.Notify();
+            yield return Attendre(1f);
+            yield return Appui(pad.dpad.up); yield return Attendre(0.8f);
+            Note("fabrique : HAUT ouvre le sac", InventoryUI.I.IsOpen);
+            yield return Vers("Case 0"); yield return Appui(pad.rightStickButton); yield return Attendre(0.4f);
+            Note("fabrique : R3 divise 100 bois en deux", me.inv.slots[0].amount == 50 && me.inv.Count("bois") == 100, "case 1 : " + me.inv.slots[0].amount + ", case 3 : " + me.inv.slots[2].id + " ×" + me.inv.slots[2].amount);
+            yield return Vers("Case 1"); yield return Appui(pad.rightStickButton); yield return Attendre(0.4f);
+            Note("fabrique : R3 sur une pile impaire ne perd rien", me.inv.Count("pierre") == 61 && me.inv.slots[1].amount is 30 or 31, "case 2 : " + me.inv.slots[1].amount);
+            string o0 = InventoryUI.I.OngletActif; int n = Crafting.Tabs.Length, k = Array.IndexOf(Crafting.Tabs, o0);
+            yield return Appui(pad.rightTrigger); yield return Attendre(0.3f);
+            Note("fabrique : R2 passe à l'onglet suivant", InventoryUI.I.OngletActif == Crafting.Tabs[(k + 1) % n], o0 + " puis " + InventoryUI.I.OngletActif);
+            yield return Appui(pad.leftTrigger); yield return Attendre(0.3f);
+            Note("fabrique : L2 revient à l'onglet précédent", InventoryUI.I.OngletActif == o0, InventoryUI.I.OngletActif);
+            yield return Appui(pad.leftTrigger); yield return Attendre(0.3f);
+            Note("fabrique : L2 sur le premier onglet va au dernier", InventoryUI.I.OngletActif == Crafting.Tabs[(k + n - 1) % n], InventoryUI.I.OngletActif);
+            for (int i = 0; i < n && InventoryUI.I.OngletActif != "Outils"; i++) yield return Appui(pad.rightTrigger);
+            yield return Attendre(0.4f);
+            Recipe rec = null; foreach (var x in Crafting.All) if (x.result == "caillou") rec = x;
+            int prix = rec.cost[0].Item2;
+            yield return Vers("Recette " + Items.Get("caillou").name);
+            Note("fabrique : le curseur atteint la recette", atteint);
+            yield return Appui(pad.buttonWest); yield return Attendre(0.3f);
+            Note("fabrique : CARRÉ paie les matériaux une seule fois", me.inv.Count("pierre") == 61 - prix, me.inv.Count("pierre") + " pierres sur 61, prix " + prix);
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "fabrique.png"));
+            float t = Time.realtimeSinceStartup; while (me.inv.Count("caillou") == 0 && Time.realtimeSinceStartup - t < 20f) yield return null;
+            Note("fabrique : l'objet arrive dans le sac", me.inv.Count("caillou") == 1 && me.queue.Count == 0, (Time.realtimeSinceStartup - t).ToString("F1") + " s");
+            yield return Appui(pad.buttonEast); yield return Attendre(0.4f);
+            Note("fabrique : ROND ferme le sac, rien n'est perdu", !InventoryUI.I.IsOpen && me.inv.Count("bois") == 100 && me.inv.Count("pierre") == 61 - prix && me.inv.Count("caillou") == 1);
+            Bilan("fabrique", dir);
+        }
+
+        static void Compter(string contenu, SortedDictionary<string, int> total)
+        {
+            foreach (var s in Inventory.ParseList(contenu)) { total.TryGetValue(s.id, out int a); total[s.id] = a + s.amount; }
+        }
+
+        static string Texte(SortedDictionary<string, int> t) { var l = new List<string>(); foreach (var p in t) l.Add(p.Key + "×" + p.Value); return string.Join(" ", l); }
+
+        /// <summary>-essai-sac-mort : mourir avec un sac plein et une fabrication en cours, revenir au sac, le vider, il disparaît.</summary>
+        public static IEnumerator SacDeMort(Action<string> journal, string dir)
+        {
+            Preparer(journal);
+            var pc = GameManager.I.LocalPlayer; var me = pc.Inventory; var st = pc.GetComponent<PlayerStats>();
+            // 25 cases et cinq vêtements : trente piles, juste ce que le sac et la barre peuvent reprendre
+            string[] ids = { "bois", "pierre", "hachette", "pioche", "conserve", "eau", "bandage", "caillou", "coffre", "metal" };
+            for (int i = 0; i < 35; i++) me.inv.slots[i] = default;
+            for (int i = 0; i < 25; i++) { var d = Items.Get(ids[i % ids.Length]); me.inv.slots[i] = ItemStack.Of(d.id, d.stack); }
+            for (int i = 0; i < 5; i++) foreach (var d in Items.All) if (d.kind == ItemKind.Wear && d.wearSlot == i && me.inv.slots[30 + i].IsEmpty) me.inv.slots[30 + i] = ItemStack.Of(d.id, 1);
+            me.inv.Notify();
+            var avant = new SortedDictionary<string, int>(); for (int i = 0; i < 35; i++) if (!me.inv.slots[i].IsEmpty) Compter(me.inv.slots[i].ToString(), avant);
+            // la plus longue possible : elle ne doit pas finir avant la mort, même quand le jeu tourne lentement
+            Recipe rec = null; foreach (var x in Crafting.All) if (CraftRules.Check(me.inv, x, me.BenchHere, me.blueprints, 1) == null && (rec == null || x.time > rec.time)) rec = x;
+            bool encours = rec != null && me.Craft(rec);
+            Note("sac de mort : une fabrication est en cours", encours && me.queue.Count == 1);
+            // comme un vrai joueur : la manette a déjà servi, sinon le premier appui ne fait que passer de la souris à la manette
+            Envoyer((pad.leftStick, new Vector2(0f, 1f))); yield return Attendre(0.6f); Envoyer((pad.leftStick, Vector2.zero)); yield return Attendre(0.3f);
+            Note("sac de mort : la manette est active", GameInput.UsingPad);
+            Vector3 ici = pc.transform.position;
+            st.invincible = false; st.health = 0f;
+            float t = Time.realtimeSinceStartup; while (!st.IsDead && Time.realtimeSinceStartup - t < 10f) yield return null;
+            Note("sac de mort : le personnage meurt", st.IsDead); yield return Attendre(1f);
+            var sacs = Deployable.All.FindAll(d => d != null && d.Kind == "sac" && Vector3.Distance(d.transform.position, ici) < 6f);
+            var pose = new SortedDictionary<string, int>(); foreach (var s in sacs) Compter(Liste(s.contents.Value.ToString()), pose);
+            Note("sac de mort : tout y est, matériaux de la fabrication compris", Texte(pose) == Texte(avant), sacs.Count + " sac(s) : " + Texte(pose) + " / attendu " + Texte(avant));
+            // le bouton doit être prêt et sélectionné : sur le serveur, une image dure parfois plusieurs secondes
+            t = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup - t < 20f && GameObject.Find("Côte") == null) yield return null;
+            Etat("Côte"); yield return Attendre(1.5f);
+            yield return Appui(pad.buttonSouth);
+            t = Time.realtimeSinceStartup; while (st.IsDead && Time.realtimeSinceStartup - t < 15f) yield return null;
+            Note("sac de mort : CROIX fait réapparaître", !st.IsDead, (Time.realtimeSinceStartup - t).ToString("F1") + " s"); if (st.IsDead) Etat("Côte"); yield return Attendre(2.5f);
+            Note("sac de mort : le kit de départ est donné", me.inv.Count("caillou") == 1 && me.inv.Count("bandage") == 1);
+            for (int i = 0; i < 35; i++) me.inv.slots[i] = default; me.inv.Notify(); // le kit prendrait la place de quatre piles
+            st.invincible = true;
+            int tour = 0;
+            foreach (var s in sacs)
+            {
+                if (s == null || !s.IsSpawned) { Note("sac de mort : le sac attend le retour du joueur", false); continue; }
+                Vector3 rec1 = s.transform.position - pc.transform.forward * 1.3f; rec1.y = Mathf.Max(rec1.y, GameManager.I.world.HeightAt(rec1.x, rec1.z)) + 0.2f;
+                pc.Teleport(rec1); yield return Attendre(1.5f);
+                t = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup - t < 0.6f) { Regarder(pc, s.transform.position + Vector3.up * 0.15f); yield return null; }
+                yield return Appui(pad.buttonWest); yield return Attendre(0.8f);
+                Note("sac de mort : CARRÉ devant le sac l'ouvre", InventoryUI.I.IsOpen && GameObject.Find("Tout prendre") != null);
+                if (!InventoryUI.I.IsOpen) { InventoryUI.I.OpenContainer(s); yield return Attendre(0.8f); }
+                ScreenCapture.CaptureScreenshot(Path.Combine(dir, "sac_mort_" + tour++ + ".png")); yield return Attendre(0.4f);
+                yield return Vers("Tout prendre"); yield return Appui(pad.buttonSouth); yield return Attendre(1f);
+                Note("sac de mort : « Tout prendre » le vide", s == null || !s.IsSpawned || s.contents.Value.Length == 0, s != null && s.IsSpawned ? s.contents.Value.ToString() : "");
+                yield return Appui(pad.buttonEast); yield return Attendre(3f);
+                Note("sac de mort : le sac vide disparaît", s == null || !s.IsSpawned);
+            }
+            var apres = new SortedDictionary<string, int>(); for (int i = 0; i < 35; i++) if (!me.inv.slots[i].IsEmpty) Compter(me.inv.slots[i].ToString(), apres);
+            Note("sac de mort : le joueur a tout récupéré", Texte(apres) == Texte(avant), Texte(apres));
+            Bilan("sac de mort", dir);
+        }
+
+        // « 0=bois:5:0;1=eau:1:0; » devient « bois:5:0;eau:1:0 »
+        static string Liste(string contenu)
+        {
+            var i = new Inventory(36); i.Deserialize(contenu); var l = new List<string>();
+            foreach (var s in i.slots) if (!s.IsEmpty) l.Add(s.ToString());
+            return string.Join(";", l);
+        }
+
+        static string Temoin => Path.Combine(Application.persistentDataPath, "essai_sauvegarde.txt");
+        const int BlocEssai = 900;
+        const string CoffreEssai = "0=bois:500:0;3=hachette:1:37;17=eau:2:0;", CaisseEssai = "0=bois:7:0;4=eau:1:0;";
+
+        static IEnumerator PartiePrete()
+        {
+            float t = Time.realtimeSinceStartup;
+            while ((GameManager.I == null || !GameManager.I.Ready || GameManager.I.LocalPlayer == null) && Time.realtimeSinceStartup - t < 900f) yield return null;
+        }
+
+        static string N(float x) => x.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        static float L(string x) => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>-essai-sauvegarde-ecrire : bâtir, remplir, équiper, abîmer, passer à la nuit, enregistrer. À faire suivre de -essai-sauvegarde-relire.</summary>
+        public static IEnumerator SauvegardeEcrire(Action<string> journal, string dir)
+        {
+            log = journal; yield return PartiePrete(); yield return Attendre(3f);
+            var g = GameManager.I; var pc = g.LocalPlayer; var me = pc.Inventory; var st = pc.GetComponent<PlayerStats>(); st.invincible = true;
+            Vector3 av = Quaternion.Euler(0f, pc.Yaw, 0f) * Vector3.forward, p = pc.transform.position, o = p + av * 6f; o.y = g.world.HeightAt(o.x, o.z) + 0.4f;
+            // un objet abîmé, ramassé puis reposé
+            for (int i = 0; i < 35; i++) me.inv.slots[i] = default; me.inv.Notify();
+            Vector3 pc1 = p + av * 2f; pc1.y = g.world.HeightAt(pc1.x, pc1.z);
+            Deployable d1 = NetBoot.I.SpawnDeployable("coffre", pc1, 0f, "", pc.OwnerClientId); d1.health.Value = 90f; yield return Attendre(0.5f);
+            d1.PickUpRpc(); yield return Attendre(0.8f);
+            int ou = Array.FindIndex(me.inv.slots, s => s.id == "coffre");
+            Note("sauvegarde : un coffre abîmé ramassé reste abîmé", ou >= 0 && Mathf.Abs(me.inv.slots[ou].condition - 90f) < 1f, ou >= 0 ? me.inv.slots[ou].ToString() : "pas de coffre");
+            NetGame.I.PlaceDeployableRpc("coffre", pc1, 0f, Mathf.Max(0, ou)); yield return Attendre(0.8f);
+            Deployable d2 = Deployable.All.Find(d => d != null && d.Kind == "coffre" && Vector3.Distance(d.transform.position, pc1) < 1f);
+            Note("sauvegarde : reposé, il garde ses coups", d2 != null && Mathf.Abs(d2.health.Value - 90f) < 1f && me.inv.Count("coffre") == 0, d2 != null ? d2.health.Value.ToString("F0") : "pas posé");
+            if (d2 != null) d2.contents.Value = CoffreEssai;
+            // construction
+            NetBoot.I.SpawnBlock(Piece.Fondation, BlocEssai, Vector3Int.zero, 0, o, 0f, 2, 321f); NetBoot.I.SpawnBlock(Piece.Mur, BlocEssai, Vector3Int.zero, 0, o, 0f, 1, -1f); NetGame.I.ReserveBuilding(BlocEssai);
+            // sac, barre et vêtements
+            me.inv.slots[0] = ItemStack.Of("pierre", 200); me.inv.slots[5] = ItemStack.Of("conserve", 2); me.inv.slots[10] = ItemStack.Of("coffre", 1); me.inv.slots[10].condition = 77f;
+            me.inv.slots[24] = ItemStack.Of("pioche", 1); me.inv.slots[24].condition = 41f; me.inv.slots[25] = ItemStack.Of("bandage", 3); me.inv.slots[27] = ItemStack.Of("caillou", 1);
+            foreach (var d in Items.All) if (d.kind == ItemKind.Wear && me.inv.slots[30 + d.wearSlot].IsEmpty) { var s = ItemStack.Of(d.id, 1); s.condition = Mathf.Round(d.maxCondition * 0.5f); me.inv.slots[30 + d.wearSlot] = s; }
+            me.inv.Notify();
+            NetGame.I.RendreCaisse(0, CaisseEssai); if (NetGame.I.barricadeHealth.Count > 0) NetGame.I.barricadeHealth[0] = 75f;
+            int vagues = g.Vagues; var cy = DayNightCycle.Instance; cy.time = cy.dayLength + 30f; yield return Attendre(3f);
+            Note("sauvegarde : la vague du soir part une fois", g.Vagues == vagues + 1, g.Vagues.ToString());
+            bool ok = SaveGame.Save();
+            Note("sauvegarde : partie enregistrée", ok && SaveGame.LastSeed == g.world.seed, "île " + SaveGame.LastSeed);
+            Vector3 q = pc.transform.position;
+            File.WriteAllLines(Temoin, new[] { me.inv.Serialize(), N(q.x), N(q.y), N(q.z), N(cy.time), cy.day.ToString(), N(d2 != null ? d2.health.Value : 0f), N(pc1.x), N(pc1.y), N(pc1.z), me.BlueprintList });
+            Bilan("sauvegarde (écriture)", dir);
+        }
+
+        /// <summary>-essai-sauvegarde-relire, avec -continuer : la partie enregistrée par l'essai précédent est contrôlée dès son chargement.</summary>
+        public static IEnumerator SauvegardeRelire(Action<string> journal, string dir)
+        {
+            log = journal; yield return PartiePrete();
+            if (GameManager.I == null || GameManager.I.LocalPlayer == null || !File.Exists(Temoin)) { Note("relecture : partie chargée et témoin présent", false, Temoin); Bilan("sauvegarde (relecture)", dir); yield break; }
+            var g = GameManager.I; var pc = g.LocalPlayer; var me = pc.Inventory; pc.GetComponent<PlayerStats>().invincible = true; yield return null; yield return null;
+            string[] f = File.ReadAllLines(Temoin); var cy = DayNightCycle.Instance; float h = cy.time - L(f[4]);
+            Vector3 p = new Vector3(L(f[1]), L(f[2]), L(f[3])), pc1 = new Vector3(L(f[7]), L(f[8]), L(f[9]));
+            Note("relecture : position", Vector3.Distance(p, pc.transform.position) < 1.5f, Vector3.Distance(p, pc.transform.position).ToString("F2") + " m d'écart");
+            var att = new Inventory(35); att.Deserialize(f[0]);
+            string Part(Inventory v, int a, int b) { var l = new List<string>(); for (int i = a; i < b; i++) if (!v.slots[i].IsEmpty) l.Add(i + "=" + v.slots[i]); return string.Join(";", l); }
+            foreach (var (nom, a, b) in new[] { ("sac", 0, 24), ("barre rapide", 24, 30), ("vêtements portés", 30, 35) })
+                Note("relecture : " + nom + ", objets, places et usure", Part(me.inv, a, b) == Part(att, a, b) && Part(att, a, b) != "", Part(me.inv, a, b));
+            Note("relecture : plans appris", me.BlueprintList == (f.Length > 10 ? f[10] : ""), me.BlueprintList);
+            Deployable c = Deployable.All.Find(d => d != null && d.Kind == "coffre" && Vector3.Distance(d.transform.position, pc1) < 1f);
+            Note("relecture : coffre rempli", c != null && Liste(c.contents.Value.ToString()) == Liste(CoffreEssai), c != null ? c.contents.Value.ToString() : "absent");
+            Note("relecture : coffre toujours abîmé", c != null && c.health.Value <= L(f[6]) + 1f && c.health.Value > 1f, c != null ? c.health.Value.ToString("F0") : "absent");
+            var blocs = new List<BuildingBlock>(); foreach (var x in BuildingBlock.All) if (x != null && x.building.Value == BlocEssai) blocs.Add(x);
+            var fond = blocs.Find(x => x.piece.Value == (byte)Piece.Fondation); var mur = blocs.Find(x => x.piece.Value == (byte)Piece.Mur);
+            Note("relecture : fondation en pierre, avec ses coups", fond != null && fond.tier.Value == 2 && fond.health.Value > 200f && fond.health.Value < 325f, fond != null ? fond.health.Value.ToString("F0") : "absente");
+            Note("relecture : mur en bois", mur != null && mur.tier.Value == 1 && blocs.Count == 2, blocs.Count + " pièces");
+            Note("relecture : jour et heure", cy.day.ToString() == f[5] && cy.IsNight && h > -1f && h < 60f, "jour " + cy.day + ", " + h.ToString("F0") + " s après l'enregistrement");
+            Note("relecture : barricade du camp gardée", NetGame.I.barricadeHealth.Count > 0 && NetGame.I.barricadeHealth[0] > 1f && NetGame.I.barricadeHealth[0] <= 75.5f, NetGame.I.barricadeHealth.Count > 0 ? NetGame.I.barricadeHealth[0].ToString("F0") : "aucune");
+            string caisse = ""; foreach (var x in NetGame.I.CaissesEntamees) if (x.Key == 0) caisse = x.Value;
+            Note("relecture : caisse entamée gardée", caisse == CaisseEssai, caisse);
+            yield return Attendre(6f);
+            Note("relecture : la vague déjà passée ne repart pas", g.Vagues == 0 && cy.IsNight, g.Vagues + " vague(s)");
+            ScreenCapture.CaptureScreenshot(Path.Combine(dir, "relecture.png")); yield return Attendre(0.5f);
+            File.Delete(Temoin);
+            Bilan("sauvegarde (relecture)", dir);
+        }
+
         static void Regarder(PlayerController pc, Vector3 cible)
         {
             Vector3 d = cible - Camera.main.transform.position; pc.SetLook(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg);

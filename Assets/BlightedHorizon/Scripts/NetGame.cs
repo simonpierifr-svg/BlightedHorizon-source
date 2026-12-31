@@ -161,6 +161,37 @@ namespace BlightedHorizon
 			}
 		}
 
+		/// Caisses ouvertes qui contiennent encore quelque chose, pour la sauvegarde.
+		public IEnumerable<KeyValuePair<int, string>> CaissesEntamees
+		{
+			get
+			{
+				foreach (KeyValuePair<int, string> caisse in crateContents)
+				{
+					if (caisse.Value.Length > 0 && !searchedCrates.Contains(caisse.Key))
+					{
+						yield return caisse;
+					}
+				}
+			}
+		}
+
+		public void RendreCaisse(int index, string contents)
+		{
+			if (GameManager.I != null && index >= 0 && index < GameManager.I.crates.Count && !searchedCrates.Contains(index))
+			{
+				crateContents[index] = contents;
+			}
+		}
+
+		public void ResetBarricades()
+		{
+			for (int i = 0; i < barricadeHealth.Count; i++)
+			{
+				barricadeHealth[i] = 0f;
+			}
+		}
+
 		public void ResetCrates()
 		{
 			while (searchedCrates.Count > 0)
@@ -169,6 +200,7 @@ namespace BlightedHorizon
 			}
 			crateContents.Clear();
 			ApplyCrates();
+			ResetBarricades();
 		}
 
 		public void ApplyDepleted()
@@ -422,7 +454,7 @@ namespace BlightedHorizon
 		}
 
 		[Rpc(SendTo.Server)]
-		public void PlaceDeployableRpc(string kind, Vector3 pos, float yaw, RpcParams p = default(RpcParams))
+		public void PlaceDeployableRpc(string kind, Vector3 pos, float yaw, int slot, RpcParams p = default(RpcParams))
 		{
 			if (Items.Get(kind) == null || Items.Get(kind).kind != ItemKind.Deployable)
 			{
@@ -434,9 +466,14 @@ namespace BlightedHorizon
 				return;
 			}
 			PlayerInventory playerInventory = PlayerInventory.ForClient(p.Receive.SenderClientId);
-			if (!(playerInventory == null) && playerInventory.ServerRemove(kind, 1))
+			if (!(playerInventory == null) && playerInventory.ServerTakeOne(kind, slot, out ItemStack pose))
 			{
-				NetBoot.I.SpawnDeployable(kind, pos, yaw, "", p.Receive.SenderClientId);
+				Deployable deployable = NetBoot.I.SpawnDeployable(kind, pos, yaw, "", p.Receive.SenderClientId);
+				if (pose.condition > 0f)
+				{
+					// ramassé abîmé, reposé abîmé
+					deployable.health.Value = Mathf.Min(deployable.health.Value, pose.condition);
+				}
 				PlaceFxRpc(pos);
 			}
 		}
@@ -513,7 +550,13 @@ namespace BlightedHorizon
 			ulong senderClientId = p.Receive.SenderClientId;
 			if (NetworkManager.ConnectedClients.TryGetValue(senderClientId, out var value) && !(value.PlayerObject == null))
 			{
-				value.PlayerObject.GetComponent<PlayerStats>().RespawnAtRpc(GameManager.I.RespawnPoint(senderClientId, onBed));
+				PlayerStats stats = value.PlayerObject.GetComponent<PlayerStats>();
+				if (stats.IsDead)
+				{
+					// invité : le sac de départ doit exister côté serveur, sinon il s'efface au premier objet utilisé
+					value.PlayerObject.GetComponent<PlayerInventory>().ServerRelever();
+				}
+				stats.RespawnAtRpc(GameManager.I.RespawnPoint(senderClientId, onBed));
 			}
 		
 		}
