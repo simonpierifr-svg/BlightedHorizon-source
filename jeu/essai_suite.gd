@@ -45,20 +45,17 @@ func _faire() -> void:
 	v("réglage automatique coupé : ne touche à rien", j.interface.qualite == 3)
 	j.interface.auto_qualite = true; f.baisser(); v("depuis Ultra", j.interface.qualite == 2, [j.interface.qualite, j.interface.rendu])
 	v("pas de partie au départ", not Sauvegarde.existe())
-	var m := Mission.new(); root.add_child(m); m.lancer(mo, j, null)
-	j.position = Vector3(3, 0, -45); for i in 40: await process_frame
-	v("étape 2 enregistrée", Sauvegarde.existe() and int(Sauvegarde.lire().mission.etape) == 1)
-	for c in m.get_children(): if c is ObjetMission and (c as ObjetMission).texte == "Prendre la batterie": (c as ObjetMission).interagir(j)
-	for i in 4: await process_frame
-	var d := Sauvegarde.lire(); v("batterie enregistrée", bool(d.mission.batterie) and "batterie" in d.mission.pris, d.mission)
-	var nb := 0; for c in m.get_children(): if c is ObjetMission: nb += 1
+	EntreesJoueur.installer(); var m := Mission.new(); root.add_child(m); m.lancer(mo, j, null)
+	for i in 10: await process_frame
+	m._aller(Recit.rang("batterie")); for i in 4: await process_frame
+	v("étape enregistrée par son nom", Sauvegarde.existe() and Sauvegarde.lire().mission.recit == "batterie"); m._quete["batterie"].interagir(j)
+	for i in 6: await process_frame
+	var d := Sauvegarde.lire(); v("batterie enregistrée, étape suivante", bool(d.mission.batterie) and "batterie" in d.mission.pris and d.mission.recit == "ordre", d.mission)
 	m.queue_free(); await process_frame
 	var m2 := Mission.new(); root.add_child(m2); m2.lancer(mo, j, null, d.mission)
-	var nb2 := 0; for c in m2.get_children(): if c is ObjetMission: nb2 += 1
-	v("reprise : étape, batterie, objets déjà pris absents", m2.etape == 1 and m2.batterie and nb2 == nb, [nb, nb2])
-	m2.queue_free(); var m3 := Mission.new(); root.add_child(m3); m3.lancer(mo, j, null, {"etape": 4, "batterie": true, "fusible": true, "pris": []})
-	v("reprise au ponton : fusée allumée", m3.etape == 4 and m3._fusee != null); v("le soir suit la mission", mo.heures.has(20.3) and mo.heures.back() == 23.0, mo.heures)
-	j.position = Vector3(0, 0, 60); for i in 40: await process_frame
-	v("fin : partie effacée", m3.etape == 5 and not Sauvegarde.existe())
+	v("reprise : même étape, batterie absente du monde", m2.id() == "ordre" and not m2._quete.has("batterie"), m2.id()); m2.queue_free()
+	for x: Array in [[{"etape": 0}, "depart"], [{"etape": 1}, "convoi"], [{"etape": 1, "batterie": true, "pris": ["batterie"]}, "falaise"], [{"etape": 1, "fusible": true, "batterie": true, "pris": ["batterie", "fusible"]}, "retour"], [{"etape": 2, "batterie": true, "fusible": true}, "appel"], [{"etape": 4}, "ponton"]]:
+		var mm := Mission.new(); root.add_child(mm); mm.lancer(mo, j, null, x[0]); v("partie de la version 2, étape %s" % x[0].etape, mm.id() == x[1], mm.id()); if x[1] == "ponton": v("reprise au ponton : fusée et radio allumées", mm._fusee != null and mm.radio.allumee); v("le soir suit l'histoire", mo.heures.back() == 23.0, mo.heures.back())
+		mm.queue_free(); await process_frame
 	var a := FileAccess.open(Sauvegarde.chemin, FileAccess.WRITE); a.store_string("{abîmé"); a.close(); v("fichier abîmé ignoré", not Sauvegarde.existe()); Sauvegarde.effacer()
 	print("BH_SUITE BILAN ", bon, " / ", bon + rate); quit()

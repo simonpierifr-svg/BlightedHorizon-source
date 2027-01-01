@@ -179,6 +179,10 @@ func _acteur(a: Dictionary) -> void:
 		n.call("viser", point(a["vers"]), a.get("presse", false))
 	acteurs.append(n)
 
+## Ajoute un figurant au plan en cours.
+func montrer(a: Dictionary) -> void:
+	_acteur(a)
+
 func _flou(loin: float, pres: float) -> void:
 	var w: Variant = monde.get("monde_env")
 	if not w is WorldEnvironment or not (w as WorldEnvironment).camera_attributes is CameraAttributesPractical:

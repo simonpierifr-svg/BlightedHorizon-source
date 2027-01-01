@@ -25,25 +25,42 @@ func v(nom: String, c: bool) -> void:
 	print("BH_ESSAI ", "OK " if c else "RATE ", nom)
 func passer(s: float) -> void:
 	for i in int(s * 30.0): await get_tree().process_frame
-func objet(m: Node, texte: String) -> Node:
-	for c in m.get_children():
-		if c is ObjetMission and c.texte_action().begins_with(texte): return c
-	return null
+func boutons() -> void:
+	# passe les films et referme les feuilles
+	await get_tree().process_frame
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	EntreesJoueur.installer()
+	Sauvegarde.chemin = "user://essai_mission.json"; Sauvegarde.effacer()
 	var mo := FauxMonde.new(); var j := FauxJoueur.new(); var me := FausseMeute.new()
 	add_child(mo); add_child(j); add_child(me)
-	var intro := IntroFilmee.new(); var f := [false]; intro.finie.connect(func() -> void: f[0] = true); add_child(intro); intro.lancer(mo)
-	await passer(19.5); v("intro finie seule", f[0])
-	var m := Mission.new(); add_child(m); m.lancer(mo, j, me)
-	v("objectif camp", j.obj.contains("camp"))
-	j.position = Vector3(3, 0, -45); await passer(1.0); v("arrivee au camp", m.etape == Mission.Etape.CHERCHER)
-	m.radio.interagir(j); v("radio incomplete", m.etape == Mission.Etape.CHERCHER and not m.radio.allumee)
-	objet(m, "Prendre la batterie").interagir(j); v("objectif restant : fusible seul", j.obj.contains("fusible") and not j.obj.contains("batterie"))
-	objet(m, "Prendre le fusible").interagir(j); v("objectif retour radio", j.obj.contains("Retourner"))
-	objet(m, "Prendre les munitions").interagir(j); v("munitions", j.mun > 0)
-	objet(m, "Se soigner").interagir(j); v("soin", j.soin == 60.0)
-	m.radio.interagir(j); v("pret a appeler", m.etape == Mission.Etape.APPEL)
-	m.radio.interagir(j); v("appel lance", m.etape == Mission.Etape.TENIR and m.radio.allumee)
-	await passer(91.0); v("trois vagues " + str(me.n), me.n == [5, 6, 8]); v("cinq repliques", m._replique == 5); v("depart", m.etape == Mission.Etape.PARTIR and m._fusee != null)
-	j.position = Vector3(0, 0, 59); await passer(1.0); v("fin", m.etape == Mission.Etape.FINI and not j.actif)
+	for n: String in ScenesHistoire.FILMS:
+		var bon := true
+		for p: Dictionary in ScenesHistoire.FILMS[n]:
+			for x: Array in p.get("textes", []): bon = bon and float(x[1]) <= float(p["duree"]) and float(x[1]) - float(x[0]) >= str(x[2]).length() / 24.0
+			for x: Array in p.get("sons", []): bon = bon and (x[1] == "souffle" or ResourceLoader.exists(x[1]))
+			for a: Dictionary in p.get("acteurs", []): bon = bon and ResourceLoader.exists("res://import/Infecte_%s/Infecte_%s.gltf" % [a.modele, a.modele])
+		v("film %s : textes lisibles, sons et figurants présents" % n, bon)
+	for s: Dictionary in Recit.ETAPES:
+		if s.has("cine"): v("film de %s existe" % s.id, ScenesHistoire.FILMS.has(s.cine))
+		if s.has("lire"): v("feuille de %s existe" % s.id, Recit.LECTURES.has(s.lire))
+		if s.type != "fin": v("%s : objectif et rappel" % s.id, str(s.objectif) != "" and s.has("rappel"))
+	var c := Cinematique.new(); var f := [false]; c.finie.connect(func() -> void: f[0] = true); add_child(c); c.lancer(mo, j, ScenesHistoire.FILMS["intro"])
+	await passer(29.0); v("l'intro se finit seule", f[0])
+	var m := Mission.new(); add_child(m); m.lancer(mo, j, me); await passer(0.5)
+	var vus: Array = []; var garde := 0
+	while not m.finie() and garde < 4000:
+		garde += 1; await passer(0.3)
+		if m.film: m.film.passer(); continue
+		if m.lecture: m.lecture._t = 1.0; m.lecture.fermer(); continue
+		if not vus.has(m.id()): vus.append(m.id()); v("%s : objectif affiché" % m.id(), j.obj == m.e()["objectif"]); v("%s : joueur libre, jeu en marche" % m.id(), j.actif and not get_tree().paused)
+		match str(m.e()["type"]):
+			"aller": j.position = m._but() + Vector3(1, 0, 1)
+			"objet": m._quete[m.id()].interagir(j)
+			"radio": m.radio.interagir(j)
+			"combat": m._t = 999.0
+			"tenir": j.position = mo.lieu("camp").origin
+	v("toutes les étapes jouées dans l'ordre", vus.size() == Recit.ETAPES.size() - 1)
+	v("vagues " + str(me.n), me.n == [3, 5, 5, 6, 8]); v("radio allumée, fusée, bateau", m.radio.allumee and m._fusee != null)
+	v("munitions du camion", j.mun == 100); await passer(6.0); v("écran de fin", m._fin != null and not j.actif)
 	print("BH_ESSAI total ", ok, "/", ok + ko); get_tree().quit()

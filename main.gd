@@ -73,9 +73,9 @@ func _mission() -> void:
 			if await titre.jouer:
 				reprise = Sauvegarde.lire()
 		if reprise.is_empty():
-			var intro := IntroFilmee.new()
+			var intro := Cinematique.new()
 			add_child(intro)
-			intro.lancer(monde)
+			intro.lancer(monde, joueur, ScenesHistoire.FILMS["intro"], ScenesHistoire.OUVERTURE)
 			await intro.finie
 	# le bouton qui passe l'intro ne doit pas faire sauter le joueur
 	while Input.is_action_pressed("sauter") or Input.is_action_pressed("interagir"):
@@ -83,6 +83,8 @@ func _mission() -> void:
 	await get_tree().physics_frame
 	if not reprise.is_empty() and joueur.has_method("restaurer"):
 		joueur.call("restaurer", reprise.get("joueur", {}))
+	if Casse.moi and reprise.get("casse") is Dictionary:
+		Casse.moi.restaurer(reprise["casse"])
 	_lacher_meute()
 	var fl := Fluidite.new()
 	fl.name = "Fluidite"

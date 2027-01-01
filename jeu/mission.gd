@@ -1,30 +1,21 @@
 class_name Mission
 extends Node3D
-## « Dernier signal » : trouver la batterie et le fusible, rallumer la radio du camp, tenir, rejoindre le ponton.
+## « Dernier signal » : joue les étapes de recit.gd une par une. Toujours un objectif, un repère, un rappel, un point de reprise.
 
 signal etape_changee(e: int)
-enum Etape { REJOINDRE, CHERCHER, APPEL, TENIR, PARTIR, FINI }
-
-const DUREE_APPEL := 90.0
-const RAYON_CAMP := 45.0
-const VAGUES: Array = [[1.0, 5], [30.0, 6], [60.0, 8]]
-const REPLIQUES: Array = [
-	[2.0, "Radio : « …ici le Vigilant, bateau de pêche… répétez… »"],
-	[14.0, "Radio : « On passe entre deux patrouilles de la Garde. Ne coupez pas. »"],
-	[27.0, "Le bruit les attire. Tenez le camp."],
-	[48.0, "Radio : « Deux minutes de mer. Tenez encore. »"],
-	[72.0, "Radio : « Position confirmée. Rejoignez le ponton. »"]]
+signal film_fini
 
 var monde: Node3D
 var joueur: Node3D
 var meute: Node
-var etape: int = Etape.REJOINDRE
-var batterie: bool = false
-var fusible: bool = false
+var etape: int = 0
 var tues: int = 0
 var morts: int = 0
 var duree: float = 0.0
 var radio: RadioCamp
+var guide: Guidage
+var film: Cinematique
+var lecture: LectureFeuille
 var _t: float = 0.0
 var _vague: int = 0
 var _replique: int = 0
@@ -34,81 +25,88 @@ var _tension: AudioStreamPlayer
 var _verif: float = 0.0
 var _fin: CanvasLayer
 var _absent: bool = false
-var _cam_fin: Camera3D
 var _pris: Array = []
-var _reprise: Dictionary = {}
 var _t_enreg: float = 0.0
+var _quete: Dictionary = {}          ## id de l'étape -> objet posé dans le monde
+var _dits: Array = []                ## paroles en attente : [texte, durée]
+var _t_dit: float = 0.0
+var _mieux: float = 1e9
+var _t_perdu: float = 0.0
+var _tues_debut: int = 0
+var _reprise_ici: Variant = null     ## où l'on revient après une mort
+var _change: bool = false
+
+func e() -> Dictionary:
+	return Recit.ETAPES[etape]
+
+func id() -> String:
+	return str(e()["id"])
+
+func finie() -> bool:
+	return id() == "fin"
+
+func a_pris(quoi: String) -> bool:
+	return quoi in _pris
 
 func lancer(monde_: Node3D, joueur_: Node3D, meute_: Node, reprise: Dictionary = {}) -> void:
-	_reprise = reprise
 	_pris = (reprise.get("pris", []) as Array).duplicate()
 	monde = monde_
 	joueur = joueur_
 	meute = meute_
+	guide = Guidage.new()
+	guide.name = "Guidage"
+	add_child(guide)
+	guide.lancer(monde, joueur)
 	_poser()
 	if joueur.has_signal("mort"):
-		joueur.connect("mort", func() -> void: morts += 1)
+		joueur.connect("mort", func() -> void:
+			morts += 1
+			_dits.clear())
+	if joueur.has_signal("reapparu"):
+		joueur.connect("reapparu", _revenir)
 	_tension = AudioStreamPlayer.new()
 	_tension.stream = load("res://sons/music/Tension.ogg")
 	_tension.volume_db = -40.0
 	add_child(_tension)
-	if _reprise.is_empty():
-		_dire("Trois jours sans message. Le camp avait une radio.", 6.0)
-		_annonce()
-	else:
-		_restaurer()
-
-## Étape enregistrée : tenir le camp reprend à « lancer l'appel ».
-func etat() -> Dictionary:
-	return {"etape": mini(etape, Etape.APPEL) if etape <= Etape.TENIR else Etape.PARTIR, "batterie": batterie, "fusible": fusible, "tues": tues, "morts": morts, "duree": duree, "pris": _pris.duplicate()}
-
-func _restaurer() -> void:
-	batterie = bool(_reprise.get("batterie", false))
-	fusible = bool(_reprise.get("fusible", false))
-	tues = int(_reprise.get("tues", 0))
-	morts = int(_reprise.get("morts", 0))
-	duree = float(_reprise.get("duree", 0.0))
-	var e := clampi(int(_reprise.get("etape", 0)), 0, Etape.PARTIR)
-	if e == Etape.TENIR:
-		e = Etape.APPEL
-	if e == Etape.APPEL:
-		radio.texte = "Lancer l'appel"
-	elif e == Etape.PARTIR:
-		radio.actif = false
+	tues = int(reprise.get("tues", 0))
+	morts = int(reprise.get("morts", 0))
+	duree = float(reprise.get("duree", 0.0))
+	var i := 0 if reprise.is_empty() else _etape_de(reprise)
+	if i >= Recit.rang("ponton"):
 		radio.allumer()
 		_allumer_fusee()
-	_dire("Partie reprise.", 3.0)
-	_aller(e, 0.5)
+	_aller(i, 0.5 if i > 0 else 1.0)
+
+# ------------------------------------------------------------------ sauvegarde
+## L'appel reprend au moment de le lancer. « etape », « batterie » et « fusible » gardent le sens qu'ils avaient en version 2.
+func etat() -> Dictionary:
+	var i := "appel" if id() == "tenir" else id()
+	return {"recit": i, "etape": etape, "batterie": a_pris("batterie"), "fusible": a_pris("fusible"), "tues": tues, "morts": morts, "duree": duree, "pris": _pris.duplicate()}
+
+## Retrouve l'étape, y compris dans une partie commencée avec la version 2.
+func _etape_de(d: Dictionary) -> int:
+	if d.has("recit"):
+		return Recit.rang(str(d["recit"]))
+	var bat := bool(d.get("batterie", false))
+	var fus := bool(d.get("fusible", false))
+	match int(d.get("etape", 0)):
+		0:
+			return 0
+		1:
+			return Recit.rang("retour" if bat and fus else ("falaise" if bat else "convoi"))
+		2, 3:
+			return Recit.rang("appel")
+	return Recit.rang("ponton")
 
 func _enregistrer() -> void:
-	if etape == Etape.FINI or etape == Etape.TENIR or not joueur.has_method("etat") or joueur.get("vivant") == false:
+	if finie() or id() == "tenir" or film or not joueur.has_method("etat") or joueur.get("vivant") == false:
 		return
-	Sauvegarde.ecrire({"mission": etat(), "joueur": joueur.call("etat")})
+	var d := {"mission": etat(), "joueur": joueur.call("etat")}
+	if Casse.moi and is_instance_valid(Casse.moi):
+		d["casse"] = Casse.moi.etat()
+	Sauvegarde.ecrire(d)
 
-## Pose un objet à ramasser une seule fois par partie, identifié par son nom.
-func _ramassable(id: String, o: ObjetMission, t: Transform3D, d: Vector3) -> void:
-	if id in _pris:
-		o.free()
-		return
-	o.utilise.connect(func(_j: Node3D) -> void:
-		_pris.append(id)
-		_enregistrer.call_deferred())
-	_mettre(o, t, d, true)
-
-## Le soir tombe avec la mission : heure visée et durée du passage, pluie pendant l'appel.
-const SOIREE: Dictionary = {Etape.REJOINDRE: [19.0, 1.0, 0.0], Etape.CHERCHER: [20.3, 240.0, 0.0], Etape.APPEL: [21.0, 60.0, 0.0], Etape.TENIR: [22.6, 75.0, 0.7], Etape.PARTIR: [23.0, 40.0, 0.25]}
-
-func _soiree(vite: float) -> void:
-	if monde == null or not SOIREE.has(etape):
-		return
-	var s: Array = SOIREE[etape]
-	if monde.has_method("aller_heure"):
-		monde.call("aller_heure", s[0], vite if vite > 0.0 else s[1])
-	if monde.has_method("pluie"):
-		var de := float(monde.get("pluie_actuelle")) if "pluie_actuelle" in monde else 0.0
-		if not is_equal_approx(de, s[2]):
-			create_tween().tween_method(func(v: float) -> void: monde.call("pluie", v), de, float(s[2]), vite if vite > 0.0 else 18.0)
-
+# ------------------------------------------------------------------ objets posés
 func _lieu(n: String) -> Transform3D:
 	return monde.call("lieu", n) as Transform3D
 
@@ -120,276 +118,377 @@ func _mettre(o: Node3D, t: Transform3D, decalage: Vector3 = Vector3.ZERO, sol: b
 		var c := get_world_3d().direct_space_state.intersect_ray(r)
 		if c:
 			t.origin = c.position
+		o.add_to_group("poses")
 	o.global_transform = t
+
+## Objet qui ne se ramasse qu'une fois par partie.
+func _ramassable(nom: String, o: ObjetMission, t: Transform3D, d: Vector3) -> void:
+	if nom in _pris:
+		o.free()
+		return
+	o.utilise.connect(func(_j: Node3D) -> void:
+		_pris.append(nom)
+		_enregistrer.call_deferred())
+	_mettre(o, t, d, true)
+
+static func _v(l: Array) -> Vector3:
+	return Vector3(l[0], 0, l[1])
+
+func _pose_de(s: Dictionary) -> Transform3D:
+	if s.get("abri", false):
+		var d: Array = s.get("dec", [0.0, 0.0])
+		return Transform3D(Basis(), _lieu("colline").origin + Vector3(d[0], 0.9, -1.0 + d[1]))
+	if s.has("pos"):
+		var p: Array = s["pos"]
+		return Transform3D(Basis(), Vector3(p[0], _sol(p[0], p[1]), p[1]))
+	var t := _lieu(s["lieu"])
+	return t.translated_local(_v(s["dec"]))
+
+func _sol(x: float, z: float) -> float:
+	return float(monde.call("hauteur", x, z)) if monde.has_method("hauteur") else 0.0
 
 func _poser() -> void:
 	radio = RadioCamp.poste()
-	radio.texte = "Examiner la radio"
+	radio.actif = false
 	radio.utilise.connect(_radio)
 	_mettre(radio, _lieu("radio"))
-	var b := ObjetMission.creer("bh_batterie", "Prendre la batterie", Vector3(0.26, 0.23, 0.2))
-	b.utilise.connect(func(_j: Node3D) -> void:
-		batterie = true
-		_dire("Batterie chargée. Elle tiendra une heure, pas plus.", 4.0)
-		_annonce())
-	_ramassable("batterie", b, _lieu("route"), Vector3.ZERO)
-	var f := ObjetMission.creer("bh_fusible", "Prendre le fusible", Vector3(0.1, 0.05, 0.05))
-	f.utilise.connect(func(_j: Node3D) -> void:
-		fusible = true
-		_dire("Un fusible intact. Le tableau de l'étage servait encore.", 4.0)
-		_annonce())
-	_ramassable("fusible", f, _lieu("maison_etage"), Vector3.ZERO)
-	for l: Array in [["camp", Vector3(1.6, 0, 1.2), "fusil_assaut", 60], ["maison", Vector3(0.8, 0, 0.6), "fusil_pompe", 12], ["route", Vector3(1.3, 0, 1.0), "pistolet", 30], ["ponton", Vector3(0.5, 0, 0.8), "fusil_assaut", 30]]:
-		var arme: String = l[2]
-		var n: int = l[3]
+	AccessoiresRecit.abri(self, _lieu("colline").origin, _sol)
+	for s: Dictionary in Recit.ETAPES:
+		if s["type"] != "objet" or str(s["id"]) in _pris and not s.get("rester", false):
+			continue
+		var o := AccessoiresRecit.objet(s["objet"], s["action"])
+		o.a_prendre = not s.get("rester", false) and s["objet"] != "papier"
+		o.actif = false
+		o.utilise.connect(func(_j: Node3D) -> void: _objet_pris(s))
+		_mettre(o, _pose_de(s), Vector3.ZERO, true)
+		_quete[s["id"]] = o
+	for l: Array in Recit.MUNITIONS:
 		var m := ObjetMission.creer("ammo_box", "Prendre les munitions", Vector3(0.1, 0.2, 0.28))
-		m.utilise.connect(func(j: Node3D) -> void:
-			if j.has_method("ajouter_munitions"):
-				j.call("ajouter_munitions", arme, n)
-			_dire("+%d cartouches, %s" % [n, arme.replace("fusil_assaut", "fusil d'assaut").replace("fusil_pompe", "fusil de chasse")], 2.5))
-		_ramassable("munitions_%s" % l[0], m, _lieu(l[0]), l[1])
-	for l: Array in [["camp", Vector3(-1.5, 0, 1.4)], ["maison_etage", Vector3(0.9, 0, 0.5)]]:
+		m.utilise.connect(func(_j: Node3D) -> void: _munitions([[l[2], l[3]]]))
+		_ramassable("munitions_%s" % l[0], m, _lieu(l[0]), _v(l[1]))
+	for l: Array in Recit.TROUSSES:
 		var s := ObjetMission.creer("medical_box", "Se soigner", Vector3(0.52, 0.2, 0.36))
 		s.utilise.connect(func(j: Node3D) -> void:
 			if j.has_method("soigner"):
 				j.call("soigner", 60.0))
-		_ramassable("trousse_%s" % l[0], s, _lieu(l[0]), l[1])
-	_butin()
+		_ramassable("trousse_%s" % l[0], s, _lieu(l[0]), _v(l[1]))
+	for l: Array in Recit.FEUILLES:
+		var o := AccessoiresRecit.objet("papier", "Lire la feuille")
+		o.a_prendre = false
+		o.utilise.connect(func(_j: Node3D) -> void: _lire(l[0]))
+		_mettre(o, _lieu(l[1]), _v(l[2]), true)
+	if joueur.has_method("ajouter_objet"):
+		_butin()
 
-## Objets du sac posés sur l'île : [lieu, décalage, objet, nombre]
-const BUTIN: Array = [
-	["route", Vector3(1.3, 0, 0.6), "ferraille", 2], ["route", Vector3(-1.2, 0, 1.6), "tissu", 2], ["route", Vector3(0.7, 0, -1.6), "eau", 1],
-	["camp", Vector3(1.8, 0, 1.6), "tissu", 2], ["camp", Vector3(-2.1, 0, -0.6), "conserve", 1], ["camp", Vector3(2.4, 0, -0.9), "alcool", 1], ["camp", Vector3(0.9, 0, 2.6), "poudre", 1],
-	["maison", Vector3(0.9, 0, -0.7), "conserve", 2], ["maison", Vector3(-1.0, 0, -0.9), "alcool", 1], ["maison_etage", Vector3(-0.7, 0, 0.5), "tissu", 2], ["maison_etage", Vector3(0.5, 0, -0.6), "poudre", 1],
-	["ponton", Vector3(0.45, 0, 1.6), "ferraille", 1],
-]
-## Mots laissés par les disparus : [lieu, décalage, texte]
-const MOTS: Array = [
-	["route", Vector3(0.9, 0, 1.3), "« Ils ont fermé la route sans rien expliquer. Je laisse la batterie. Si tu lis ça, évite les phares la nuit. »"],
-	["maison_etage", Vector3(-0.3, 0, -0.5), "« Papa dit que la radio du camp marche encore. Il manque juste un fusible. Il est parti hier. »"],
-	["camp", Vector3(-0.7, 0, 2.2), "« Jour 9. Le bateau passera si quelqu'un répond. Tenez le camp le temps de l'appel, puis courez au ponton. »"],
-]
+func _munitions(l: Array) -> void:
+	var t: PackedStringArray = []
+	for m: Array in l:
+		if joueur.has_method("ajouter_munitions"):
+			joueur.call("ajouter_munitions", m[0], m[1])
+		t.append("+%d cartouches, %s" % [m[1], str(m[0]).replace("fusil_assaut", "fusil d'assaut").replace("fusil_pompe", "fusil de chasse")])
+	_dire("\n".join(t), 2.5)
 
 func _butin() -> void:
-	for i in MOTS.size():
-		var l: Array = MOTS[i]
-		var o := ObjetMission.creer("", "Lire le mot", Vector3(0.24, 0.05, 0.3), false)
-		var f := MeshInstance3D.new()
-		var q := BoxMesh.new()
-		q.size = Vector3(0.15, 0.003, 0.21)
-		var ma := StandardMaterial3D.new()
-		ma.albedo_color = Color(0.72, 0.67, 0.55)
-		ma.roughness = 0.95
-		q.material = ma
-		f.mesh = q
-		f.position.y = 0.004
-		f.rotation.y = 0.5 + i
-		o.add_child(f)
-		var texte: String = l[2]
-		o.utilise.connect(func(_j: Node3D) -> void: _dire(texte, 9.0))
-		_mettre(o, _lieu(l[0]), l[1], true)
-	if not joueur.has_method("ajouter_objet"):
-		return
-	for i in BUTIN.size():
-		var l: Array = BUTIN[i]
-		var id := "butin_%d" % i
-		if id in _pris:
+	for i in Recit.BUTIN.size():
+		var l: Array = Recit.BUTIN[i]
+		var nom := "butin_%d" % i
+		if nom in _pris:
 			continue
 		var o := ObjetAuSol.creer(l[2], l[3])
 		o.freeze = true
 		o.tree_exiting.connect(func() -> void:
 			if o.nombre <= 0:
 				if not _pris.any(func(x: Variant) -> bool: return str(x).begins_with("butin")):
-					_dire("Pavé tactile ou Tab : ouvrir le sac.", 5.0)
-				_pris.append(id)
+					guide.apprendre([["sac", "Ouvrir le sac"]])
+				_pris.append(nom)
 				_enregistrer.call_deferred())
-		_mettre(o, _lieu(l[0]), l[1], true)
+		_mettre(o, _lieu(l[0]), _v(l[1]), true)
 
+# ------------------------------------------------------------------ paroles et lecture
 func _dire(t: String, d: float) -> void:
+	_t_dit = d + 0.3
 	if joueur and joueur.has_method("message"):
 		joueur.call("message", t, d)
 
-func _annonce() -> void:
-	var t := ""
-	match etape:
-		Etape.REJOINDRE:
-			t = "Rejoindre le camp militaire"
-		Etape.CHERCHER:
-			var l: PackedStringArray = []
-			if not batterie:
-				l.append("une batterie, dans une épave sur la route")
-			if not fusible:
-				l.append("un fusible, à l'étage de la maison")
-			t = "Trouver " + " et ".join(l) if l.size() > 0 else "Retourner à la radio du camp"
-		Etape.APPEL:
-			t = "Lancer l'appel"
-		Etape.TENIR:
-			t = "Tenir le camp pendant l'appel"
-		Etape.PARTIR:
-			t = "Rejoindre le ponton"
-	if joueur and joueur.has_method("objectif"):
-		joueur.call("objectif", t)
+func _dialogue(l: Array) -> void:
+	_dits.append_array(l)
 
-func _aller(e: int, vite: float = 0.0) -> void:
-	etape = e
+func _lire(cle: String, apres: Callable = Callable()) -> void:
+	if lecture:
+		return
+	lecture = LectureFeuille.new()
+	add_child(lecture)
+	lecture.fermee.connect(func() -> void:
+		lecture = null
+		if apres.is_valid():
+			apres.call())
+	lecture.ouvrir(Recit.LECTURES[cle][0], Recit.LECTURES[cle][1], joueur)
+
+# ------------------------------------------------------------------ déroulement
+func _aller(i: int, vite: float = 0.0) -> void:
+	# ce que le joueur a déjà (partie reprise de la version 2) n'est pas redemandé
+	while Recit.ETAPES[i]["type"] == "objet" and str(Recit.ETAPES[i]["id"]) in _pris:
+		i += 1
+	var avant: int = e()["ch"]
+	etape = i
 	_t = 0.0
-	_annonce()
-	_soiree(vite)
+	_vague = 0
+	_replique = 0
+	_change = false
+	_absent = false
+	_mieux = 1e9
+	_t_perdu = 0.0
+	_tues_debut = tues
+	var s := e()
+	var type: String = s["type"]
+	if type == "fin":
+		guide.effacer()
+		_terminer()
+		etape_changee.emit(i)
+		return
+	if joueur.get("vivant") != false:
+		_reprise_ici = joueur.global_transform
+	_dits.clear()
+	_dialogue(s.get("dit", []))
+	if joueur.has_method("objectif"):
+		joueur.call("objectif", s["objectif"])
+	for k: String in _quete:
+		if is_instance_valid(_quete[k]):
+			(_quete[k] as ObjetMission).actif = k == id()
+	radio.actif = type == "radio"
+	radio.texte = str(s.get("action", ""))
+	match type:
+		"aller":
+			guide.viser(_but(), false, float(s["r"]))
+		"objet":
+			guide.suivre(_quete.get(id()))
+		"radio":
+			guide.suivre(radio)
+		_:
+			guide.effacer()
+	if type == "combat" and meute and meute.has_method("vague"):
+		meute.call("vague", joueur.global_position, int(s["nombre"]))
+	if int(s["ch"]) != avant or i == 0 or vite > 0.0:
+		guide.chapitre(int(s["ch"]), Recit.CHAPITRES[s["ch"]])
+	match id():
+		"depart":
+			guide.apprendre([["avancer", "Marcher"], ["regarder", "Regarder"], ["courir", "Courir"], ["accroupir", "S'accroupir, faire moins de bruit"]])
+		"mot":
+			guide.apprendre([["interagir", "Ramasser, lire, utiliser"]])
+		"attaque":
+			guide.apprendre([["viser", "Viser"], ["tirer", "Tirer"], ["recharger", "Recharger"], ["crosse", "Coup de crosse"], ["objet_suivant", "Changer d'arme"]])
+		"sentier":
+			guide.apprendre([["lampe", "Allumer la lampe"], ["soigner", "Se soigner"]])
+	if s.has("heure"):
+		_soiree(s["heure"], vite)
 	_enregistrer.call_deferred()
-	etape_changee.emit(e)
+	etape_changee.emit(i)
+
+func _but() -> Vector3:
+	return _pose_de(e()).origin
+
+## Étape réussie : dernières paroles, film s'il y en a un, puis la suite.
+func _reussie() -> void:
+	if _change:
+		return
+	_change = true
+	var s := e()
+	if s.has("cine") and ScenesHistoire.FILMS.has(s["cine"]):
+		await filmer(s["cine"])
+	var suite: Array = s.get("dit_fin", [])
+	_aller(etape + 1)
+	_dits = suite + _dits
+
+func filmer(nom: String) -> void:
+	guide.visible = false
+	_dits.clear()
+	if joueur.has_method("message"):
+		joueur.call("message", "", 0.0)
+	joueur.set("actif", false)
+	film = Cinematique.new()
+	add_child(film)
+	film.evenement.connect(_evenement)
+	film.lancer(monde, joueur, ScenesHistoire.FILMS[nom], "" if nom == "fin" else ScenesHistoire.MUSIQUES.get(nom, ""))
+	await film.finie
+	film = null
+	if nom != "fin":
+		# le bouton qui passe le film ne doit pas faire sauter le joueur
+		while InputMap.has_action("sauter") and (Input.is_action_pressed("sauter") or Input.is_action_pressed("pause")):
+			await get_tree().process_frame
+		await get_tree().process_frame
+		joueur.set("actif", true)
+		guide.visible = true
+	film_fini.emit()
+
+func _evenement(nom: String) -> void:
+	match nom:
+		"radio":
+			radio.allumer()
+		"fusee":
+			_allumer_fusee()
+		"bateau":
+			AccessoiresRecit.bateau(self, _lieu("ponton").origin + Vector3(-27.0, 0.0, 3.5))
+		"elise":
+			var p := _lieu("ponton").origin + Vector3(12.0, 0.0, -2.0)
+			film.montrer({"modele": "Femme", "de": ["sol", p.x, 0.0, p.z], "face": ["ponton", -30.0, 0.0, 3.0]})
+
+func _objet_pris(s: Dictionary) -> void:
+	if str(s["id"]) != id() or _change:
+		return
+	_pris.append(s["id"])
+	if s.has("munitions"):
+		_munitions(s["munitions"])
+	if s["id"] == "bande":
+		AccessoiresRecit.tourner(_quete["bande"])
+	if s.has("lire"):
+		_lire(s["lire"], _reussie)
+	else:
+		_reussie()
 
 func _radio(_j: Node3D) -> void:
-	match etape:
-		Etape.REJOINDRE, Etape.CHERCHER:
-			if batterie and fusible:
-				radio.texte = "Lancer l'appel"
-				_dire("Batterie branchée, fusible en place. Dès l'appel, ils entendront tout.", 5.0)
-				_aller(Etape.APPEL)
-			else:
-				_dire("Plus de batterie, fusible grillé. Il y a une épave sur la route et un tableau électrique dans la maison.", 6.0)
-				_aller(Etape.CHERCHER)
-		Etape.APPEL:
-			radio.actif = false
-			radio.allumer()
-			_vague = 0
-			_replique = 0
-			_tension.play()
-			create_tween().tween_property(_tension, "volume_db", -9.0, 6.0)
-			_aller(Etape.TENIR)
+	if e()["type"] == "radio" and not _change:
+		_reussie()
+
+## Le soir tombe avec la mission : heure visée, durée du passage, pluie.
+func _soiree(h: Array, vite: float) -> void:
+	if monde.has_method("aller_heure"):
+		monde.call("aller_heure", h[0], vite if vite > 0.0 else h[1])
+	if monde.has_method("pluie"):
+		monde.call("pluie", h[2])
+
+## Après une mort : retour au début de l'étape, pas au début de l'île. L'appel est à relancer.
+func _revenir() -> void:
+	if finie():
+		return
+	if meute and "vivants" in meute:
+		for v: Node3D in (meute.get("vivants") as Array).duplicate():
+			if is_instance_valid(v) and (v.has_meta("vague") or _reprise_ici != null and v.global_position.distance_to((_reprise_ici as Transform3D).origin) < 25.0):
+				(meute.get("vivants") as Array).erase(v)
+				v.queue_free()
+		if "_vague_reste" in meute:
+			meute.set("_vague_reste", 0)
+		if "_file" in meute:
+			meute.set("_file", (meute.get("_file") as Array).filter(func(f: Array) -> bool: return f[1] == null))
+	if _reprise_ici != null and joueur.has_method("teleporter"):
+		joueur.call("teleporter", _reprise_ici)
+	if id() == "tenir":
+		radio.eteindre()
+		_tension.stop()
+		_aller(Recit.rang("appel"))
+		_dits = [["Le poste a sauté. Il faut relancer l'appel.", 4.0]]
+	elif e()["type"] == "combat":
+		_aller(etape)
 
 func _process(delta: float) -> void:
-	if joueur == null or etape == Etape.FINI:
+	if joueur == null or finie() or film or _change:
 		return
 	duree += delta
+	var s := e()
+	_t_dit -= delta
+	if _t_dit <= 0.0 and not _dits.is_empty() and joueur.get("vivant") != false:
+		var x: Array = _dits.pop_front()
+		_dire(x[0], x[1])
 	# l'appel n'avance que si le joueur tient vraiment le camp
-	var absent := etape == Etape.TENIR and _loin("camp") > RAYON_CAMP
+	var absent: bool = s["type"] == "tenir" and _loin(_lieu("camp").origin) > Recit.RAYON_CAMP
 	if absent != _absent:
 		_absent = absent
-		if etape == Etape.TENIR:
-			_dire("Le signal faiblit. Revenez au camp." if absent else "Signal rétabli.", 4.0)
+		_dire("Le signal faiblit. Revenez au camp." if absent else "Signal rétabli.", 4.0)
+		if absent:
+			guide.viser(_lieu("camp").origin, false, 8.0)
+		else:
+			guide.effacer()
 	if not absent:
 		_t += delta
 	_verif -= delta
 	if _verif <= 0.0:
-		_verif = 0.5
-		_t_enreg += 0.5
-		if _t_enreg >= 45.0 and _calme():
-			_t_enreg = 0.0
-			_enregistrer()
-		for i: Node in get_tree().get_nodes_in_group("infectes"):
-			if not _suivis.has(i.get_instance_id()) and i.has_signal("tue"):
-				_suivis[i.get_instance_id()] = true
-				i.connect("tue", func(_a: Variant = null, _b: Variant = null) -> void: tues += 1)
-		if etape == Etape.REJOINDRE and _loin("camp") < 14.0:
-			_dire("Personne. Le feu brûle encore.", 4.0)
-			_aller(Etape.CHERCHER)
-			_dire("Examinez la radio du camp.", 5.0)
-		elif etape == Etape.PARTIR and _loin("ponton") < 3.5:
-			_terminer()
-	if etape == Etape.TENIR:
-		if _vague < VAGUES.size() and _t >= float(VAGUES[_vague][0]):
-			if meute and meute.has_method("vague"):
-				meute.call("vague", _lieu("camp").origin, int(VAGUES[_vague][1]))
-			_vague += 1
-		if _replique < REPLIQUES.size() and _t >= float(REPLIQUES[_replique][0]):
-			_dire(REPLIQUES[_replique][1], 6.0)
-			_replique += 1
-		if _t >= DUREE_APPEL:
-			_allumer_fusee()
-			create_tween().tween_property(_tension, "volume_db", -20.0, 8.0)
-			_dire("Une fusée rouge sur le lac. Courez.", 5.0)
-			_aller(Etape.PARTIR)
-	if _fusee:
-		(_fusee.get_child(0) as OmniLight3D).light_energy = 9.0 + 2.0 * sin(_t * 23.0) + 1.5 * sin(_t * 41.0)
+		_verif = 0.25
+		_controler(s)
+	if s["type"] == "tenir":
+		_tenir()
 
-## Aucun infecté debout à moins de 25 m : on n'enregistre pas une situation perdue.
-func _calme() -> bool:
+func _controler(s: Dictionary) -> void:
+	_t_enreg += 0.25
+	if _t_enreg >= 45.0 and _calme():
+		_t_enreg = 0.0
+		_enregistrer()
 	for i: Node in get_tree().get_nodes_in_group("infectes"):
-		if i is Node3D and (i as Node3D).global_position.distance_to(joueur.global_position) < 25.0:
+		if not _suivis.has(i.get_instance_id()) and i.has_signal("tue"):
+			_suivis[i.get_instance_id()] = true
+			i.connect("tue", func(_a: Variant = null, _b: Variant = null) -> void: tues += 1)
+	if joueur.get("vivant") == false:
+		return
+	var p := joueur.global_position
+	for r: Array in Recit.REMARQUES:
+		var nom := "r_" + str(r[0])
+		if not nom in _pris and etape >= Recit.rang(r[4]) and etape <= Recit.rang(r[5]) and Vector2(p.x - r[1], p.z - r[2]).length() < r[3]:
+			_pris.append(nom)
+			_dialogue([[r[6], 5.0]])
+	match s["type"]:
+		"aller":
+			if _loin(_but()) < float(s["r"]) and (not s.has("cine") or _calme(12.0) or _loin(_but()) < float(s["r"]) * 0.4):
+				_reussie()
+				return
+		"combat":
+			if tues - _tues_debut >= int(s["nombre"]) or _t >= float(s["duree"]) or _loin(_but()) > float(s["fuite"]):
+				_reussie()
+				return
+	# sans progrès pendant une minute, on redit où aller
+	if s["type"] in ["tenir", "combat"]:
+		return
+	var d := guide.reste()
+	if d < _mieux - 4.0:
+		_mieux = d
+		_t_perdu = 0.0
+	else:
+		_t_perdu += 0.25
+	if _t_perdu >= 60.0 and _dits.is_empty():
+		_t_perdu = 0.0
+		_mieux = d
+		guide.insister()
+		_dire(s.get("rappel", s["objectif"]), 7.0)
+
+func _tenir() -> void:
+	if _t > 0.0 and not _tension.playing:
+		_tension.volume_db = -40.0
+		_tension.play()
+		create_tween().tween_property(_tension, "volume_db", -9.0, 6.0)
+	guide.jauge("Appel en cours", _t / Recit.DUREE_APPEL)
+	if _vague < Recit.VAGUES.size() and _t >= float(Recit.VAGUES[_vague][0]):
+		if meute and meute.has_method("vague"):
+			meute.call("vague", _lieu("camp").origin, int(Recit.VAGUES[_vague][1]))
+		_vague += 1
+	if _replique < Recit.REPLIQUES.size() and _t >= float(Recit.REPLIQUES[_replique][0]):
+		_dire(Recit.REPLIQUES[_replique][1], 6.0)
+		_replique += 1
+	if _t >= Recit.DUREE_APPEL and joueur.get("vivant") != false:
+		guide.jauge("", 0.0)
+		create_tween().tween_property(_tension, "volume_db", -20.0, 8.0)
+		_change = true
+		await filmer("fusee")
+		_aller(etape + 1)
+
+## Aucun infecté debout près du joueur : on n'enregistre pas, et on ne filme pas, une situation perdue.
+func _calme(r: float = 25.0) -> bool:
+	for i: Node in get_tree().get_nodes_in_group("infectes"):
+		if i is Node3D and (i as Node3D).global_position.distance_to(joueur.global_position) < r and not ("etat" in i and i.has_method("nom_etat") and str(i.call("nom_etat")) == "mort"):
 			return false
 	return true
 
-func _loin(n: String) -> float:
-	var a := _lieu(n).origin - joueur.global_position
+func _loin(p: Vector3) -> float:
+	var a := p - joueur.global_position
 	return Vector2(a.x, a.z).length() + maxf(absf(a.y) - 4.0, 0.0)
 
-## Fusée de détresse au bout du ponton : lumière, étincelles, fumée rouge haute visible de loin.
 func _allumer_fusee() -> void:
-	_fusee = Node3D.new()
+	if _fusee:
+		return
+	_fusee = FuseeDetresse.creer()
 	_mettre(_fusee, _lieu("ponton"), Vector3(0, 0.1, -0.6))
-	var l := OmniLight3D.new()
-	l.light_color = Color(1.0, 0.13, 0.06)
-	l.omni_range = 26.0
-	l.shadow_enabled = true
-	l.light_volumetric_fog_energy = 4.0
-	l.position.y = 0.35
-	_fusee.add_child(l)
-	for fumee: bool in [true, false]:
-		var p := GPUParticles3D.new()
-		p.amount = 70 if fumee else 60
-		p.lifetime = 11.0 if fumee else 0.5
-		p.visibility_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 50, 40))
-		var m := ParticleProcessMaterial.new()
-		m.direction = Vector3.UP
-		m.spread = 7.0 if fumee else 32.0
-		m.initial_velocity_min = 1.8 if fumee else 2.0
-		m.initial_velocity_max = 2.6 if fumee else 4.5
-		m.gravity = Vector3(0.12, 0.05, 0.04) if fumee else Vector3(0, -6, 0)
-		m.scale_min = 0.6 if fumee else 0.5
-		m.scale_max = 1.1 if fumee else 1.0
-		var q := QuadMesh.new()
-		var s := StandardMaterial3D.new()
-		s.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		s.vertex_color_use_as_albedo = true
-		var deg := GradientTexture2D.new()
-		deg.fill = GradientTexture2D.FILL_RADIAL
-		deg.fill_from = Vector2(0.5, 0.5)
-		deg.fill_to = Vector2(0.5, 0.0)
-		var g := Gradient.new()
-		g.set_color(0, Color(1, 1, 1, 0.5 if fumee else 1.0))
-		g.set_color(1, Color(1, 1, 1, 0))
-		deg.gradient = g
-		s.albedo_texture = deg
-		var teinte := Gradient.new()
-		if fumee:
-			q.size = Vector2(1, 1)
-			var c := Curve.new()
-			c.max_value = 6.0
-			c.add_point(Vector2(0, 0.4))
-			c.add_point(Vector2(1, 5.5))
-			var ct := CurveTexture.new()
-			ct.curve = c
-			m.scale_curve = ct
-			teinte.set_color(0, Color(0.75, 0.12, 0.08, 0.55))
-			teinte.set_color(1, Color(0.4, 0.2, 0.18, 0.0))
-			s.proximity_fade_enabled = true
-		else:
-			q.size = Vector2(0.025, 0.025)
-			s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			s.emission_enabled = true
-			s.emission = Color(1, 0.35, 0.15)
-			s.emission_energy_multiplier = 6.0
-			teinte.set_color(0, Color(1, 0.6, 0.4, 1))
-			teinte.set_color(1, Color(1, 0.1, 0.05, 0))
-		var tt := GradientTexture1D.new()
-		tt.gradient = teinte
-		m.color_ramp = tt
-		q.material = s
-		p.process_material = m
-		p.draw_pass_1 = q
-		p.position.y = 0.3
-		_fusee.add_child(p)
 
 func _terminer() -> void:
-	_aller(Etape.FINI)
 	Sauvegarde.effacer()
-	if "actif" in joueur:
-		joueur.set("actif", false)
-	_filmer_fin()
 	_tension.stop()
 	var th := AudioStreamPlayer.new()
-	th.stream = load("res://sons/histoire/theme_fin.ogg")
+	th.stream = load(ScenesHistoire.FIN)
 	th.volume_db = -5.0
 	add_child(th)
 	th.play()
@@ -399,7 +498,6 @@ func _terminer() -> void:
 	var fond := ColorRect.new()
 	fond.color = Color(0.015, 0.018, 0.018)
 	fond.set_anchors_preset(Control.PRESET_FULL_RECT)
-	fond.modulate.a = 0.0
 	_fin.add_child(fond)
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_CENTER)
@@ -409,7 +507,7 @@ func _terminer() -> void:
 	fond.add_child(v)
 	@warning_ignore("integer_division")
 	var minutes := int(duree) / 60
-	for l: Array in [["Dernier signal", 52, Color(0.88, 0.84, 0.76)], ["Le Vigilant vous a vu. Vauclair reste derrière vous.", 22, Color(0.62, 0.6, 0.55)], ["%d min %02d s     %d infectés abattus     %d mort%s" % [minutes, int(duree) % 60, tues, morts, "s" if morts > 1 else ""], 20, Color(0.5, 0.5, 0.46)]]:
+	for l: Array in [["Dernier signal", 52, Color(0.88, 0.84, 0.76)], ["Onze réponses. Élise n'a pas répondu.", 22, Color(0.62, 0.6, 0.55)], ["%d min %02d s     %d infectés abattus     %d mort%s" % [minutes, int(duree) % 60, tues, morts, "s" if morts > 1 else ""], 20, Color(0.5, 0.5, 0.46)]]:
 		var e := Label.new()
 		e.text = l[0]
 		e.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -432,31 +530,10 @@ func _terminer() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	r.disabled = true
 	q.disabled = true
+	v.modulate.a = 0.0
 	var f := create_tween()
-	f.tween_interval(3.5)
-	f.tween_property(fond, "modulate:a", 1.0, 2.5)
+	f.tween_property(v, "modulate:a", 1.0, 1.5)
 	f.tween_callback(func() -> void:
 		r.disabled = false
 		q.disabled = false
 		r.grab_focus())
-
-## Dernier plan : le ponton, la fusée rouge et le lac, caméra qui recule lentement.
-func _filmer_fin() -> void:
-	var p := _lieu("ponton").origin
-	var terre := _lieu("camp").origin - p
-	terre.y = 0.0
-	terre = terre.normalized()
-	var cote := terre.cross(Vector3.UP)
-	_cam_fin = Camera3D.new()
-	_cam_fin.fov = 46.0
-	_cam_fin.far = 1500.0
-	add_child(_cam_fin)
-	_cam_fin.make_current()
-	var a := p + terre * 7.0 + cote * 3.0
-	var b := p + terre * 11.0 + cote * 4.0
-	var placer := func(k: float) -> void:
-		var o: Vector3 = a.lerp(b, k)
-		o.y = maxf(float(monde.call("hauteur", o.x, o.z)), 0.0) + 2.2 + k * 0.8
-		_cam_fin.look_at_from_position(o, p - terre * 20.0 + Vector3.UP * 2.5)
-	placer.call(0.0)
-	create_tween().tween_method(placer, 0.0, 1.0, 7.0)
