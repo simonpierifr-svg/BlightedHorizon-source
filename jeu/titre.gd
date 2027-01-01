@@ -2,7 +2,8 @@ class_name EcranTitre
 extends Node3D
 ## Écran titre posé sur la vraie île : caméra lente au ponton, Jouer / Réglages / Quitter, à la manette ou à la souris.
 
-signal jouer
+## reprise : continuer la partie enregistrée
+signal jouer(reprise: bool)
 var monde: Node3D
 var joueur: Node3D
 var _cam: Camera3D
@@ -54,7 +55,11 @@ func lancer(m: Node3D, j: Node3D) -> void:
 	var e := Control.new()
 	e.custom_minimum_size = Vector2(0, 44)
 	v.add_child(e)
-	_bouton(v, "Jouer", _partir)
+	if Sauvegarde.existe():
+		_bouton(v, "Continuer", _partir.bind(true))
+		_bouton(v, "Nouvelle partie", _partir.bind(false))
+	else:
+		_bouton(v, "Jouer", _partir.bind(false))
 	_bouton(v, "Réglages", _ouvrir_reglages)
 	_bouton(v, "Quitter", func() -> void: get_tree().quit())
 	for i in _boutons.size():
@@ -117,7 +122,7 @@ func _process(delta: float) -> void:
 		_reglages = false
 		_calque.visible = true
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		_boutons[1].grab_focus()
+		_boutons[_boutons.size() - 2].grab_focus()
 
 func _ouvrir_reglages() -> void:
 	var i: Variant = joueur.get("interface") if joueur else null
@@ -126,7 +131,7 @@ func _ouvrir_reglages() -> void:
 		_reglages = true
 		_calque.visible = false
 
-func _partir() -> void:
+func _partir(reprise: bool = false) -> void:
 	if _parti:
 		return
 	_parti = true
@@ -139,5 +144,5 @@ func _partir() -> void:
 	f.tween_property(_musique, "volume_db", -50.0, 0.9)
 	await f.finished
 	_cam.current = false
-	jouer.emit()
+	jouer.emit(reprise)
 	queue_free()

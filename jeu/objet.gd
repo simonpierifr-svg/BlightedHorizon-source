@@ -6,6 +6,8 @@ signal utilise(joueur: Node3D)
 var texte: String = ""
 var actif: bool = true
 var a_prendre: bool = true
+## vide, ou fonction(joueur) -> bool : false laisse l'objet en place
+var accepter: Callable
 
 static func creer(modele: String, texte_: String, taille: Vector3, prendre: bool = true, echelle: float = 1.0) -> ObjetMission:
 	var o := ObjetMission.new()
@@ -31,6 +33,8 @@ func texte_action() -> String:
 
 func interagir(joueur: Node3D) -> void:
 	if not actif:
+		return
+	if accepter.is_valid() and not accepter.call(joueur):
 		return
 	if a_prendre:
 		actif = false

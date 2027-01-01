@@ -58,28 +58,37 @@ func _ready() -> void:
 static var _intro_vue: bool = false
 
 func _mission() -> void:
+	var reprise: Dictionary = {}
 	if not _intro_vue:
 		_intro_vue = true
 		if joueur and not _args.has("sans-titre"):
 			var titre := EcranTitre.new()
 			add_child(titre)
 			titre.lancer(monde, joueur)
-			await titre.jouer
-		var intro := IntroFilmee.new()
-		add_child(intro)
-		intro.lancer(monde)
-		await intro.finie
+			if await titre.jouer:
+				reprise = Sauvegarde.lire()
+		if reprise.is_empty():
+			var intro := IntroFilmee.new()
+			add_child(intro)
+			intro.lancer(monde)
+			await intro.finie
 	# le bouton qui passe l'intro ne doit pas faire sauter le joueur
 	while Input.is_action_pressed("sauter") or Input.is_action_pressed("interagir"):
 		await get_tree().process_frame
 	await get_tree().physics_frame
+	if not reprise.is_empty() and joueur.has_method("restaurer"):
+		joueur.call("restaurer", reprise.get("joueur", {}))
 	_lacher_meute()
+	var fl := Fluidite.new()
+	fl.name = "Fluidite"
+	fl.joueur = joueur
+	add_child(fl)
 	if "actif" in joueur:
 		joueur.set("actif", true)
 	var m := Mission.new()
 	m.name = "Mission"
 	add_child(m)
-	m.lancer(monde, joueur, meute)
+	m.lancer(monde, joueur, meute, reprise.get("mission", {}))
 
 func _lacher_meute() -> void:
 	if monde == null or _args.has("sans-infectes") or not ResourceLoader.exists("res://infectes/meute.gd"):

@@ -35,8 +35,13 @@ var _verif: float = 0.0
 var _fin: CanvasLayer
 var _absent: bool = false
 var _cam_fin: Camera3D
+var _pris: Array = []
+var _reprise: Dictionary = {}
+var _t_enreg: float = 0.0
 
-func lancer(monde_: Node3D, joueur_: Node3D, meute_: Node) -> void:
+func lancer(monde_: Node3D, joueur_: Node3D, meute_: Node, reprise: Dictionary = {}) -> void:
+	_reprise = reprise
+	_pris = (reprise.get("pris", []) as Array).duplicate()
 	monde = monde_
 	joueur = joueur_
 	meute = meute_
@@ -47,8 +52,62 @@ func lancer(monde_: Node3D, joueur_: Node3D, meute_: Node) -> void:
 	_tension.stream = load("res://sons/music/Tension.ogg")
 	_tension.volume_db = -40.0
 	add_child(_tension)
-	_dire("Trois jours sans message. Le camp avait une radio.", 6.0)
-	_annonce()
+	if _reprise.is_empty():
+		_dire("Trois jours sans message. Le camp avait une radio.", 6.0)
+		_annonce()
+	else:
+		_restaurer()
+
+## Étape enregistrée : tenir le camp reprend à « lancer l'appel ».
+func etat() -> Dictionary:
+	return {"etape": mini(etape, Etape.APPEL) if etape <= Etape.TENIR else Etape.PARTIR, "batterie": batterie, "fusible": fusible, "tues": tues, "morts": morts, "duree": duree, "pris": _pris.duplicate()}
+
+func _restaurer() -> void:
+	batterie = bool(_reprise.get("batterie", false))
+	fusible = bool(_reprise.get("fusible", false))
+	tues = int(_reprise.get("tues", 0))
+	morts = int(_reprise.get("morts", 0))
+	duree = float(_reprise.get("duree", 0.0))
+	var e := clampi(int(_reprise.get("etape", 0)), 0, Etape.PARTIR)
+	if e == Etape.TENIR:
+		e = Etape.APPEL
+	if e == Etape.APPEL:
+		radio.texte = "Lancer l'appel"
+	elif e == Etape.PARTIR:
+		radio.actif = false
+		radio.allumer()
+		_allumer_fusee()
+	_dire("Partie reprise.", 3.0)
+	_aller(e, 0.5)
+
+func _enregistrer() -> void:
+	if etape == Etape.FINI or etape == Etape.TENIR or not joueur.has_method("etat") or joueur.get("vivant") == false:
+		return
+	Sauvegarde.ecrire({"mission": etat(), "joueur": joueur.call("etat")})
+
+## Pose un objet à ramasser une seule fois par partie, identifié par son nom.
+func _ramassable(id: String, o: ObjetMission, t: Transform3D, d: Vector3) -> void:
+	if id in _pris:
+		o.free()
+		return
+	o.utilise.connect(func(_j: Node3D) -> void:
+		_pris.append(id)
+		_enregistrer.call_deferred())
+	_mettre(o, t, d, true)
+
+## Le soir tombe avec la mission : heure visée et durée du passage, pluie pendant l'appel.
+const SOIREE: Dictionary = {Etape.REJOINDRE: [19.0, 1.0, 0.0], Etape.CHERCHER: [20.3, 240.0, 0.0], Etape.APPEL: [21.0, 60.0, 0.0], Etape.TENIR: [22.6, 75.0, 0.7], Etape.PARTIR: [23.0, 40.0, 0.25]}
+
+func _soiree(vite: float) -> void:
+	if monde == null or not SOIREE.has(etape):
+		return
+	var s: Array = SOIREE[etape]
+	if monde.has_method("aller_heure"):
+		monde.call("aller_heure", s[0], vite if vite > 0.0 else s[1])
+	if monde.has_method("pluie"):
+		var de := float(monde.get("pluie_actuelle")) if "pluie_actuelle" in monde else 0.0
+		if not is_equal_approx(de, s[2]):
+			create_tween().tween_method(func(v: float) -> void: monde.call("pluie", v), de, float(s[2]), vite if vite > 0.0 else 18.0)
 
 func _lieu(n: String) -> Transform3D:
 	return monde.call("lieu", n) as Transform3D
@@ -73,13 +132,13 @@ func _poser() -> void:
 		batterie = true
 		_dire("Batterie chargée. Elle tiendra une heure, pas plus.", 4.0)
 		_annonce())
-	_mettre(b, _lieu("route"), Vector3(0, 0, 0), true)
+	_ramassable("batterie", b, _lieu("route"), Vector3.ZERO)
 	var f := ObjetMission.creer("bh_fusible", "Prendre le fusible", Vector3(0.1, 0.05, 0.05))
 	f.utilise.connect(func(_j: Node3D) -> void:
 		fusible = true
 		_dire("Un fusible intact. Le tableau de l'étage servait encore.", 4.0)
 		_annonce())
-	_mettre(f, _lieu("maison_etage"), Vector3(0, 0, 0), true)
+	_ramassable("fusible", f, _lieu("maison_etage"), Vector3.ZERO)
 	for l: Array in [["camp", Vector3(1.6, 0, 1.2), "fusil_assaut", 60], ["maison", Vector3(0.8, 0, 0.6), "fusil_pompe", 12], ["route", Vector3(1.3, 0, 1.0), "pistolet", 30], ["ponton", Vector3(0.5, 0, 0.8), "fusil_assaut", 30]]:
 		var arme: String = l[2]
 		var n: int = l[3]
@@ -88,13 +147,32 @@ func _poser() -> void:
 			if j.has_method("ajouter_munitions"):
 				j.call("ajouter_munitions", arme, n)
 			_dire("+%d cartouches, %s" % [n, arme.replace("fusil_assaut", "fusil d'assaut").replace("fusil_pompe", "fusil de chasse")], 2.5))
-		_mettre(m, _lieu(l[0]), l[1], true)
+		_ramassable("munitions_%s" % l[0], m, _lieu(l[0]), l[1])
 	for l: Array in [["camp", Vector3(-1.5, 0, 1.4)], ["maison_etage", Vector3(0.9, 0, 0.5)]]:
 		var s := ObjetMission.creer("medical_box", "Se soigner", Vector3(0.52, 0.2, 0.36))
 		s.utilise.connect(func(j: Node3D) -> void:
 			if j.has_method("soigner"):
 				j.call("soigner", 60.0))
-		_mettre(s, _lieu(l[0]), l[1], true)
+		_ramassable("trousse_%s" % l[0], s, _lieu(l[0]), l[1])
+	_butin()
+
+## Matériaux à ramasser, si le joueur a un sac : [lieu, décalage, modèle, objet, nombre, nom, taille, échelle]
+const BUTIN: Array = []
+
+func _butin() -> void:
+	if not joueur.has_method("ajouter_objet"):
+		return
+	for i in BUTIN.size():
+		var l: Array = BUTIN[i]
+		var o := ObjetMission.creer(l[2], "Prendre : " + str(l[5]), l[6], true, l[7])
+		var id: String = l[3]
+		var n: int = l[4]
+		var nom: String = l[5]
+		o.accepter = func(j: Node3D) -> bool:
+			var k := int(j.call("ajouter_objet", id, n))
+			_dire("+%d %s" % [k, nom.to_lower()] if k > 0 else "Le sac est plein.", 2.5)
+			return k > 0
+		_ramassable("butin_%d" % i, o, _lieu(l[0]), l[1])
 
 func _dire(t: String, d: float) -> void:
 	if joueur and joueur.has_method("message"):
@@ -121,10 +199,12 @@ func _annonce() -> void:
 	if joueur and joueur.has_method("objectif"):
 		joueur.call("objectif", t)
 
-func _aller(e: int) -> void:
+func _aller(e: int, vite: float = 0.0) -> void:
 	etape = e
 	_t = 0.0
 	_annonce()
+	_soiree(vite)
+	_enregistrer.call_deferred()
 	etape_changee.emit(e)
 
 func _radio(_j: Node3D) -> void:
@@ -161,6 +241,10 @@ func _process(delta: float) -> void:
 	_verif -= delta
 	if _verif <= 0.0:
 		_verif = 0.5
+		_t_enreg += 0.5
+		if _t_enreg >= 45.0 and _calme():
+			_t_enreg = 0.0
+			_enregistrer()
 		for i: Node in get_tree().get_nodes_in_group("infectes"):
 			if not _suivis.has(i.get_instance_id()) and i.has_signal("tue"):
 				_suivis[i.get_instance_id()] = true
@@ -186,6 +270,13 @@ func _process(delta: float) -> void:
 			_aller(Etape.PARTIR)
 	if _fusee:
 		(_fusee.get_child(0) as OmniLight3D).light_energy = 9.0 + 2.0 * sin(_t * 23.0) + 1.5 * sin(_t * 41.0)
+
+## Aucun infecté debout à moins de 25 m : on n'enregistre pas une situation perdue.
+func _calme() -> bool:
+	for i: Node in get_tree().get_nodes_in_group("infectes"):
+		if i is Node3D and (i as Node3D).global_position.distance_to(joueur.global_position) < 25.0:
+			return false
+	return true
 
 func _loin(n: String) -> float:
 	var a := _lieu(n).origin - joueur.global_position
@@ -261,6 +352,7 @@ func _allumer_fusee() -> void:
 
 func _terminer() -> void:
 	_aller(Etape.FINI)
+	Sauvegarde.effacer()
 	if "actif" in joueur:
 		joueur.set("actif", false)
 	_filmer_fin()
