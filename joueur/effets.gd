@@ -93,7 +93,7 @@ func _lance(genre: String, p: Vector3, n: Vector3, c := Color.WHITE, part := 1.0
 	var e := _prend(genre); e.global_transform = Transform3D(_vers(n), p); (e.process_material as ParticleProcessMaterial).color = c; e.amount_ratio = clampf(part, 0.05, 1.0); e.restart()
 
 func impact(p: Vector3, n: Vector3, matiere: String, corps: Node3D, leger := false) -> void:
-	var r: Dictionary = MATIERES.get(matiere, MATIERES["terre"])
+	var r: Dictionary = MATIERES.get({"verre": "pierre", "tuile": "pierre", "beton": "pierre", "plastique": "bois", "carton": "terre", "tissu": "terre", "sable": "terre"}.get(matiere, matiere), MATIERES["terre"])
 	_lance("poussiere", p + n * 0.03, n, Color(r.c, 0.55 if leger else 0.8), 0.5 if leger else 1.0)
 	if not leger or randf() < 0.35: _lance("eclats", p + n * 0.02, n, r.eclat, float(r.n) / 20.0)
 	if r.etincelles > 0: _lance("etincelles", p + n * 0.01, n, Color(1.0, 0.75, 0.4), float(r.etincelles) / 22.0)

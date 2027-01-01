@@ -6,7 +6,7 @@ uniform sampler2D nor : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D orm : filter_linear_mipmap, hint_default_white;
 uniform vec4 teinte : source_color = vec4(1.);
 uniform float hauteur = 12.; uniform float souplesse = .35; uniform float mousse = .5; uniform float rugueux = .8; uniform float pied = 1.;
-uniform bool a_orm = false;
+uniform bool a_orm = false; uniform vec2 garder = vec2(-100., 1000.);          // hauteurs visibles : souche ou fût abattu
 varying float pr; varying vec3 pm; varying vec3 nm; varying float bas;
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz; pr = presence(o); bas = VERTEX.y * length(MODEL_MATRIX[1].xyz);
@@ -16,6 +16,7 @@ void vertex() {
 	if (pr == 0. || (ombre_seule && abs(pr) < .5)) VERTEX = vec3(0.);
 }
 void fragment() {
+	if (bas < garder.x || bas > garder.y) discard;
 	if (!ombre_seule && absent(pr, FRAGCOORD.xy)) discard;
 	vec3 c = texture(tex, UV).rgb * teinte.rgb; float g = bruit(pm.xz * 3. + pm.y * 2.) * .6 + bruit(pm.xz * 11. + pm.y * 9.) * .4;
 	float m = mousse * smoothstep(.45, .72, g * .55 + max(nm.y, 0.) * .5 + max(-nm.z, 0.) * .16 + (1. - smoothstep(0., 1.6, bas)) * .3 * pied);

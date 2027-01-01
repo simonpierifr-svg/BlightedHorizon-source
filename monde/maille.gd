@@ -10,9 +10,18 @@ func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, ua := Vector2.ZERO, ub
 	if r2.r < 0.0: r2 = r
 	C.append_array([r, r2, r2, r]); I.append_array([i, i + 1, i + 2, i, i + 2, i + 3])
 
+## pièces cassables : [premier sommet, nombre, transformation, taille, groupe]. couper = longueur maximale d'un tronçon (0 = ne rien noter)
+var couper := 0.0; var pieces := []; var _groupe := 0
+
 ## poutre : l'axe le plus long suit le fil du bois
 func boite(t: Transform3D, s: Vector3) -> void:
 	var ax := s.max_axis_index(); var du := al.randf() * 1.6; var dv := al.randf() * 2.0
+	if couper <= 0.0: _bloc(t, s, ax, du, dv); return
+	_groupe += 1; var n := maxi(1, ceili(s[ax] / couper)); var l := s; l[ax] = s[ax] / n
+	for i in n:
+		var v := Vector3.ZERO; v[ax] = (i + 0.5) * l[ax] - s[ax] * 0.5; var v0 := P.size(); var tt := t * Transform3D(Basis(), v); _bloc(tt, l, ax, du, dv + v[ax]); pieces.append([v0, P.size() - v0, tt, l, _groupe])
+
+func _bloc(t: Transform3D, s: Vector3, ax: int, du: float, dv: float) -> void:
 	for f in 6:
 		var n := Vector3.ZERO; n[f / 2] = 1.0 if f % 2 == 0 else -1.0; var q := Vector3.ZERO; var w := Vector3.ZERO
 		var ia := (f / 2 + 1) % 3; var ib := (f / 2 + 2) % 3; q[ia] = 1.0; w[ib] = 1.0
@@ -28,3 +37,10 @@ func poutre(a: Vector3, b: Vector3, l: float, h: float) -> void:
 func maillage(mat: Material) -> ArrayMesh:
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_COLOR] = C; a[Mesh.ARRAY_INDEX] = I
 	var s := SurfaceTool.new(); s.create_from_arrays(a); s.generate_tangents(); var m := s.commit(); m.surface_set_material(0, mat); return m
+
+## sans tangentes (matériaux projetés selon les axes) : bien plus rapide à refaire en jeu
+func brut(mat: Material) -> ArrayMesh:
+	var m := ArrayMesh.new()
+	if P.is_empty(): return m
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_COLOR] = C; a[Mesh.ARRAY_INDEX] = I
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); m.surface_set_material(0, mat); return m

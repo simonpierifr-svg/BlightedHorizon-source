@@ -40,6 +40,9 @@ func _exploser() -> void:
 	var parent := get_parent() as Node3D
 	Effets.explosion(parent, p, 3.6)
 	Effets.feu(parent, p, 1.3, 7.0)
+	if Casse.moi:
+		Casse.moi.souffle(p + Vector3.UP * 0.5, 6.0, 900.0)
+		CasseObjets.eclats(self)
 	hide()
 	collision_layer = 0
 	get_tree().call_group("infectes", "entendre", p, 90.0)

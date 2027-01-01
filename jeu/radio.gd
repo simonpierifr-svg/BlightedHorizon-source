@@ -109,11 +109,18 @@ func _monter() -> void:
 	_souffle = AudioStreamPlayer3D.new()
 	_souffle.unit_size = 4.0
 	_souffle.max_distance = 45.0
-	_souffle.stream = _gresillement()
+	_souffle.stream = souffle()
 	add_child(_souffle)
 
 ## Souffle radio fabriqué par le code : bruit filtré, porteuse et craquements.
-func _gresillement() -> AudioStreamWAV:
+static var _bande_souffle: AudioStreamWAV
+
+static func souffle() -> AudioStreamWAV:
+	if _bande_souffle == null:
+		_bande_souffle = _gresillement()
+	return _bande_souffle
+
+static func _gresillement() -> AudioStreamWAV:
 	var h := RandomNumberGenerator.new()
 	h.seed = 7
 	var n := 22050 * 4
@@ -143,6 +150,12 @@ func allumer() -> void:
 	_cadran.emission = Color(1.0, 0.6, 0.22)
 	_cadran.emission_energy_multiplier = 2.2
 	_souffle.play()
+
+func eteindre() -> void:
+	allumee = false
+	_cadran.emission_enabled = false
+	_lampe.light_energy = 0.0
+	_souffle.stop()
 
 func _process(_d: float) -> void:
 	if allumee:

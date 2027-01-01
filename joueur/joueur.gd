@@ -17,7 +17,7 @@ const HAUT_DEBOUT := 1.78
 const HAUT_ACCROUPI := 1.12
 const HAUT_MARCHE := 0.38          ## hauteur de marche franchie sans sauter
 const PORTEE_ACTION := 2.5
-const COUCHES_TIR := 1 | 4 | 8 | 16
+const COUCHES_TIR := 1 | 4 | 8 | 16 | 512 | 1024          # dont bois, tuiles, fenêtres (512) et débris (1024)
 
 @export var champ := 66.0                    ## champ vertical de la caméra, en degrés
 @export var reapparition_auto := true

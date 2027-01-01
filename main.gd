@@ -30,6 +30,7 @@ func _ready() -> void:
 	print("BH monde pret en ", Time.get_ticks_msec() - t, " ms")
 	if monde and monde.has_method("lieu"):
 		FutExplosif.armer(monde)
+		Casse.armer(monde)
 		FutExplosif.Effets.prechauffer(monde)   # évite l'à-coup de la première flamme
 	joueur = _piece("res://joueur/joueur.tscn")
 	if joueur:

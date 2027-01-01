@@ -15,6 +15,7 @@ var matiere: ShaderMaterial; var couche := 1
 var impacts := {}          ## zone -> Array de [u, y, face, rayon]
 var zones := {}            ## zone abîmée -> [enduit, pierres]
 var _fond: MeshInstance3D
+var _gardees := {}
 var _formes := {}          ## zone -> propriétaires de formes
 var _sales := {}; var _fond_sale := false; var _appui_sale := false; var retirees := 0
 
@@ -41,7 +42,8 @@ func _niveaux(a: float, b: float, pas: float, trous: Array, q: int) -> PackedFlo
 		for v: float in [t[q], t[q + 1]]:
 			if v > a + 0.02 and v < b - 0.02 and not r.any(func(x: float) -> bool: return absf(x - v) < 0.004): r.append(v)
 	var fixes := r.duplicate(); var v := a + pas
-	while v < b: if not fixes.any(func(x: float) -> bool: return absf(x - v) < pas * 0.42): r.append(v)
+	while v < b:
+		if not fixes.any(func(x: float) -> bool: return absf(x - v) < pas * 0.42): r.append(v)
 		v += pas
 	r.sort(); return PackedFloat32Array(r)
 
@@ -87,23 +89,26 @@ func _entamer(i: int, j: int, k: int, degats: float, elan: Vector3) -> void:
 
 func souffle(p: Vector3, rayon: float, force: float) -> void:          # p : repère du parent
 	var q := Vector2(p.x, p.z) - o; var u := q.dot(d); var z := -q.dot(n); var pres := 0 if z < ep * 0.5 else 1; var dz := maxf(0.0, maxf(-z, z - ep)); if dz > rayon: return
-	var sens := Vector3(-n.x, 0, -n.y) * (1.0 if pres == 0 else -1.0); _ecailler(u, p.y, pres, (rayon - dz) * 0.72); _ecailler(u, p.y, 1 - pres, (rayon - dz) * 0.45)
+	var sens := Vector3(-n.x, 0, -n.y) * (1.0 if pres == 0 else -1.0); _ecailler(u, p.y, pres, (rayon - dz) * 0.48); _ecailler(u, p.y, 1 - pres, (rayon - dz) * 0.3)
 	for j in nr: for i in nc:
 		if etat[j * nc + i] == 0: continue
 		var dd := Vector3((us[i] + us[i + 1]) * 0.5 - u, (vs[j] + vs[j + 1]) * 0.5 - p.y, dz).length(); if dd > rayon: continue
-		var g := force * pow(1.0 - dd / rayon, 1.5) * lerpf(0.75, 1.25, _h(i, j, 5)); var tient := bit(i, j, pres); var elan := (centre(i, j) - p).normalized() * (2.0 + 6.0 * (1.0 - dd / rayon)) + sens * 1.5
+		var g := force * pow(1.0 - dd / rayon, 2.6) * lerpf(0.75, 1.25, _h(i, j, 5)); var tient := bit(i, j, pres); var elan := (centre(i, j) - p).normalized() * (2.0 + 6.0 * (1.0 - dd / rayon)) + sens * 1.5
 		_entamer(i, j, pres, g, elan); _entamer(i, j, 1 - pres, g * (0.5 if tient else 1.0), elan)
 
 func retirer(i: int, j: int, k: int, elan := Vector3.ZERO, muet := false) -> void:
 	if not bit(i, j, k): return
-	etat[j * nc + i] &= ~(1 << k); retirees += 1; _ecailler((us[i] + us[i + 1]) * 0.5, (vs[j] + vs[j + 1]) * 0.5, k, 0.245)
+	etat[j * nc + i] &= ~(1 << k); retirees += 1; _ecailler((us[i] + us[i + 1]) * 0.5, (vs[j] + vs[j + 1]) * 0.5, k, 0.245, false)
 	for w: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]: if la0(i + w.x, j + w.y): _salir(zone(i + w.x, j + w.y))
 	if etat[j * nc + i] == 0: _appui_sale = true
 	if muet or casse == null: return
-	var libre := not bit(i, j, 1 - k); var vers := Vector3(n.x, 0, n.y) * (1.0 if k == 0 else -1.0)
+	casse.differer(_lancer.bind(i, j, k, elan, not bit(i, j, 1 - k)))
+
+func _lancer(i: int, j: int, k: int, elan: Vector3, libre: bool) -> void:
+	var vers := Vector3(n.x, 0, n.y) * (1.0 if k == 0 else -1.0)
 	var v := elan if libre else vers * elan.length() * 0.45 + elan * 0.1; var m := MondeMaille.new(); var c := centre(i, j, k); var h := hauts(i, j); _pierre(m, i, j, k, h, 63, c)
 	var g := (get_parent() as Node3D).global_transform
-	casse.debris(m.maillage(casse.mat_pierre), g * Transform3D(Basis(), c + vers * 0.02), g.basis * v, (us[i + 1] - us[i]) * (vs[j + 1] - vs[j]) * 430.0, "pierre", Vector3(absf(d.x) * (us[i + 1] - us[i]) + absf(n.x) * ep * 0.45, vs[j + 1] - vs[j], absf(d.y) * (us[i + 1] - us[i]) + absf(n.y) * ep * 0.45) * 0.86)
+	casse.debris(m.brut(casse.mat_pierre), g * Transform3D(Basis(), c + vers * 0.02), g.basis * v, (us[i + 1] - us[i]) * (vs[j + 1] - vs[j]) * 430.0, "pierre", Vector3(absf(d.x) * (us[i + 1] - us[i]) + absf(n.x) * ep * 0.45, vs[j + 1] - vs[j], absf(d.y) * (us[i + 1] - us[i]) + absf(n.y) * ep * 0.45) * 0.86)
 	casse.rompu(g * c, "pierre", 1.0)
 
 # ------------------------------------------------------------------ enduit
@@ -112,8 +117,8 @@ func _champ(u: float, y: float, face: int) -> float:          # mètres à l'int
 	for x: Array in impacts.get(zone(i, j), []): if x[2] == face: r = maxf(r, x[3] - Vector2(x[0] - u, x[1] - y).length())
 	return r
 
-func _ecailler(u: float, y: float, face: int, r: float) -> void:
-	for l: Array in impacts.values(): for x: Array in l: # coups rapprochés : la plaque tombée s'agrandit
+func _ecailler(u: float, y: float, face: int, r: float, fondre := true) -> void:
+	if fondre: for l: Array in impacts.values(): for x: Array in l: # coups rapprochés : la plaque tombée s'agrandit
 		if x[2] == face and Vector2(x[0] - u, x[1] - y).length() < x[3] * 0.6: u = lerpf(x[0], u, 0.35); y = lerpf(x[1], y, 0.35); r = minf(maxf(0.55, r), sqrt(x[3] * x[3] + r * r * 0.5)); l.erase(x); break
 	var e := [u, y, face, r]; var m := r + 0.16
 	for i in range(clampi(us.bsearch(u - m) - 1, 0, nc - 1) / CU, clampi(us.bsearch(u + m) - 1, 0, nc - 1) / CU + 1):
@@ -127,7 +132,7 @@ func _salir(z: Vector2i) -> void:
 
 ## appelé par Casse tant qu'il reste du travail ; rend vrai quand c'est fini
 func travailler(t0: int, budget: int) -> bool:
-	if _appui_sale: _appui_sale = false; _ecrouler()
+	if _appui_sale: _appui_sale = false; _ecrouler(); casse.appuis_changes.emit()
 	if _fond_sale: _fond_sale = false; _batir_fond()
 	for z: Vector2i in _sales.keys():
 		_sales.erase(z); _batir_zone(z); _collision(z)
@@ -143,7 +148,7 @@ func _couts() -> PackedFloat32Array:
 		var x := f[t]; t += 1; var i := x % nc; var j := x / nc; var b := c[x]
 		for w in 4:
 			var i2: int = i + [0, 1, -1, 0][w]; var j2: int = j + [1, 0, 0, -1][w]; if not la(i2, j2): continue
-			var k := b + [0.0, 1.0, 1.0, 2.0][w]; var y := j2 * nc + i2
+			var k: float = b + [0.0, 1.0, 1.0, 2.0][w]; var y: int = j2 * nc + i2
 			if k < c[y] - 0.001: c[y] = k; f.append(y)
 	return c
 
@@ -188,7 +193,7 @@ func _batir_fond() -> void:
 					var a0 := lerpf(y0, h.x, niv[s]); var b0 := lerpf(y0, h.y, niv[s]); var a1 := lerpf(y0, h.x, niv[s + 1]); var b1 := lerpf(y0, h.y, niv[s + 1])
 					_vers(m, pt(us[i], a0, k * ep), pt(us[i], a1, k * ep), pt(us[i + 1], b1, k * ep), pt(us[i + 1], b0, k * ep), N3 * (1.0 - 2.0 * k), Color(_ruine(i, a0), 0, 0), Color(_ruine(i, a1), 0, 0))
 	_fond.visible = m.P.size() > 0
-	if _fond.visible: _fond.mesh = m.maillage(matiere)
+	if _fond.visible: _fond.mesh = m.brut(matiere)
 
 func _batir_zone(z: Vector2i) -> void:
 	var m := MondeMaille.new(); var q := MondeMaille.new(); var N3 := Vector3(n.x, 0, n.y); var im: Array = impacts.get(z, [])
@@ -218,12 +223,16 @@ func _batir_zone(z: Vector2i) -> void:
 				if la0(i + 1, j) and not bit(i + 1, j, k): fa |= 8
 				if la0(i, j - 1) and not bit(i, j - 1, k): fa |= 16
 				if la0(i, j + 1) and not bit(i, j + 1, k): fa |= 32
-				if fa: _pierre(q, i, j, k, h, fa); _mortier(q, i, j, k, h, fa)
+				if fa:
+					var cle := (j * nc + i) * 128 + k * 64 + fa
+					if not _gardees.has(cle): var g := MondeMaille.new(); _pierre(g, i, j, k, h, fa); _mortier(g, i, j, k, h, fa); _gardees[cle] = g
+					var g: MondeMaille = _gardees[cle]; var i0 := q.P.size(); q.P.append_array(g.P); q.N.append_array(g.N); q.C.append_array(g.C)
+					for x in g.I: q.I.append(x + i0)
 	if zones[z].is_empty():
 		for k in 2: var e := MeshInstance3D.new(); e.layers = couche; add_child(e); zones[z].append(e)
 	for k in 2:
 		var s: MondeMaille = [m, q][k]; var e: MeshInstance3D = zones[z][k]; e.visible = s.P.size() > 0
-		if e.visible: e.mesh = s.maillage(casse.perce(matiere) if k == 0 else casse.mat_pierre)
+		if e.visible: e.mesh = s.brut(casse.perce(matiere) if k == 0 else casse.mat_pierre)
 
 const TEINTES := [Color(0.20, 0.195, 0.19), Color(0.15, 0.155, 0.165), Color(0.235, 0.19, 0.145), Color(0.27, 0.225, 0.165), Color(0.125, 0.12, 0.12), Color(0.19, 0.145, 0.115), Color(0.25, 0.24, 0.22)]
 ## joint vertical du rang j entre les colonnes i-1 et i : décalé d'un rang sur l'autre
@@ -233,8 +242,8 @@ func _pierre(m: MondeMaille, i: int, j: int, k: int, h: Vector2, fa: int, moins 
 	var ua := _joint(i, j) + 0.007; var ub := _joint(i + 1, j) - 0.007; var g := func(s: int) -> float: return _h(i * 3 + k, j * 7, s)
 	if fa & 4: ua -= g.call(1) * 0.045 - 0.012
 	if fa & 8: ub += g.call(2) * 0.045 - 0.012
-	var ya := vs[j] + 0.006 + g.call(3) * 0.008; var yb := minf(h.x, h.y) - 0.006 - g.call(4) * 0.008; if yb - ya < 0.03 or ub - ua < 0.03: return
-	var av := ENDUIT + g.call(5) * 0.014; var ar := ep * 0.5 - 0.012 - g.call(6) * 0.03; var c := 0.016 + 0.012 * g.call(7); var col: Color = TEINTES[int(g.call(8) * 6.99)]; var l := 0.8 + g.call(10) * 0.5; col = Color(col.r * l, col.g * l, col.b * l, 1.0)
+	var ya: float = vs[j] + 0.006 + g.call(3) * 0.008; var yb: float = minf(h.x, h.y) - 0.006 - g.call(4) * 0.008; if yb - ya < 0.03 or ub - ua < 0.03: return
+	var av: float = ENDUIT + g.call(5) * 0.014; var ar: float = ep * 0.5 - 0.012 - g.call(6) * 0.03; var c: float = 0.016 + 0.012 * g.call(7); var col: Color = TEINTES[int(g.call(8) * 6.99)]; var l: float = 0.8 + g.call(10) * 0.5; col = Color(col.r * l, col.g * l, col.b * l, 1.0)
 	var an := []; var w := minf(0.05, minf(ub - ua, yb - ya) * 0.3)
 	for r in 4: # quatre anneaux de huit points : bloc taillé aux arêtes rompues
 		var s: float = [c, 0.0, 0.0, c][r]; var zz: float = [av, av + c, ar - c, ar][r]; if k == 1: zz = ep - zz
@@ -243,12 +252,12 @@ func _pierre(m: MondeMaille, i: int, j: int, k: int, h: Vector2, fa: int, moins 
 			var p: Vector2 = pts[x]; p += (mil - p).sign() * s; p += Vector2(_h(i + x * 5, j, k * 9 + r) - 0.5, _h(i, j + x * 5, k * 9 + r) - 0.5) * 0.018
 			a.append(pt(p.x, p.y, zz + (_h(i + x, j + r, k) - 0.5) * 0.012) - moins)
 		an.append(a)
-	var cen := (an[0][0] + an[0][4] + an[3][0] + an[3][4]) * 0.25
+	var cen: Vector3 = (an[0][0] + an[0][4] + an[3][0] + an[3][4]) * 0.25
 	for r in 3: for x in 8:
 		var y := (x + 1) % 8; var a: Vector3 = an[r][x]; var b: Vector3 = an[r + 1][x]; var e: Vector3 = an[r + 1][y]; var f: Vector3 = an[r][y]; _vers(m, a, b, e, f, (a + e) * 0.5 - cen, col, col)
 	for r: int in [0, 3]:
 		if r == 3 and not (fa & 2): continue
-		var a: PackedVector3Array = an[r]; var de := (a[0] + a[4]) * 0.5 - cen
+		var a: PackedVector3Array = an[r]; var de: Vector3 = (a[0] + a[4]) * 0.5 - cen
 		_vers(m, a[0], a[1], a[2], a[3], de, col, col); _vers(m, a[0], a[3], a[4], a[7], de, col, col); _vers(m, a[4], a[5], a[6], a[7], de, col, col)
 
 func _mortier(m: MondeMaille, i: int, j: int, k: int, h: Vector2, fa: int) -> void:

@@ -102,47 +102,8 @@ func bloc_collision(parent: Node3D, t: Transform3D, s: Vector3, matiere: String)
 const COUCHE_DEDANS := 1 << 9          # seuls refend, bois et meubles portent ombre devant les lampes des fenêtres
 const EP := 0.42
 ## mur de a vers b (extérieur à droite de la marche... côté +n), trous = [u0, u1, v0, v1]
-func mur(m: MondeMaille, a: Vector2, b: Vector2, n: Vector2, sommet: Callable, trous: Array) -> void:
-	var L := a.distance_to(b); var d := (b - a) / L; var us := [0.0, L]
-	for t in trous: us.append(t[0]); us.append(t[1])
-	var u := 0.34
-	while u < L: us.append(u); u += 0.34
-	us.sort(); var pt := func(u_: float, y: float, k: float) -> Vector3: var q := a + d * u_ - n * k * EP; return Vector3(q.x, y, q.y)
-	var face := func(u0: float, u1: float, y0: float, y1a: float, y1b: float, ta: float, tb: float) -> void:
-		var ys := 0.0
-		for k in [0.0, 1.0]:
-			# découpé en hauteur pour que la couleur de ruine reste près du bord cassé
-			var niv := [0.0, 0.8, 1.0]
-			for i in 2:
-				var a0 := lerpf(y0, y1a, niv[i]); var b0 := lerpf(y0, y1b, niv[i]); var a1 := lerpf(y0, y1a, niv[i + 1]); var b1 := lerpf(y0, y1b, niv[i + 1])
-				var r0 := Color(clampf(1.0 - (minf(ta - a0, tb - b0)) / 0.9, 0.0, 1.0), 0, 0); var r1 := Color(clampf(1.0 - (minf(ta - a1, tb - b1)) / 0.9, 0.0, 1.0), 0, 0)
-				var q := [pt.call(u0, a0, k), pt.call(u0, a1, k), pt.call(u1, b1, k), pt.call(u1, b0, k)]
-				var dehors := Vector3(n.x, 0, n.y) * (1.0 if k == 0.0 else -1.0)
-				if (q[2] - q[0]).cross(q[1] - q[0]).dot(dehors) < 0.0: q = [q[3], q[2], q[1], q[0]]
-				m.quad(q[0], q[1], q[2], q[3], Vector2(), Vector2(), Vector2(), Vector2(), r0, r1)
-	var plat := func(u0: float, u1: float, ya: float, yb: float, haut: bool, r: float) -> void:
-		var q := [pt.call(u0, ya, 0.0), pt.call(u1, yb, 0.0), pt.call(u1, yb, 1.0), pt.call(u0, ya, 1.0)]
-		if ((q[2] - q[0]).cross(q[1] - q[0]).y > 0.0) != haut: q = [q[3], q[2], q[1], q[0]]
-		m.quad(q[0], q[1], q[2], q[3], Vector2(), Vector2(), Vector2(), Vector2(), Color(r, 0, 0))
-	var joue := func(u_: float, y0: float, y1: float, sens: float, r: float) -> void:
-		var q := [pt.call(u_, y0, 0.0), pt.call(u_, y1, 0.0), pt.call(u_, y1, 1.0), pt.call(u_, y0, 1.0)]
-		if (q[2] - q[0]).cross(q[1] - q[0]).dot(Vector3(d.x, 0, d.y) * sens) < 0.0: q = [q[3], q[2], q[1], q[0]]
-		m.quad(q[0], q[1], q[2], q[3], Vector2(), Vector2(), Vector2(), Vector2(), Color(r, 0, 0))
-	for i in us.size() - 1:
-		var u0: float = us[i]; var u1: float = us[i + 1]
-		if u1 - u0 < 0.004: continue
-		var ta: float = sommet.call(u0 + 0.001); var tb: float = sommet.call(u1 - 0.001); var um := (u0 + u1) * 0.5; var y := -0.6
-		var tr := trous.filter(func(t: Array) -> bool: return t[0] < um and t[1] > um); tr.sort_custom(func(x: Array, z: Array) -> bool: return x[2] < z[2])
-		for t: Array in tr:
-			if t[2] >= minf(ta, tb) - 0.05: break
-			if t[2] > y: face.call(u0, u1, y, t[2], t[2], ta, tb); plat.call(u0, u1, t[2], t[2], true, 0.0)
-			y = t[3]
-			if y < minf(ta, tb): plat.call(u0, u1, y, y, false, 0.0)
-		if y < minf(ta, tb): face.call(u0, u1, y, ta, tb, ta, tb); plat.call(u0, u1, ta, tb, true, 1.0)
-	for t: Array in trous:
-		for s in 2:
-			var h := minf(t[3], sommet.call(t[s])); if h > t[2]: joue.call(t[s], t[2], h, 1.0 if s == 0 else -1.0, 0.0)
-	joue.call(0.0, -0.6, sommet.call(0.001), -1.0, 0.4); joue.call(L, -0.6, sommet.call(L - 0.001), 1.0, 0.4)
+func mur(h: Node3D, mat: ShaderMaterial, calque: int, a: Vector2, b: Vector2, n: Vector2, sommet: Callable, trous: Array) -> void:
+	var w := CasseMur.new(); h.add_child(w); w.preparer(a, b, n, sommet, trous, EP, mat, calque)
 
 func maison() -> void:
 	var h := Node3D.new(); h.name = "Maison"; var c := MondeRelief.MAISON; h.transform = Transform3D(Basis(Vector3.UP, -0.14), sur(c)); add_child(h); repere_maison = h.transform
@@ -154,32 +115,27 @@ func maison() -> void:
 		chute = snappedf(chute, 0.19) + bz.get_noise_2d(x * 9.0, z * 9.0) * 0.04
 		return minf(y, chute)
 	var cran := func(u: float) -> float: return (floorf(u / 0.34) + 0.5) * 0.34          # assises : hauteur constante par pierre
-	var m := MondeMaille.new(); m.al.seed = 5
+	var enduit := bati(1.0, {"couche2": 0.0, "echelle": 0.36, "echelle2": 0.42, "teinte": Color(1.18, 1.12, 1.0), "mousse": 0.45}); var struc := CasseStructure.new(); struc.name = "Structure"; h.add_child(struc)
 	var f0 := R0 + 0.95; var f1 := E1 + 0.85        # appuis
 	var fen := func(u: float, v: float) -> Array: return [u - 0.58, u + 0.58, v, v + 1.16]
 	var fen_s := [[-3.3, f0], [3.1, f0], [-3.3, f1], [-0.2, f1], [3.1, f1]]; var fen_n := [[2.6, f0], [-2.7, f1]]; var fen_o := [[0.2, f0], [0.2, f1]]; var fen_e := [[1.0, f0], [1.6, f1]]
 	var tr := []; for w in fen_s: tr.append(fen.call(w[0] + X, w[1]))
 	tr.append([X - 0.2 - 0.62, X - 0.2 + 0.62, R0 - 0.02, R0 + 2.24])
-	mur(m, Vector2(-X, Z), Vector2(X, Z), Vector2(0, 1), func(u: float) -> float: return ruine.call(cran.call(u) - X, Z, ht), tr)
+	mur(h, enduit, 1, Vector2(-X, Z), Vector2(X, Z), Vector2(0, 1), func(u: float) -> float: return ruine.call(cran.call(u) - X, Z, ht), tr)
 	tr = []; for w in fen_n: tr.append(fen.call(X - w[0], w[1]))
-	mur(m, Vector2(X, -Z), Vector2(-X, -Z), Vector2(0, -1), func(u: float) -> float: return ruine.call(X - cran.call(u), -Z, ht), tr)
+	mur(h, enduit, 1, Vector2(X, -Z), Vector2(-X, -Z), Vector2(0, -1), func(u: float) -> float: return ruine.call(X - cran.call(u), -Z, ht), tr)
 	var pignon := func(z: float) -> float: return ht + (Z - absf(z)) * pente
 	tr = []; for w in fen_o: tr.append(fen.call(w[0] + Z - EP, w[1]))
-	mur(m, Vector2(-X, -Z + EP), Vector2(-X, Z - EP), Vector2(-1, 0), func(u: float) -> float: return pignon.call(u - Z + EP) - 0.06, tr)
+	mur(h, enduit, 1, Vector2(-X, -Z + EP), Vector2(-X, Z - EP), Vector2(-1, 0), func(u: float) -> float: return pignon.call(u - Z + EP) - 0.06, tr)
 	tr = []; for w in fen_e: tr.append(fen.call(Z - EP - w[0], w[1]))
-	mur(m, Vector2(X, Z - EP), Vector2(X, -Z + EP), Vector2(1, 0), func(u: float) -> float: return ruine.call(X, Z - EP - cran.call(u), pignon.call(Z - EP - u) - 0.06), tr)
+	mur(h, enduit, 1, Vector2(X, Z - EP), Vector2(X, -Z + EP), Vector2(1, 0), func(u: float) -> float: return ruine.call(X, Z - EP - cran.call(u), pignon.call(Z - EP - u) - 0.06), tr)
 	# refend intérieur du rez-de-chaussée
-	var mr := MondeMaille.new(); mur(mr, Vector2(1.0, Z - EP), Vector2(1.0, -1.2), Vector2(1, 0), func(_u: float) -> float: return E1 - 0.2, [[1.6, 2.6, R0 - 0.02, R0 + 2.1]])
-	var enduit := bati(1.0, {"couche2": 0.0, "echelle": 0.36, "echelle2": 0.42, "teinte": Color(1.18, 1.12, 1.0), "mousse": 0.45})
-	corps_de(h, m.maillage(enduit), "pierre"); corps_de(h, mr.maillage(enduit), "pierre").layers |= COUCHE_DEDANS
+	mur(h, enduit, 1 | COUCHE_DEDANS, Vector2(1.0, Z - EP), Vector2(1.0, -1.2), Vector2(1, 0), func(_u: float) -> float: return E1 - 0.2, [[1.6, 2.6, R0 - 0.02, R0 + 2.1]])
 	# encadrements du kit
 	var pierre := bati(0.0, {"echelle": 0.3, "teinte": Color(1.25, 1.2, 1.1), "mousse": 0.6, "relief": 0.4}); var bois_p := bati(3.0, {"echelle": 0.9, "teinte": Color(0.62, 0.72, 0.66), "mousse": 0.25}); var verre := StandardMaterial3D.new(); verre.albedo_color = Color(0.24, 0.27, 0.25, 0.42); verre.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; verre.roughness = 0.08; verre.metallic_specular = 0.8
 	var kit := func(nom: String, p: Vector3, r: float) -> void:
 		var o: Node3D = load("res://import/%s/%s.gltf" % [nom, nom]).instantiate(); h.add_child(o); o.transform = Transform3D(Basis(Vector3.UP, r), p)
-		for mi: MeshInstance3D in o.find_children("*", "MeshInstance3D", true, false):
-			for s in mi.mesh.get_surface_count():
-				var nm := mi.mesh.surface_get_material(s).resource_name; mi.set_surface_override_material(s, {"pierre": pierre, "cadre": bois_p, "verre": verre, "metal": bati(5.0, {"echelle": 0.8})}.get(nm, pierre))
-			mi.visibility_range_end = 120.0
+		CasseFenetre.monter(o, {"pierre": pierre, "cadre": bois_p, "verre": verre, "metal": bati(5.0, {"echelle": 0.8})}, h)
 	var jours := [[Vector3(-0.2, R0 + 0.7, Z), 0.0, 0.7]]          # ouvertures du rez-de-chaussée : position, orientation, force
 	var i := 0
 	for l in [[fen_s, 0.0], [fen_n, PI], [fen_o, -PI / 2], [fen_e, PI / 2]]:
@@ -192,7 +148,7 @@ func maison() -> void:
 	for y in range(3): kit.call("kit_descente", Vector3(-X + 0.25, 2.55 + y, Z), 0.0)
 	kit.call("kit_descente_bas", Vector3(-X + 0.25, 2.12, Z), 0.0)
 	# bois : planchers, solives, escalier, charpente
-	var b := MondeMaille.new(); b.al.seed = 8; var s := b.al
+	var b := MondeMaille.new(); b.couper = 0.95; b.al.seed = 8; var s := b.al
 	var sx0 := -0.95; var sz1 := -2.45                     # trémie : x > sx0 et z < sz1
 	var z := -Z + EP + 0.1
 	while z < Z - EP - 0.05:
@@ -214,9 +170,9 @@ func maison() -> void:
 	for k in [0, 5, 10]: b.poutre(Vector3(x0 - k * dx, R0 + k * dy, zc + 0.52), Vector3(x0 - k * dx, R0 + k * dy + 1.0, zc + 0.52), 0.06, 0.06)
 	b.poutre(Vector3(x0, R0 + 0.98, zc + 0.52), Vector3(x0 - 10 * dx, R0 + 10 * dy + 0.98, zc + 0.52), 0.06, 0.07)
 	var pentea := atan2(E1 - R0, 4.3); var lg := Vector2(4.3 + dx, E1 - R0 + dy).length()
-	bloc_collision(h, Transform3D(Basis(Vector3.BACK, -pentea), Vector3(sx0 + 2.15 + dx * 0.5, (E1 + R0) * 0.5, zc) + Basis(Vector3.BACK, -pentea) * Vector3(0, -0.06, 0)), Vector3(lg, 0.12, 1.04), "bois")
-	bloc_collision(h, Transform3D(Basis(), Vector3((-X + EP + sx0) * 0.5, E1 - 0.08, 0)), Vector3(sx0 + X - EP, 0.16, 2 * (Z - EP)), "bois")
-	bloc_collision(h, Transform3D(Basis(), Vector3((sx0 + 1.5) * 0.5, E1 - 0.08, (sz1 + Z - EP) * 0.5)), Vector3(1.5 - sx0, 0.16, Z - EP - sz1), "bois")
+	struc.sol(Transform3D(Basis(Vector3.BACK, -pentea), Vector3(sx0 + 2.15 + dx * 0.5, (E1 + R0) * 0.5, zc) + Basis(Vector3.BACK, -pentea) * Vector3(0, -0.06, 0)), Vector3(lg, 0.12, 1.04))
+	struc.sol(Transform3D(Basis(), Vector3((-X + EP + sx0) * 0.5, E1 - 0.08, 0)), Vector3(sx0 + X - EP, 0.16, 2 * (Z - EP)))
+	struc.sol(Transform3D(Basis(), Vector3((sx0 + 1.5) * 0.5, E1 - 0.08, (sz1 + Z - EP) * 0.5)), Vector3(1.5 - sx0, 0.16, Z - EP - sz1))
 	# charpente : ferme tous les 0,7 m, pannes, faîtage
 	var fy := func(zz: float) -> float: return ht + (Z - absf(zz)) * pente
 	b.poutre(Vector3(-X - 0.25, fy.call(0.0) - 0.16, 0), Vector3(2.1, fy.call(0.0) - 0.30, 0.03), 0.13, 0.2)
@@ -231,9 +187,9 @@ func maison() -> void:
 	# poutres et planches tombées
 	for q in 9: var a := Vector3(s.randf_range(1.8, 4.6), R0 + 0.1, s.randf_range(-1.2, 3.2)); b.poutre(a, a + Vector3(s.randf_range(-1.4, 1.4), s.randf_range(0.0, 0.9), s.randf_range(-1.4, 1.4)), 0.1, 0.12 if q < 5 else 0.03)
 	b.poutre(Vector3(2.2, R0 + 0.05, 0.6), Vector3(3.4, E1 + 0.6, -1.4), 0.13, 0.17); b.poutre(Vector3(5.9, 0.0, -2.2), Vector3(4.5, 2.7, -3.4), 0.12, 0.16)
-	corps_de(h, b.maillage(bati(2.0, {"uv": true, "echelle": 0.55, "mousse": 0.2, "teinte": Color(0.62, 0.61, 0.6)})), "bois", false).layers |= COUCHE_DEDANS
+	struc.ajouter(b, bati(2.0, {"uv": true, "echelle": 0.55, "mousse": 0.2, "teinte": Color(0.62, 0.61, 0.6)}), "bois", 1 | COUCHE_DEDANS)
 	# couverture en rangs de tuiles : versant sud entier jusqu'à la cassure, reste du versant nord
-	var tu := MondeMaille.new(); var lp := sqrt(1.0 + pente * pente); var pas := 0.29; var rangs := int((Z + 0.55) * lp / pas)
+	var tu := MondeMaille.new(); tu.couper = 2.0; var lp := sqrt(1.0 + pente * pente); var pas := 0.29; var rangs := int((Z + 0.55) * lp / pas)
 	for cote in [1.0, -1.0]:
 		for k in rangs:
 			var za := (Z + 0.55) - k * pas / lp; var zb := za - (pas + 0.03) / lp; var bord := 1.7 + bz.get_noise_2d(k * 2.3, 30.0) * 2.2 - k * 0.09
@@ -246,11 +202,11 @@ func maison() -> void:
 				var q := [Vector3(xx, y1, za * cote), Vector3(xx, y2, maxf(zb, 0.0) * cote), Vector3(xw, y2, maxf(zb, 0.0) * cote), Vector3(xw, y1, za * cote)]; var v0 := -k * pas; var uu := [Vector2(xx, v0), Vector2(xx, v0 - pas), Vector2(xw, v0 - pas), Vector2(xw, v0)]
 				var ep := Vector3(0, -0.028, 0); var bs := [q[3] + ep, q[2] + ep, q[1] + ep, q[0] + ep]
 				if cote < 0.0: q.reverse(); uu.reverse(); bs.reverse()
-				tu.quad(q[0], q[1], q[2], q[3], uu[0], uu[1], uu[2], uu[3]); tu.quad(bs[0], bs[1], bs[2], bs[3], uu[3], uu[2], uu[1], uu[0])
+				var pv0 := tu.P.size(); tu.quad(q[0], q[1], q[2], q[3], uu[0], uu[1], uu[2], uu[3]); tu.quad(bs[0], bs[1], bs[2], bs[3], uu[3], uu[2], uu[1], uu[0])
 				var e := [Vector3(xx, y1 - 0.028, za * cote), Vector3(xx, y1, za * cote), Vector3(xw, y1, za * cote), Vector3(xw, y1 - 0.028, za * cote)]; if cote < 0.0: e.reverse()
-				tu.quad(e[0], e[1], e[2], e[3], uu[0], uu[0], uu[3], uu[3]); xx = xw
+				tu.quad(e[0], e[1], e[2], e[3], uu[0], uu[0], uu[3], uu[3]); var mil: Vector3 = (q[0] + q[2]) * 0.5 + ep * 0.5; var pv: Vector3 = (Vector3(0, y2, maxf(zb, 0.0) * cote) - Vector3(0, y1, za * cote)); tu._groupe += 1; tu.pieces.append([pv0, tu.P.size() - pv0, Transform3D(Basis.looking_at(pv.normalized()), mil), Vector3(xw - xx, 0.028, pv.length()), tu._groupe]); xx = xw
 	for k in 8: var xk := -X - 0.3 + k * 0.62; tu.boite(Transform3D(Basis(Vector3.RIGHT, PI / 4), Vector3(xk, fy.call(0.0) + 0.0, 0)), Vector3(0.6, 0.17, 0.17))
-	corps_de(h, tu.maillage(bati(4.0, {"uv": true, "echelle": 0.287, "mousse": 0.55})), "pierre", true)
+	struc.ajouter(tu, bati(4.0, {"uv": true, "echelle": 0.287, "mousse": 0.55}), "tuile")
 	# dallage du rez-de-chaussée et seuil
 	var d := MondeMaille.new(); d.boite(Transform3D(Basis(), Vector3(0, R0 - 0.35, 0)), Vector3(2 * (X - EP) + 0.1, 0.7, 2 * (Z - EP) + 0.1)); d.boite(Transform3D(Basis(), Vector3(-0.2, R0 - 0.36, Z - EP * 0.5 + 0.12)), Vector3(1.5, 0.7, EP + 0.55)); d.boite(Transform3D(Basis(), Vector3(-0.2, R0 - 0.47, Z + 0.62)), Vector3(1.9, 0.68, 0.6))
 	corps_de(h, d.maillage(bati(0.0, {"echelle": 0.5, "teinte": Color(0.8, 0.74, 0.66), "mousse": 0.35})), "pierre")
@@ -273,8 +229,8 @@ func maison() -> void:
 	reperes["maison"] = T * Transform3D(Basis(Vector3.UP, PI), Vector3(-0.6, R0, 1.2)); reperes["maison_etage"] = T * Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(-3.0, E1, 0.6))
 
 func cheminee(h: Node3D, faite: float) -> void:
-	var m := MondeMaille.new(); m.boite(Transform3D(Basis(), Vector3(-4.55, faite * 0.5 + 0.35, -0.95)), Vector3(0.62, faite + 1.9, 0.9)); m.boite(Transform3D(Basis(), Vector3(-4.55, faite + 1.33, -0.95)), Vector3(0.78, 0.12, 1.06))
-	corps_de(h, m.maillage(bati(0.0, {"echelle": 0.42, "mousse": 0.4})), "pierre")
+	var mat := bati(0.0, {"echelle": 0.42, "mousse": 0.4}); var w := CasseMur.new(); h.add_child(w); w.preparer(Vector2(-4.86, -0.5), Vector2(-4.24, -0.5), Vector2(0, 1), func(_u: float) -> float: return faite + 1.3, [], 0.9, mat)
+	var m := MondeMaille.new(); m.couper = 2.0; m.boite(Transform3D(Basis(), Vector3(-4.55, faite + 1.34, -0.95)), Vector3(0.78, 0.12, 1.06)); (h.get_node("Structure") as CasseStructure).ajouter(m, mat, "tuile")
 
 func pierre_brute(graine: int) -> ArrayMesh:
 	var g := RandomNumberGenerator.new(); g.seed = graine; var b := BoxMesh.new(); b.subdivide_width = 2; b.subdivide_height = 1; b.subdivide_depth = 2; b.size = Vector3(0.36, 0.19, 0.27); var a := b.get_mesh_arrays(); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var dec := {}

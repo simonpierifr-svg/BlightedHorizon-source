@@ -3,7 +3,7 @@ extends Node3D
 ## Bouteille enflammée en vol : trajectoire calculée, brisée au premier obstacle.
 
 const GRAVITE := 9.8
-const COUCHES := 1 | 4 | 16
+const COUCHES := 1 | 4 | 16 | 512
 var vitesse := Vector3.ZERO
 var exclus: Array[RID] = []
 var eau := -INF

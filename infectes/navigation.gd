@@ -33,7 +33,13 @@ func demarrer(m: Node3D) -> void:
 func prete_en(p: Vector3) -> bool: return regions.has(_case(p))
 func _case(p: Vector3) -> Vector2i: return Vector2i(floori(p.x / TUILE), floori(p.z / TUILE))
 
-func _ready() -> void: set_physics_process(monde != null)
+func _ready() -> void: add_to_group("navigation"); set_physics_process(monde != null)
+## décor cassé : les tuiles touchées sont recuites dès que possible, l'ancienne carte sert en attendant
+func refaire(points: Array) -> void:
+	for p: Vector3 in points:
+		for x in [-MARGE, MARGE]: for z in [-MARGE, MARGE]:
+			var c := _case(p + Vector3(x, 0, z))
+			if (regions.has(c) or (_en_cours and c == _tuile)) and not c in _file: _file.push_front(c)
 
 func _physics_process(_dt: float) -> void:
 	if not is_instance_valid(monde): return

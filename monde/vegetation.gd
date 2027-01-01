@@ -66,6 +66,7 @@ func trier_tuile(t: Dictionary, p: Vector2) -> bool:
 	t.vu = p
 	for g: Grain in t.l: g.trier(p)
 	return true
+var refs := {}          ## tuile -> où retrouver chaque arbre (abattage)
 var _portee_max := 200.0
 var facteur_sous := 1.0
 var evites: Array[Vector3] = []          # x, z, rayon : lieux à garder libres
@@ -153,26 +154,27 @@ func planter() -> void:
 	for k in 2:
 		var m := ShaderMaterial.new(); m.shader = sh("panneau"); m.set_shader_parameter("tex", load("res://monde/textures/panneaux_a.png")); m.set_shader_parameter("nor", load("res://monde/textures/panneaux_n.png")); m.set_shader_parameter("ombre_seule", k == 1); mats.append(m); mp.append(m); suivi.append([m, "leger" if k == 0 else "ombre", "loin"])
 	for k: Vector2i in arbres:
+		var rf := {"grains": {}, "i0": {}, "panneaux": [], "formes": {}}; refs[k] = rf
 		var c := Vector3((k.x + 0.5) * T - 256.0, 0, (k.y + 0.5) * T - 256.0); c.y = relief.hauteur(c.x, c.z); var tous := []; var perso := []
 		for e: int in arbres[k]:
 			var ts: Array = arbres[k][e]
 			var o := multi(pleins[e], ts, c); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; noeuds.append([o, "plein", 1.0, ""]); grain(k, o, ts, "", "plein")
 			o = multi(legers[e][0], ts, c); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; noeuds.append([o, "leger", 1.0, ""]); grain(k, o, ts, "plein", "leger")
-			o = multi(legers[e][1], ts, c); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; noeuds.append([o, "ombre", 1.0, ""]); grain(k, o, ts, "", "ombre")
+			o = multi(legers[e][1], ts, c); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; noeuds.append([o, "ombre", 1.0, ""]); grain(k, o, ts, "", "ombre"); rf.grains[e] = tuiles[k].l.slice(-3); rf.i0[e] = tous.size()
 			for t: Transform3D in ts:
 				tous.append(Transform3D(Basis().scaled(Vector3.ONE * t.basis.get_scale().y * H[e]), t.origin)); perso.append(Color(e, fposmod(t.origin.x * 3.7, 1.0), fposmod(t.origin.z * 5.3, 1.0), 1.0 if e < 9 else 0.0))
 		var bx := AABB(tous[0].origin - c, Vector3.ZERO)
 		for t: Transform3D in tous: bx = bx.expand(t.origin - c + Vector3(0, t.basis.get_scale().y, 0)).expand(t.origin - c)
 		for j in 2:
 			var o := multi(quad, tous, c, perso); o.material_override = mp[j]; o.custom_aabb = bx.grow(4.0); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if j == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-			noeuds.append([o, "loin" if j == 0 else "ombre_loin", 1.0, "leger" if j == 0 else "ombre"])
+			noeuds.append([o, "loin" if j == 0 else "ombre_loin", 1.0, "leger" if j == 0 else "ombre"]); rf.panneaux.append(o)
 		if maxf(absf(c.x), absf(c.z)) < 216.0:
-			var corps := StaticBody3D.new(); corps.set_meta("matiere", "bois"); add_child(corps); corps.position = c; var id := corps.create_shape_owner(corps)
+			var corps := StaticBody3D.new(); corps.set_meta("matiere", "bois"); add_child(corps); corps.position = c; rf.corps = corps; var id := corps.create_shape_owner(corps)
 			for e: int in arbres[k]:
 				if e == 4: continue
 				if not formes.has(e): var cy := CylinderShape3D.new(); cy.radius = RAYON[e] * (ECH[e][0] + ECH[e][1]) * 0.5; cy.height = 5.0; formes[e] = cy
 				for t: Transform3D in arbres[k][e]:
-					var pr := corps.create_shape_owner(corps); corps.shape_owner_add_shape(pr, formes[e]); corps.shape_owner_set_transform(pr, Transform3D(Basis(), t.origin - c + Vector3(0, 2.3, 0)))
+					var pr := corps.create_shape_owner(corps); corps.shape_owner_add_shape(pr, formes[e]); corps.shape_owner_set_transform(pr, Transform3D(Basis(), t.origin - c + Vector3(0, 2.3, 0))); rf.formes.get_or_add(e, []).append(pr)
 			corps.remove_shape_owner(id)
 
 func brindilles() -> ArrayMesh:

@@ -46,7 +46,21 @@ for i, s in enumerate(g):
         if genre == 'plein':
             e = [x for x in r['geom_cut'] if isinstance(x, bmesh.types.BMEdge)]
             if e:
-                f = bmesh.ops.triangle_fill(b, use_beauty=True, use_dissolve=False, edges=e, normal=d)
+                if nom == 'poteau_elec_a':                               # bois debout : un éventail par contour, puis des échardes
+                    f = {'geom': []}; reste = set(e)
+                    while reste:
+                        pile = [reste.pop()]; ile = []
+                        while pile:
+                            y = pile.pop(); ile.append(y)
+                            for v in y.verts:
+                                for z in v.link_edges:
+                                    if z in reste: reste.discard(z); pile.append(z)
+                        vs = {v for y in ile for v in y.verts}
+                        if len(ile) < 3: continue
+                        m0 = b.verts.new(sum((v.co for v in vs), Vector()) / len(vs))
+                        for y in ile: f['geom'].append(b.faces.new((y.verts[0], y.verts[1], m0)))
+                    b.normal_update()
+                else: f = bmesh.ops.triangle_fill(b, use_beauty=True, use_dissolve=False, edges=e, normal=d)
                 for x in f['geom']:
                     if isinstance(x, bmesh.types.BMFace):
                         x.material_index = DED
@@ -54,10 +68,13 @@ for i, s in enumerate(g):
     if len(b.faces) < 4: b.free(); continue
     if genre == 'plein':                                                # cassure rugueuse
         fi = [f for f in b.faces if f.material_index == DED]
-        for _ in range(2):
-            ed = [e for e in {e for f in b.faces if f.material_index == DED for e in f.edges} if e.calc_length() > .075 / ech and all(f.material_index == DED for f in e.link_faces)]
+        for _ in range(3 if nom == 'poteau_elec_a' else 2):
+            ed = [e for e in {e for f in b.faces if f.material_index == DED for e in f.edges} if e.calc_length() > (.03 if nom == 'poteau_elec_a' else .075) / ech and all(f.material_index == DED for f in e.link_faces)]
             if ed: bmesh.ops.subdivide_edges(b, edges=ed, cuts=1); bmesh.ops.triangulate(b, faces=[f for f in b.faces if len(f.verts) > 3])
         for v in b.verts:
+            if nom == 'poteau_elec_a':
+                if v.link_faces and all(f.material_index == DED for f in v.link_faces): h_ = noise.noise(Vector((v.co.x * 34, v.co.y * 34, round(v.co.z * 2)))); v.co.z += (h_ * .16 + abs(h_) * .05) * (1 if v.normal.z >= 0 else 1)
+                continue
             if v.link_faces and all(f.material_index == DED for f in v.link_faces): v.co += v.normal * (noise.noise(v.co * ech * 14) * .03 + noise.noise(v.co * ech * 40) * .012) / ech
         if uvl:
             for f in b.faces:

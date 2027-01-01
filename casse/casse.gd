@@ -10,6 +10,7 @@ var monde: Node3D; var lieux: Node3D; var effets: EffetsTir
 var mat_pierre: ShaderMaterial
 var parts: Array[Node] = []   ## murs, structure, objets, arbres : tout ce qui a etat_casse()/restaurer()
 var max_debris := 160
+signal appuis_changes          ## une case de mur a entièrement disparu
 var casses := 0
 var _debris: Array[RigidBody3D] = []; var _eveil: Array[Node] = []; var _perces := {}; var _dedans := {}
 var _nav: Array[Vector3] = []; var _t_nav := 0.0; var _t_objets := 0.0; var _ruptures: Array[Vector3] = []; var _son_t := {}; var _restaure := false
@@ -82,6 +83,14 @@ func bruit(matiere: String, p: Vector3, db := 0.0) -> void:
 	if k == "verre": FeuAuSol.bruit(self, "verre", p, db, randf_range(0.95, 1.2)); return
 	var s: Array = SONS.get(k, SONS["pierre"]); SonsJoueur.en_place(self, s[0], p, s[1] + db, s[2] * randf_range(0.9, 1.1), 55.0)
 
+## Fabriquer un morceau coûte du temps : au plus quelques-uns par image, et pas plus de 110 en attente (le reste part en poussière).
+var _attente: Array[Callable] = []; var _faits := 0
+func differer(f: Callable) -> void:
+	if _restaure: return
+	if _faits < 3: _faits += 1; f.call()
+	elif _attente.size() < 110: _attente.append(f)
+	elif randf() < 0.5: _attente[randi() % 110] = f
+
 # ------------------------------------------------------------------ événements
 ## À appeler à chaque morceau qui cède (point du monde) : poussière, son, bruit entendu, chemins refaits, objets posés qui retombent.
 func rompu(p: Vector3, matiere: String, ampleur := 1.0) -> void:
@@ -124,9 +133,10 @@ func _noter_nav(p: Vector3) -> void:
 	_nav.append(p)
 
 func _process(dt: float) -> void:
-	var t0 := Time.get_ticks_usec()
-	while not _eveil.is_empty() and Time.get_ticks_usec() - t0 < 2500:
-		if not is_instance_valid(_eveil[0]) or _eveil[0].travailler(t0, 2500): _eveil.pop_front()
+	var t0 := Time.get_ticks_usec(); _faits = 0
+	while not _attente.is_empty() and Time.get_ticks_usec() - t0 < 1800: _attente.pop_front().call()
+	while not _eveil.is_empty() and Time.get_ticks_usec() - t0 < 3500:
+		if not is_instance_valid(_eveil[0]) or _eveil[0].travailler(t0, 3500): _eveil.pop_front()
 	if _t_nav > 0.0:
 		_t_nav -= dt
 		if _t_nav <= 0.0: get_tree().call_group("navigation", "refaire", _nav.duplicate()); _nav.clear()

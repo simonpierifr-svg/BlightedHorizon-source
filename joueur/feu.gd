@@ -71,6 +71,7 @@ func _physics_process(dt: float) -> void:
 	_coup -= dt
 	if _coup > 0.0: return
 	_coup += CADENCE
+	if Casse.moi: Casse.moi.bruler(global_position, RAYON, 12.0)
 	for g: String in ["infectes", "futs"]:
 		for n in get_tree().get_nodes_in_group(g): _bruler(n as Node3D, DEGATS_INFECTE)
 	for n in get_tree().get_nodes_in_group("joueur"): _bruler(n as Node3D, DEGATS_JOUEUR)
