@@ -37,19 +37,11 @@ func boite_de(o: Node3D) -> AABB:
 func sur(p: Vector2, y := 0.0) -> Vector3: return Vector3(p.x, relief.hauteur(p.x, p.y) + y, p.y)
 
 ## pose un modèle : taille (m) du plus grand côté ou 0, debout (axe Z vers le haut), incline (suit la pente), sol (Y imposé, sinon terrain)
-## plastique vieilli dehors : gris sale, pas blanc neuf
-func _salir(m: Node3D, c: Color) -> void:
-	for x: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
-		for i in x.mesh.get_surface_count():
-			var a := x.mesh.surface_get_material(i)
-			if a is BaseMaterial3D: var n: BaseMaterial3D = a.duplicate(); n.albedo_color *= c; n.metallic_specular = 0.3; x.set_surface_override_material(i, n)
-
 func pose(nom: String, p: Vector2, rot: float, o := {}) -> Node3D:
 	if not _scenes.has(nom): _scenes[nom] = load("res://import/%s/%s.gltf" % [nom, nom])
 	var m: Node3D = _scenes[nom].instantiate(); var corps := StaticBody3D.new(); corps.name = nom; corps.set_meta("matiere", o.get("matiere", "metal")); corps.add_child(m)
 	if o.get("debout", false): m.rotation.x = -PI / 2.0
 	var enveloppe := Node3D.new(); corps.remove_child(m); enveloppe.add_child(m); var b := boite_de(enveloppe); enveloppe.remove_child(m); enveloppe.free(); corps.add_child(m)
-	if nom == "plastic_monobloc_chair_01": _salir(m, Color(0.50, 0.49, 0.45))
 	var k := 1.0
 	if o.has("taille"): k = o.taille / b.size[b.size.max_axis_index()]
 	m.transform = Transform3D(Basis().scaled(Vector3.ONE * k), -Vector3(b.get_center().x, b.position.y, b.get_center().z) * k) * m.transform
@@ -93,6 +85,8 @@ func mouiller(mi: MeshInstance3D) -> void:
 			var m: BaseMaterial3D = a.duplicate(); m.albedo_color = Color(m.albedo_color.r * 0.8, m.albedo_color.g * 0.8, m.albedo_color.b * 0.8, m.albedo_color.a); m.roughness *= 0.8; m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; _mouilles[a] = m
 			if a.resource_name == "glass": m.albedo_color = Color(0.085, 0.095, 0.085); m.roughness = 0.3          # fenêtres de la tente : le modèle arrive sans couleur, donc blanc
 			if a.albedo_texture and a.albedo_texture.resource_path.contains("trashbag"): m.roughness_texture = null; m.metallic_texture = null; m.metallic = 0.0; m.roughness = 0.46          # la rugosité fournie vaut 0 : un miroir
+			for v: Array in [["plastic_monobloc_chair", Color(0.45, 0.44, 0.40)], ["cardboard_box", Color(0.72, 0.70, 0.67)]]:          # même défaut, et trop blancs pour des objets laissés dehors
+				if a.albedo_texture and a.albedo_texture.resource_path.contains(v[0]): m.albedo_color = v[1]; m.roughness_texture = null; m.metallic_texture = null; m.metallic = 0.0; m.roughness = 0.85; m.metallic_specular = 0.25
 			m.set_meta("c", m.albedo_color); m.set_meta("r", m.roughness)
 		mi.set_surface_override_material(s, _mouilles[a])
 
