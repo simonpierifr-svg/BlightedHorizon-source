@@ -38,11 +38,11 @@ func interieur(nom: String) -> Material:
 	if _dedans.has(nom): return _dedans[nom]
 	var m: Material
 	match nom:
-		"bois": m = lieux.bati(2.0, {"echelle": 0.8, "mousse": 0.0, "teinte": Color(1.75, 1.42, 1.02)})
+		"bois": m = lieux.bati(2.0, {"echelle": 0.8, "mousse": 0.0, "teinte": Color(1.45, 1.36, 1.18)})
 		"metal": m = lieux.bati(5.0, {"echelle": 0.9, "mousse": 0.0})
 		"pierre_taillee", "beton", "pierre", "sable", "terre":
 			var s := ShaderMaterial.new(); s.shader = load("res://casse/shaders/matiere.gdshader"); s.set_shader_parameter("tex_a", load("res://monde/textures/sol_a.png")); s.set_shader_parameter("tex_n", load("res://monde/textures/sol_n.png"))
-			if nom != "pierre_taillee": s.set_shader_parameter("couche", {"beton": 5.0, "pierre": 6.0, "sable": 5.0, "terre": 2.0}[nom]); s.set_shader_parameter("teinte", {"beton": Color(0.56, 0.55, 0.53), "pierre": Color(0.5, 0.49, 0.47), "sable": Color(0.62, 0.53, 0.39), "terre": Color(0.3, 0.24, 0.18)}[nom])
+			if nom != "pierre_taillee": s.set_shader_parameter("couche", {"beton": 5.0, "pierre": 6.0, "sable": 5.0, "terre": 2.0}[nom]); s.set_shader_parameter("teinte", {"beton": Color(0.50, 0.49, 0.46), "pierre": Color(0.42, 0.40, 0.37), "sable": Color(0.58, 0.49, 0.35), "terre": Color(0.3, 0.24, 0.18)}[nom])
 			m = s
 		_:
 			var s := StandardMaterial3D.new(); s.albedo_color = {"carton": Color(0.50, 0.38, 0.25), "tissu": Color(0.26, 0.25, 0.19), "plastique": Color(0.75, 0.74, 0.70), "fer": Color(0.16, 0.085, 0.05)}.get(nom, Color(0.06, 0.06, 0.06)); s.roughness = 0.9; m = s

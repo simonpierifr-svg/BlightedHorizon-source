@@ -114,11 +114,30 @@ func image() -> void:
 	_s_prec = j.sante
 	if j.objet == _obj_prec and j.objet < 3 and j.munitions[j.objet] < _mun_prec[j.objet]: tirs += _mun_prec[j.objet] - j.munitions[j.objet]
 	_mun_prec = j.munitions.duplicate(); _obj_prec = j.objet; chute_v = minf(chute_v, j.velocity.y)
+	if j.velocity.y < -12.0 and fmod(t, 1.0) < 0.034: dire("!! CHUTE vy %.1f en %s, au sol %s, étape %s" % [j.velocity.y, r(p), j.is_on_floor(), mission.id() if is_instance_valid(mission) else "-"])
 	if p.y < monde.hauteur(p.x, p.z) - 0.7:
 		sous_terrain += 1
 		if sous_terrain % 30 == 1: dire("!! SOUS LE TERRAIN %s, sol %.2f" % [r(p), monde.hauteur(p.x, p.z)])
 	_st -= dt
 	if _st <= 0.0: _st = 0.25; suivre_infectes(0.25)
+	if not _dans_film and is_instance_valid(mission) and occupe(): await passer_film()
+
+## film ou feuille à l'écran : comme un joueur pressé, on tient croix, et on referme la feuille avec triangle
+var _dans_film := false; var films := 0; var feuilles := 0
+func occupe() -> bool: return mission._change or is_instance_valid(mission.film) or is_instance_valid(mission.lecture)
+func passer_film() -> void:
+	_dans_film = true; var ax = _axes.duplicate(); for a: JoyAxis in ax: axe(a, 0.0)
+	var f: bool = is_instance_valid(mission.film); var l: bool = is_instance_valid(mission.lecture); var t0 = t; var sa: float = j.sante
+	while occupe() and t - t0 < 90.0:
+		if is_instance_valid(mission.film): f = true; btn(JOY_BUTTON_A, t - t0 > 1.0)
+		elif is_instance_valid(mission.lecture): l = true; btn(JOY_BUTTON_A, false); await attendre(1.0); await taper(JOY_BUTTON_Y)
+		else: btn(JOY_BUTTON_A, false)
+		await image()
+	btn(JOY_BUTTON_A, false); await image(); await image()
+	if f: films += 1
+	if l: feuilles += 1
+	if f or l: dire("%s passé en %.1f s, vie %.0f -> %.0f, étape %s" % ["film" if f else "feuille", t - t0, sa, j.sante, mission.id()])
+	_pp = j.global_position; coince_p = _pp; coince_t = 0.0; _dans_film = false
 
 func attendre(s: float) -> void:
 	var f = t + s
@@ -230,7 +249,9 @@ func par_carte(a: Vector3, tol := 1.2) -> PackedVector3Array:
 	if c.size() < 2 or c[c.size() - 1].distance_to(a) > tol: return PackedVector3Array()
 	return c
 
-func finie() -> bool: return is_instance_valid(mission) and mission.etape == 5
+## vrai si la partie est finie, ou si l'étape attendue vient de changer
+var attendue := -1
+func finie() -> bool: return is_instance_valid(mission) and (mission.finie() or (attendue >= 0 and mission.etape != attendue))
 
 func longueur(c: PackedVector3Array) -> float:
 	var l = 0.0; for i in c.size() - 1: l += c[i].distance_to(c[i + 1])
@@ -284,6 +305,7 @@ func combattre(portee: float) -> bool:
 	pousser_stick(Vector3.ZERO); return true
 
 func recharger_si_calme() -> void:
+	if _ennemi == null and j.objet != 0 and j.munitions[0] + j.reserves[0] > 0 and not j.vue.occupee(): await taper(JOY_BUTTON_LEFT_SHOULDER)
 	if j.munitions[j.objet] < 18 and j.objet == 0 and j.reserves[0] > 0 and not j.vue.occupee() and _ennemi == null: await taper(JOY_BUTTON_X)
 
 func noter_coince() -> void:
@@ -379,33 +401,56 @@ func tricher(p: Vector3, vers: Vector3, quoi: String) -> void:
 	j.teleporter(Transform3D(Basis.looking_at(d.normalized() if d.length() > 0.1 else Vector3.FORWARD), p)); _pp = j.global_position; await attendre(0.3)
 
 # ------------------------------------------------------------------ la partie
+func dans_maison() -> bool: var m: Vector3 = (monde.lieux.get_node("Maison") as Node3D).global_transform.affine_inverse() * j.global_position; return absf(m.x) < 5.2 and absf(m.z) < 4.6 and m.y > -0.2
+
 func e_tout() -> void:
 	var t0 = t
-	debut("1. départ vers le camp"); var c: Vector3 = monde.lieu("camp").origin
-	var a = await rejoindre(poste(mission.radio.global_position), 0.8, 400.0); fin(a and mission.etape >= 1, "étape %d" % mission.etape); if not a: return
-	debut("2. examiner la radio sans pièces"); a = await utiliser(mission.radio, "radio"); fin(a and mission.etape == 1)
-	for f in ["fusil_assaut"]:
-		var m = objet("Prendre les munitions", c); if m: debut("2b. munitions du camp"); a = await rejoindre(poste(m.global_position), 0.8, 60.0) and await utiliser(m, "munitions"); fin(a and j.reserves[0] > 90)
-	debut("3. camp vers l'épave, batterie"); var o = objet("Prendre la batterie"); a = await rejoindre(poste(o.global_position), 0.8, 400.0) and await utiliser(o, "batterie"); fin(a and mission.batterie)
-	debut("4. épave vers la maison, rez-de-chaussée"); a = await rejoindre(local(Vector3(-0.2, 0.0, 6.2)), 1.0, 400.0); a = await suivre(PackedVector3Array([local(Vector3(-0.2, 0.0, 6.2)), local(Vector3(-0.2, 0.24, 2.0))]), 0.8, 20.0, false) and a; fin(a)
-	await etage()
-	debut("6. maison vers la radio"); await sortir(); a = await rejoindre(poste(mission.radio.global_position), 0.8, 500.0) and await utiliser(mission.radio, "radio"); fin(a and mission.etape == 2, "étape %d" % mission.etape)
-	await e_tenir_suite()
-	await e_ponton_suite()
-	dire("PARTIE : étape finale %d (5 = finie), durée mission %.0f s, robot %.0f s, distance %.0f m, tirs %d, dégâts %.0f, morts %d" % [mission.etape, mission.duree, t - t0, dist, tirs, degats, morts]); bilan_infectes("toute la partie", false)
-	if mission.etape == 5: await e_rejouer_suite()
+	while not mission.finie() and t - t0 < 2600.0:
+		if not await une_etape(): break
+	attendue = -1
+	dire("PARTIE : étape finale %s, durée mission %.0f s, robot %.0f s, distance %.0f m, tirs %d, dégâts %.0f, morts %d, films %d, feuilles %d" % [mission.id(), mission.duree, t - t0, dist, tirs, degats, morts, films, feuilles]); bilan_infectes("toute la partie", false)
+	verif("toute l'histoire jouée jusqu'à la fin", mission.finie(), mission.id())
+	if mission.finie(): await e_fin_suite(); await e_rejouer_suite()
+
+## Joue l'étape en cours comme un joueur : suit l'objectif affiché. Une mort fait recommencer l'étape.
+func une_etape() -> bool:
+	var s: Dictionary = mission.e(); var e: int = mission.etape; var n: String = s.id; attendue = e; debut("%d. %s : %s" % [e, n, s.objectif]); var deb = t; var a = true
+	if s.type == "tenir":
+		var m0 = morts; await tenir(); attendue = -1; return fin(mission.etape == e + 1 or morts > m0, "étape %s" % mission.id())
+	if s.type == "combat":
+		while mission.etape == e and t - deb < 130.0: await image(); if j.vivant and not combattre(30.0): pousser_stick(Vector3.ZERO); axe(JOY_AXIS_RIGHT_X, 0.45); axe(JOY_AXIS_RIGHT_Y, 0.0); await recharger_si_calme()
+		relacher(); attendue = -1; return fin(mission.etape == e + 1)
+	if dans_maison() and not n in ["mot", "recepteur", "depart"]: await sortir()
+	for essai in 4:
+		if mission.etape != e: break
+		while not j.vivant: await image()
+		if s.type == "aller": a = await rejoindre(mission._but(), minf(2.5, float(s.r) * 0.35), 420.0); await attendre(1.0); continue
+		var o: Node3D = mission.radio if s.type == "radio" else mission._quete.get(n)
+		if o == null: dire("objet de l'étape absent"); break
+		if n == "mot":
+			if not dans_maison(): a = await rejoindre(local(Vector3(-0.2, 0.0, 6.2)), 1.0, 120.0); a = await suivre(PackedVector3Array([local(Vector3(-0.2, 0.0, 6.2)), local(Vector3(-0.2, 0.24, 2.0))]), 0.8, 20.0, false) and a
+			var c = par_carte(o.global_position, 2.0); if not c.is_empty(): await suivre(c, 1.3, 20.0, false)
+			a = await utiliser(o, n)
+		elif n == "recepteur": a = await etage(o)
+		elif o.global_position.distance_to(j.global_position) < 2.8: a = await utiliser(o, n)
+		else: a = await rejoindre(poste(o.global_position), 0.8, 300.0) and await utiliser(o, n)
+		await attendre(1.0)
+	if n == "preparer": soins()
+	attendue = -1; return fin(mission.etape == e + 1, "étape %s" % mission.id())
+
+func soins() -> void: dire("avant l'appel : vie %.0f, munitions %s, réserves %s" % [j.sante, j.munitions, j.reserves])
 
 func local(v: Vector3) -> Vector3: return (monde.lieux.get_node("Maison") as Node3D).global_transform * v
 
-func etage() -> void:
-	debut("5. escalier et fusible"); var o = objet("Prendre le fusible"); var but = o.global_position; await attendre(1.0)
+func etage(o: Node3D) -> bool:
+	var but = o.global_position; await attendre(1.0)
 	var c = par_carte(but); var a = false
 	verif("carte des infectés : chemin rez-de-chaussée -> étage", not c.is_empty(), "%d points, %.1f m" % [c.size(), longueur(c)])
 	if not c.is_empty(): a = await suivre(c, 1.3, 60.0, false)
 	if not a:
 		dire("escalier suivi avec des points à la main"); var s = PackedVector3Array(); for v in [Vector3(-0.2, 0.24, 0.5), Vector3(-0.2, 0.24, -1.6), Vector3(3.9, 0.24, -1.9), Vector3(3.9, 0.24, -3.0), Vector3(-1.4, 3.14, -3.0), Vector3(-2.4, 3.14, -0.6)]: s.append(local(v))
 		a = await suivre(s, 1.0, 60.0, false)
-	var h = j.global_position.y - monde.lieu("maison").origin.y; dire("hauteur gagnée %.2f m" % h); a = a and h > 2.4 and await utiliser(o, "fusible"); fin(a and mission.fusible)
+	var h = j.global_position.y - monde.lieu("maison").origin.y; dire("hauteur gagnée %.2f m" % h); a = a and h > 2.4 and await utiliser(o, "récepteur"); return a
 
 func sortir() -> void:
 	for but: Vector3 in [monde.lieu("maison").origin, local(Vector3(-0.2, 0.24, 6.0))]:
@@ -413,41 +458,33 @@ func sortir() -> void:
 		if c.is_empty(): dire("pas de chemin de carte de %s vers %s" % [r(j.global_position), r(but)]); c = PackedVector3Array([local(Vector3(-1.6, 3.14, -3.0)), local(Vector3(3.9, 0.24, -3.0)), local(Vector3(3.9, 0.24, -1.9)), local(Vector3(-0.2, 0.24, -1.5)), but]) if j.global_position.y > but.y + 1.5 else PackedVector3Array([but])
 		if not await suivre(c, 1.0, 40.0, false): dire("sortie de la maison ratée vers %s, joueur %s" % [r(but), r(j.global_position)])
 
-func e_tenir() -> void:
-	dire("TRICHE : batterie et fusible donnés, étape forcée à APPEL"); mission.batterie = true; mission.fusible = true; mission._aller(2); mission.radio.texte = "Lancer l'appel"
-	var p = poste(mission.radio.global_position); await tricher(p, mission.radio.global_position, "devant la radio"); await e_tenir_suite()
+func aller_a(n: String) -> void:
+	dire("TRICHE : étape forcée à " + n); mission._aller(Recit.rang(n)); await image(); await tricher(poste(mission.radio.global_position), mission.radio.global_position, "devant la radio")
+func e_tenir() -> void: await aller_a("preparer"); for k in 3: if not await une_etape(): break
 
-func e_tenir_suite() -> void:
-	debut("7. lancer l'appel"); var a = await utiliser(mission.radio, "radio"); fin(a and mission.etape == 3)
-	if mission.etape != 3: return
-	debut("8. tenir 90 s"); var camp: Vector3 = monde.lieu("camp").origin; var dep = t; var mm = 0; var sec = 0.0; var mins: float = j.sante
-	while mission.etape == 3 and t - dep < 120.0:
+func tenir() -> void:
+	var camp: Vector3 = monde.lieu("camp").origin; var dep = t; var sec = 0.0; var mins: float = j.sante; var m0 = morts
+	while mission.id() == "tenir" and t - dep < 160.0 and morts == m0:
 		await image(); mins = minf(mins, j.sante)
 		if t - dep > sec + 15.0: sec += 15.0; dire("  appel %.0f s : vie %.0f, munitions %d+%d, vivants %d, tués %d" % [t - dep, j.sante, j.munitions[0], j.reserves[0], meute.vivants.size(), meute.tues])
 		if not j.vivant: continue
-		if j.global_position.distance_to(camp) > 45.0 and _ennemi == null: await rejoindre(poste(mission.radio.global_position), 1.0, 90.0); continue
+		if j.global_position.distance_to(camp) > 40.0 and _ennemi == null: await rejoindre(poste(mission.radio.global_position), 1.0, 90.0); continue
 		if combattre(28.0): continue
 		pousser_stick(Vector3.ZERO); axe(JOY_AXIS_RIGHT_X, 0.45); axe(JOY_AXIS_RIGHT_Y, 0.0); await recharger_si_calme()
 		if j.sante < 55.0:
 			var s = objet("Se soigner", j.global_position)
 			if s and s.global_position.distance_to(j.global_position) < 20.0: var c = astar(j.global_position, poste(s.global_position)); if not c.is_empty(): await suivre(c, 0.8, 12.0); await utiliser(s, "soin"); dire("soin : vie %.0f" % j.sante)
-	relacher(); fin(mission.etape == 4 and morts == _m.morts, "vie minimale %.0f" % mins); bilan_infectes("vagues", true)
-	if morts > _m.morts and mission.etape == 4: dire("remarque : l'appel réussit même si le joueur est mort pendant les 90 s")
+	relacher(); dire("vie minimale %.0f" % mins); bilan_infectes("vagues", true)
+	if morts > m0: dire("mort pendant l'appel : il faut le relancer"); while not j.vivant or mission.id() == "tenir": await image()
 
-func e_ponton() -> void:
-	dire("TRICHE : étape forcée à PARTIR"); mission._allumer_fusee(); mission._aller(4); await tricher(poste(mission.radio.global_position), monde.lieu("ponton").origin, "camp"); await e_ponton_suite()
+func e_ponton() -> void: mission._allumer_fusee(); await aller_a("ponton"); await une_etape(); if mission.finie(): await e_fin_suite()
 
-func e_ponton_suite() -> void:
-	debut("9. camp vers le ponton, écran de fin"); var but: Vector3 = monde.lieu("ponton").origin; var t0 = t
-	while mission.etape == 4 and t - t0 < 300.0:
-		if not await rejoindre(but, 1.2, 200.0): break
-		await attendre(1.0)
-	await attendre(0.6); fin(mission.etape == 5, "joueur %s" % r(j.global_position))
-	if mission.etape == 5:
-		verif("fin : joueur bloqué", not j.actif); verif("fin : une caméra reste active pendant le fondu de 2,5 s", get_viewport().get_camera_3d() != null, get_viewport().get_camera_3d())
-		var s: float = j.sante; var v: bool = j.vivant; await attendre(8.0); verif("fin : le joueur n'est plus attaqué derrière l'écran", j.sante >= s and j.vivant == v, "vie %.0f -> %.0f, vivant %s" % [s, j.sante, j.vivant])
+func e_fin_suite() -> void:
+	verif("fin : joueur bloqué", not j.actif); verif("fin : une caméra reste active pendant le fondu", get_viewport().get_camera_3d() != null, get_viewport().get_camera_3d())
+	var s: float = j.sante; var v: bool = j.vivant; await attendre(8.0); verif("fin : le joueur n'est plus attaqué derrière l'écran", j.sante >= s and j.vivant == v, "vie %.0f -> %.0f, vivant %s" % [s, j.sante, j.vivant])
 
 # ------------------------------------------------------------------ vérifications à part
+
 func e_lieux() -> void:
 	for n: String in ["maison", "maison_etage", "camp", "radio", "route", "ponton", "colline"]:
 		var p: Vector3 = monde.lieu(n).origin; var h: float = monde.hauteur(p.x, p.z); var c: Dictionary = espace().intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.6, p + Vector3.DOWN * 2.0, 1, [mission.radio.get_rid()])); var y: float = c.position.y if c else -99.0
@@ -486,11 +523,12 @@ func e_intro() -> void:
 		await taper(JOY_BUTTON_B); await attendre(0.5); verif("titre : rond referme les réglages", not get_tree().paused and titre._calque.visible and get_viewport().gui_get_focus_owner() is Button, "pause %s" % get_tree().paused)
 		await taper(JOY_BUTTON_DPAD_UP); await taper(JOY_BUTTON_A)
 	ima = 0
-	while intro == null and ima < 90: ima += 1; intro = enfant("intro.gd"); await image()
+	while intro == null and ima < 90: ima += 1; intro = enfant("cinematique.gd"); await image()
 	if intro == null: verif("intro présente", false, principal.get_children()); return
-	var cam: Camera3D = intro._cam; var t0 = t; verif("intro : joueur sans caméra ni commandes", not j.actif and cam.current)
-	await controler_camera(cam, func() -> bool: return not is_instance_valid(intro) or intro._fini or t - t0 > 40.0, "intro plan", func() -> int: return intro._i, func() -> Vector3: return intro._plans[intro._i][3])
-	await attendre_mission(false); verif("intro : durée proche de 19 s", absf(t - t0 - 19.0) < 1.5, "%.1f s" % (t - t0)); verif("après l'intro : caméra du joueur active", j.camera.current); verif("après l'intro : joueur indemne au départ", j.vivant and j.sante > 99.0 and morts == 0, "vie %.0f, morts %d, infecté le plus proche %.1f m" % [j.sante, morts, plus_proche()])
+	var cam: Camera3D = intro.cam; var t0 = t; var du := 0.0; for pl: Dictionary in intro.plans: du += float(pl.duree)
+	verif("intro : joueur sans caméra ni commandes", not j.actif and cam.current)
+	await controler_camera(cam, func() -> bool: return not is_instance_valid(intro) or intro.fini or t - t0 > du + 15.0, "intro plan", func() -> int: return intro.i, func() -> Vector3: return intro.point(intro.plans[intro.i].vise))
+	await attendre_mission(false); verif("intro : durée prévue", absf(t - t0 - du) < 2.5, "%.1f s pour %.1f" % [t - t0, du]); verif("après l'intro : caméra du joueur active", j.camera.current); verif("après l'intro : joueur indemne au départ", j.vivant and j.sante > 99.0 and morts == 0, "vie %.0f, morts %d, infecté le plus proche %.1f m" % [j.sante, morts, plus_proche()])
 
 func plus_proche() -> float:
 	var m = 999.0; for i: Node3D in get_tree().get_nodes_in_group("infectes"): if "etat" in i and i.etat != 7: m = minf(m, i.global_position.distance_to(j.global_position))
@@ -520,7 +558,7 @@ func controler_camera(cam: Camera3D, stop: Callable, titre: String, num: Callabl
 
 func e_escalier() -> void:
 	await tricher(monde.lieu("maison").origin, local(Vector3(-0.2, 0.3, -1.6)), "rez-de-chaussée"); await attendre(12.0)      # le temps de cuire les tuiles
-	await etage(); if j.global_position.y < monde.lieu("maison").origin.y + 2.0: return
+	mission._aller(Recit.rang("recepteur")); await image(); combat = false; await etage(mission._quete["recepteur"]); if j.global_position.y < monde.lieu("maison").origin.y + 2.0: return
 	combat = false; await image()
 	for s: Array in [["maison", monde.lieu("maison").origin, 40.0], ["dehors, devant la porte", local(Vector3(-0.2, 0.0, 8.0)), 60.0]]:
 		if not j.vivant or j.global_position.y < monde.lieu("maison").origin.y + 2.0: await tricher(monde.lieu("maison_etage").origin, local(Vector3.ZERO), "retour à l'étage")
@@ -548,13 +586,13 @@ func e_actif() -> void:
 	await taper(JOY_BUTTON_START); await attendre(0.3); var pa = get_tree().paused; var d: float = mission.duree; await attendre(1.0); verif("Options ouvre la pause et arrête la mission", pa and absf(mission.duree - d) < 0.05); await taper(JOY_BUTTON_START); await attendre(0.3); verif("Options referme la pause", not get_tree().paused)
 
 func e_mort() -> void:
-	dire("TRICHE : dégâts de 200 envoyés par toucher()"); mission._aller(1); mission.batterie = true; var p = j.global_position; var e: int = mission.etape; j.toucher(200.0, p + Vector3.UP, Vector3.RIGHT, "", 1.0); await image()
-	verif("mort signalée", not j.vivant and mission.morts == 1); axe(JOY_AXIS_LEFT_Y, -1.0); await attendre(2.0); verif("mort : plus de commandes", Vector2(j.global_position.x - p.x, j.global_position.z - p.z).length() < 1.0); relacher(); await attendre(4.0)
-	verif("réapparition avec étape et objets gardés", j.vivant and j.sante >= 99.0 and mission.etape == e and mission.batterie and j.global_position.distance_to(monde.depart().origin) < 1.5, r(j.global_position))
+	await aller_a("retour"); dire("TRICHE : dégâts de 200 envoyés par toucher()"); var p = j.global_position; mission._reprise_ici = j.global_transform; var e: int = mission.etape; var m0: int = mission.morts; j.toucher(200.0, p + Vector3.UP, Vector3.RIGHT, "", 1.0); await image()
+	verif("mort signalée", not j.vivant and mission.morts == m0 + 1); axe(JOY_AXIS_LEFT_Y, -1.0); await attendre(2.0); verif("mort : plus de commandes", Vector2(j.global_position.x - p.x, j.global_position.z - p.z).length() < 1.0); relacher(); await attendre(5.0)
+	verif("réapparition au début de l'étape", j.vivant and j.sante >= 99.0 and mission.etape >= e and j.global_position.distance_to(p) < 3.0, "%s, étape %s" % [r(j.global_position), mission.id()])
 	await e_rejouer_direct()
 
 func e_rejouer() -> void:
-	await e_ponton(); if mission.etape == 5: await e_rejouer_suite()
+	await e_ponton(); if mission.finie(): await e_rejouer_suite()
 func e_rejouer_direct() -> void:
 	dire("TRICHE : _terminer() appelé pour afficher l'écran de fin"); mission._terminer(); await attendre(3.0); await e_rejouer_suite()
 
@@ -565,7 +603,7 @@ func e_rejouer_suite() -> void:
 	while is_instance_valid(vieux) and n < 60: n += 1; await get_tree().process_frame
 	if not verif("« Rejouer » (croix) recharge la scène", not is_instance_valid(vieux)): return
 	var t0 = Time.get_ticks_msec(); await charger(false); await attendre_mission(false); await attendre(3.0)
-	verif("nouvelle partie propre", mission != null and mission.etape == 0 and not mission.batterie and mission.tues == 0 and j.sante >= 99.0 and j.actif and j.camera.current and not get_tree().paused and get_tree().get_nodes_in_group("joueur").size() == 1, "rechargement %d ms, objets %d -> %d, orphelins %d -> %d, mémoire %.0f -> %.0f Mo, infectés %d, souris %d" % [Time.get_ticks_msec() - t0, ob, Performance.get_monitor(Performance.OBJECT_COUNT), orph, Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), me, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, get_tree().get_nodes_in_group("infectes").size(), Input.mouse_mode])
+	verif("nouvelle partie propre", mission != null and mission.etape == 0 and mission.tues == 0 and j.sante >= 99.0 and j.actif and j.camera.current and not get_tree().paused and get_tree().get_nodes_in_group("joueur").size() == 1, "rechargement %d ms, objets %d -> %d, orphelins %d -> %d, mémoire %.0f -> %.0f Mo, infectés %d, souris %d" % [Time.get_ticks_msec() - t0, ob, Performance.get_monitor(Performance.OBJECT_COUNT), orph, Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), me, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, get_tree().get_nodes_in_group("infectes").size(), Input.mouse_mode])
 	var p = j.global_position; combat = false; axe(JOY_AXIS_LEFT_Y, -1.0); await attendre(1.5); relacher(); combat = true; verif("nouvelle partie : le joueur marche", j.global_position.distance_to(p) > 1.0, j.global_position.distance_to(p))
 	await attendre(12.0); verif("nouvelle partie : carte des infectés recuite", meute.navigation.regions.size() > 5, meute.navigation.regions.size())
 

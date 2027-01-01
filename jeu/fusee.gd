@@ -11,7 +11,7 @@ static func creer() -> FuseeDetresse:
 	l.light_color = Color(1.0, 0.13, 0.06)
 	l.omni_range = 26.0
 	l.shadow_enabled = true
-	l.light_volumetric_fog_energy = 4.0
+	l.light_volumetric_fog_energy = 0.7
 	l.position.y = 0.35
 	n.add_child(l)
 	for fumee: bool in [true, false]:

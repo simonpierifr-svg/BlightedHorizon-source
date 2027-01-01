@@ -234,7 +234,7 @@ func _batir_zone(z: Vector2i) -> void:
 		var s: MondeMaille = [m, q][k]; var e: MeshInstance3D = zones[z][k]; e.visible = s.P.size() > 0
 		if e.visible: e.mesh = s.brut(casse.perce(matiere) if k == 0 else casse.mat_pierre)
 
-const TEINTES := [Color(0.20, 0.195, 0.19), Color(0.15, 0.155, 0.165), Color(0.235, 0.19, 0.145), Color(0.27, 0.225, 0.165), Color(0.125, 0.12, 0.12), Color(0.19, 0.145, 0.115), Color(0.25, 0.24, 0.22)]
+const TEINTES := [Color(0.135, 0.125, 0.108), Color(0.098, 0.096, 0.094), Color(0.155, 0.120, 0.085), Color(0.175, 0.142, 0.100), Color(0.078, 0.074, 0.070), Color(0.125, 0.090, 0.066), Color(0.160, 0.148, 0.126)]
 ## joint vertical du rang j entre les colonnes i-1 et i : décalé d'un rang sur l'autre
 func _joint(i: int, j: int) -> float: return us[i] + ((0.07 if j % 2 == 0 else -0.07) + (_h(i, j, 9) - 0.5) * 0.05) * (1.0 if la0(i, j) and la0(i - 1, j) and us[i] - us[i - 1] > 0.24 and i + 1 < us.size() and us[i + 1] - us[i] > 0.24 else 0.0)
 
@@ -249,8 +249,8 @@ func _pierre(m: MondeMaille, i: int, j: int, k: int, h: Vector2, fa: int, moins 
 		var s: float = [c, 0.0, 0.0, c][r]; var zz: float = [av, av + c, ar - c, ar][r]; if k == 1: zz = ep - zz
 		var pts := [Vector2(ua + w, ya), Vector2(ub - w, ya), Vector2(ub, ya + w), Vector2(ub, yb - w), Vector2(ub - w, yb), Vector2(ua + w, yb), Vector2(ua, yb - w), Vector2(ua, ya + w)]; var a := PackedVector3Array(); var mil := Vector2(ua + ub, ya + yb) * 0.5
 		for x in 8:
-			var p: Vector2 = pts[x]; p += (mil - p).sign() * s; p += Vector2(_h(i + x * 5, j, k * 9 + r) - 0.5, _h(i, j + x * 5, k * 9 + r) - 0.5) * 0.018
-			a.append(pt(p.x, p.y, zz + (_h(i + x, j + r, k) - 0.5) * 0.012) - moins)
+			var p: Vector2 = pts[x]; p += (mil - p).sign() * s; p += Vector2(_h(i + x * 5, j, k * 9 + r) - 0.5, _h(i, j + x * 5, k * 9 + r) - 0.5) * 0.030
+			a.append(pt(p.x, p.y, zz + (_h(i + x, j + r, k) - 0.5) * 0.026) - moins)
 		an.append(a)
 	var cen: Vector3 = (an[0][0] + an[0][4] + an[3][0] + an[3][4]) * 0.25
 	for r in 3: for x in 8:
@@ -263,7 +263,7 @@ func _pierre(m: MondeMaille, i: int, j: int, k: int, h: Vector2, fa: int, moins 
 func _mortier(m: MondeMaille, i: int, j: int, k: int, h: Vector2, fa: int) -> void:
 	var ua := _joint(i, j) + (0.014 if fa & 4 else 0.0); var ub := _joint(i + 1, j) - (0.014 if fa & 8 else 0.0); var ya := vs[j] + (0.014 if fa & 16 else 0.0); var ha := h - Vector2.ONE * (0.014 if fa & 32 else 0.0)
 	var za := ENDUIT + 0.019; var zb := ep * 0.5 - (0.02 if fa & 2 else 0.0); if k == 1: za = ep - za; zb = ep - zb
-	var c := Color(0.30, 0.265, 0.21, 0.0); var D := Vector3(d.x, 0, d.y); var N := Vector3(n.x, 0, n.y) * (1.0 - 2.0 * k); var p := [pt(ua, ya, za), pt(ua, ha.x, za), pt(ub, ha.y, za), pt(ub, ya, za), pt(ua, ya, zb), pt(ua, ha.x, zb), pt(ub, ha.y, zb), pt(ub, ya, zb)]
+	var c := Color(0.20, 0.165, 0.115, 0.0); var D := Vector3(d.x, 0, d.y); var N := Vector3(n.x, 0, n.y) * (1.0 - 2.0 * k); var p := [pt(ua, ya, za), pt(ua, ha.x, za), pt(ub, ha.y, za), pt(ub, ya, za), pt(ua, ya, zb), pt(ua, ha.x, zb), pt(ub, ha.y, zb), pt(ub, ya, zb)]
 	if fa: _vers(m, p[0], p[1], p[2], p[3], N, c, c)
 	if fa & 2: _vers(m, p[4], p[5], p[6], p[7], -N, c, c)
 	if fa & 4: _vers(m, p[0], p[1], p[5], p[4], -D, c, c)
