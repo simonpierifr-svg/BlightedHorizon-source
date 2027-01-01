@@ -3,9 +3,11 @@
 Un morceau d'île jouable, refait sous Godot 4.8, pour le comparer à la version Unity. Les deux versions s'installent côte à côte : celle-ci ne remplace rien.
 
 ## Installer et jouer
-1. Sur la branche **godot**, bouton vert **Code** puis **Download ZIP**.
+1. Sur la branche **godot**, bouton vert **Code** puis **Download ZIP** (environ 660 Mo).
 2. Clic droit sur le zip, *Extraire tout*.
 3. Double-clique sur **INSTALLER.bat**. Il crée le raccourci « Blighted Horizon Godot » et lance le jeu.
+
+Si le téléchargement s'arrête en cours de route : prends un par un les 7 fichiers `BlightedHorizonGodot.part..`, `INSTALLER.bat` et `installer.ps1` (ouvre chaque fichier puis *Download raw file*), mets-les dans un même dossier et lance **INSTALLER.bat**.
 
 Si Windows affiche « Windows a protégé votre ordinateur » : *Informations complémentaires*, puis *Exécuter quand même* (jeu non signé).
 

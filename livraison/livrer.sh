@@ -19,8 +19,13 @@ if [ "$1" != envoyer ]; then
 fi
 cd $W; rm -rf .git; git init -q -b godot; git config user.name Claude; git config user.email noreply@anthropic.com
 git remote add origin "$(git -C $DEPOT remote get-url origin)"
+pousser() { for i in 1 2 3 4; do git push -q -f origin godot:refs/heads/godot && return; sleep $((i*8)); done; echo ENVOI_KO; exit 1; }
+# envoi par lots de deux parties, l'installeur en dernier
+set -- $N.part*
+while [ $# -gt 0 ]; do git add "${@:1:2}"; git commit -q -m "Version Godot : parties $1
+
+$ATTR"; pousser; echo "$1 $(date +%H:%M)"; shift $(( $# < 2 ? $# : 2 )); done
 git add -A; git commit -q -m "Blighted Horizon, version Godot
 
-$ATTR"
-for i in 1 2 3 4; do git push -q -f origin godot:refs/heads/godot && break; sleep $((i*8)); done
+$ATTR"; pousser
 echo ENVOI $(git rev-parse HEAD | cut -c1-12) $(git ls-remote origin refs/heads/godot | cut -c1-12)
