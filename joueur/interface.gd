@@ -30,6 +30,7 @@ var _touche: Control
 var _noir: ColorRect
 var _fin: Label
 var _pause: Control
+var _titre_menu: Label
 var _lignes: Array[Control] = []
 var _gras: FontVariation
 var _fine: FontVariation
@@ -176,7 +177,7 @@ func _monter_pause() -> void:
 	_pause = Control.new(); _pause.visible = false; _racine.add_child(_pause)
 	var f := ColorRect.new(); f.color = Color(0.012, 0.014, 0.015, 0.84); f.set_anchors_preset(Control.PRESET_FULL_RECT); _pause.add_child(f)
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 4); _pause.add_child(v); v.set_anchors_preset(Control.PRESET_CENTER_LEFT); v.position = Vector2(150, -330); v.custom_minimum_size = Vector2(640, 0)
-	var t := _texte(v, 40, CLAIR, _fine, HORIZONTAL_ALIGNMENT_LEFT, Rect2()); t.text = "Pause"
+	var t := _texte(v, 40, CLAIR, _fine, HORIZONTAL_ALIGNMENT_LEFT, Rect2()); t.text = "Pause"; _titre_menu = t
 	var e := Control.new(); e.custom_minimum_size = Vector2(0, 26); v.add_child(e)
 	_bouton(v, "Reprendre", fermer_pause)
 	_choix(v, "Sensibilité du regard", func() -> String: return "%d %%" % roundi(joueur.sensibilite * 100), func(d: int) -> void: joueur.sensibilite = clampf(snappedf(joueur.sensibilite + d * 0.1, 0.1), 0.2, 3.0))
@@ -217,7 +218,7 @@ func _montrer_jeu(v: bool) -> void:
 func ouvrir_pause() -> void:
 	if _pause.visible: return
 	for k: String in _lecteurs: (_lignes_valeur[k] as Label).text = "‹   %s   ›" % (_lecteurs[k] as Callable).call()
-	visible = true; (_lignes[0] as Button).text = "Reprendre" if joueur.actif else "Retour"
+	visible = true; (_lignes[0] as Button).text = "Reprendre" if joueur.actif else "Retour"; _titre_menu.text = "Pause" if joueur.actif else "Réglages"
 	if not joueur.actif: _montrer_jeu(false)   # ouvert depuis l'écran titre : le menu seul
 	_mode_avant = Input.mouse_mode; _pause.visible = true; get_tree().paused = true; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; _lignes[0].grab_focus()
 	for j in Input.get_connected_joypads(): Input.stop_joy_vibration(j)

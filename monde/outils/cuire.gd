@@ -3,8 +3,7 @@ extends SceneTree
 ## /home/user/godot/photo.sh -s res://monde/outils/cuire.gd
 const ARBRES: Array[String] = ["sapin_a", "sapin_b", "sapin_c", "sapin_haut", "sapin_jeune", "epicea", "pin_sylvestre", "bouleau_a", "bouleau_b", "arbre_mort_a", "pin_mort"]
 ## nom : [séparer, triangles visés par variante (0 = tout garder)]
-const DIVERS := {"fern_02": [true, 0], "grass_medium_02": [true, 0], "rock_moss_set_01": [true, 0], "shrub_04": [true, 1400], "dandelion_01": [true, 700], "ortie": [false, 1600], "root_cluster_01": [false, 4000], "dead_tree_trunk_02": [false, 5000], "sf_tronc_tombe": [false, 0], "tree_stump_01": [false, 3500], "tree_stump_02": [false, 3500], "boulder_01": [false, 5000], "namaqualand_boulder_02": [false, 0], "rock_face_01": [false, 7000], "coastal_cliff_01": [false, 0]}
-var fiche := {}
+const DIVERS := {"fern_02": [true, 0], "grass_medium_02": [true, 0], "rock_moss_set_01": [true, 0], "shrub_04": [true, 1400], "dandelion_01": [true, 700], "ortie": [false, 1600], "root_cluster_01": [false, 4000], "dead_tree_trunk_02": [false, 5000], "sf_tronc_tombe": [false, 0], "tree_stump_01": [false, 3500], "tree_stump_02": [false, 3500], "boulder_01": [false, 5000], "rock_face_01": [false, 7000]}
 
 func maillage(nom: String) -> Array:
 	var o: Node3D = load("res://import/%s/%s.gltf" % [nom, nom]).instantiate()
@@ -106,9 +105,10 @@ func separer(nom: String, sep: bool, cible: int) -> void:
 			for c in bas: quoi[c] = groupes.size(); groupes.append(PackedInt32Array())
 		for t in range(0, idx.size(), 3): groupes[quoi[rac[idx[t]]]].append_array(idx.slice(t, t + 3))
 	else: groupes = [idx]
-	var n := 0; fiche[nom] = []
+	var n := 0
 	for g: PackedInt32Array in groupes:
 		if g.size() < 90: continue
+		if [nom, n] in [["dandelion_01", 0], ["dandelion_01", 1], ["dandelion_01", 4], ["grass_medium_02", 0], ["grass_medium_02", 1]]: n += 1; continue          # variantes non utilisées
 		var bb := AABB(pos[g[0]], Vector3())
 		for i in g: bb = bb.expand(pos[i])
 		var q := pos.duplicate(); var dec := Vector3(); var nb := 0
@@ -120,7 +120,6 @@ func separer(nom: String, sep: bool, cible: int) -> void:
 		if cible > 0: c = compacter(c, reduire(c, cible), c[Mesh.ARRAY_VERTEX])
 		var am := avec_lods([c], [null]); ResourceSaver.save(am, "res://monde/cuit/%s_%d.res" % [nom, n], ResourceSaver.FLAG_COMPRESS)
 		print(nom, " ", n, " tri ", c[Mesh.ARRAY_INDEX].size() / 3, " boite ", am.get_aabb()); n += 1
-		fiche[nom].append(c[Mesh.ARRAY_INDEX].size() / 3)
 
 func panneau(mesh: ArrayMesh, normales: bool, angle: float) -> Image:
 	var v := SubViewport.new(); v.size = Vector2i(256, 512) * 2; v.transparent_bg = true; v.own_world_3d = true; v.render_target_update_mode = SubViewport.UPDATE_ALWAYS; v.use_taa = false
@@ -142,19 +141,17 @@ func _init() -> void:
 	for f in DirAccess.get_files_at("res://monde/cuit"): if f.ends_with(".res") and f != "relief.res": DirAccess.remove_absolute(ProjectSettings.globalize_path("res://monde/cuit/" + f))
 	for n in DIVERS: separer(n, DIVERS[n][0], DIVERS[n][1])
 	var A := Image.create_empty(256 * ARBRES.size() * 2, 512, false, Image.FORMAT_RGBA8); var N := A.duplicate()
-	fiche["arbres"] = {}
 	for i in ARBRES.size():
 		var mesh: ArrayMesh = maillage(ARBRES[i])[0]; var l := alleger(mesh, 0.55, 0.45)          # vue : cartes presque à leur taille, sinon la couronne devient une masse
 		ResourceSaver.save(alleger(mesh, 0.34, 0.85), "res://monde/cuit/%s_ombre.res" % ARBRES[i], ResourceSaver.FLAG_COMPRESS)
 		ResourceSaver.save(l, "res://monde/cuit/%s_leger.res" % ARBRES[i], ResourceSaver.FLAG_COMPRESS)
 		var t := 0
 		for s in l.get_surface_count(): t += l.surface_get_array_index_len(s) / 3
-		print(ARBRES[i], " leger ", t); var h := mesh.get_aabb().size.y; fiche["arbres"][ARBRES[i]] = [h, t]
+		print(ARBRES[i], " leger ", t)
 		for k in 2:
 			var a := await panneau(mesh, false, k * PI / 2); var b := await panneau(mesh, true, k * PI / 2)
 			a.fix_alpha_edges(); b.fix_alpha_edges()
 			a.resize(256, 512, Image.INTERPOLATE_TRILINEAR if false else Image.INTERPOLATE_BILINEAR); b.resize(256, 512, Image.INTERPOLATE_BILINEAR)
 			A.blit_rect(a, Rect2i(0, 0, 256, 512), Vector2i((i * 2 + k) * 256, 0)); N.blit_rect(b, Rect2i(0, 0, 256, 512), Vector2i((i * 2 + k) * 256, 0))
 	A.save_png("res://monde/textures/panneaux_a.png"); N.save_png("res://monde/textures/panneaux_n.png")
-	var f := FileAccess.open("res://monde/cuit/fiche.json", FileAccess.WRITE); f.store_string(JSON.stringify(fiche)); f.close()
 	quit()

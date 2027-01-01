@@ -25,14 +25,16 @@ func lancer(m: Node3D) -> void:
 	var ponton := (monde.call("lieu", "ponton") as Transform3D).origin
 	var route := (monde.call("lieu", "route") as Transform3D).origin
 	var camp := (monde.call("lieu", "camp") as Transform3D).origin
-	var colline := (monde.call("lieu", "colline") as Transform3D).origin
+	# approche du feu de camp, par le chemin et au-dessus des sacs
+	var sol := func(x: float, z: float, h: float) -> Vector3:
+		return Vector3(x, float(monde.call("hauteur", x, z)) + h if monde.has_method("hauteur") else h, z)
 	# chaque plan : départ, arrivée, cible de départ, cible d'arrivée
 	var vers := (camp - ponton).normalized()
 	var cote := vers.cross(Vector3.UP).normalized()
 	_plans = [
 		[ponton - vers * 34.0 + Vector3.UP * 2.2, ponton - vers * 16.0 + Vector3.UP * 5.0 + cote * 6.0, ponton + Vector3.UP * 3.0, ponton + vers * 40.0 + Vector3.UP * 7.0],
 		[route + Vector3(7.5, 1.1, 5.5), route + Vector3(5.0, 1.5, 8.0), route + Vector3.UP * 0.9, route + Vector3.UP * 1.1],
-		[colline + Vector3.UP * 7.0, colline + (camp - colline) * 0.3 + Vector3.UP * 8.0, camp, camp + Vector3.UP]]
+[sol.call(28.5, 75.4, 1.5), sol.call(34.5, 79.9, 2.2), sol.call(48.0, 90.0, 1.6), sol.call(48.0, 90.0, 1.5)]]
 	_calque = CanvasLayer.new()
 	_calque.layer = 80
 	for haut: bool in [true, false]:

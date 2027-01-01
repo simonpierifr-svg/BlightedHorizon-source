@@ -298,14 +298,14 @@ func camp() -> void:
 		var p: Vector2 = ici.call(q[0], q[1]); var o := {"matiere": "bois"}; if q[3] == 1: o["sol"] = relief.hauteur(p.x, p.y) + 0.445
 		pose("wooden_military_crate", p, q[2], o)
 	pose("wooden_crate_01", ici.call(-7.5, 2.2), 0.2, {"matiere": "bois"}); pose("wooden_crate_01", ici.call(2.3, -3.6), 1.1, {"matiere": "bois"})
-	for q in [[12.2, -3.4, 0.0], [12.9, -2.9, 1.1], [12.3, -2.6, 2.0]]: pose("Barrel_01", ici.call(q[0], q[1]), q[2], {})
+	for q in [[15.0, -5.6, 0.0], [15.7, -5.1, 1.1], [15.1, -4.8, 2.0]]: pose("Barrel_01", ici.call(q[0], q[1]), q[2], {})
 	pose("barrel_03", ici.call(-8.6, 4.2), 0.5, {"debout": true, "taille": 0.93}); pose("barrel_03", ici.call(6.0, -5.2), 0.5, {"debout": true, "taille": 0.93, "penche": Vector3(PI / 2 - 0.02, 0, 0), "dy": 0.31})
-	pose("metal_jerrycan_green", ici.call(11.5, -3.6), 0.6, {}); pose("metal_jerrycan_green", ici.call(5.6, 4.4), 1.9, {}); pose("metal_jerrycan_green", ici.call(5.9, 4.7), 1.2, {})
+	pose("metal_jerrycan_green", ici.call(14.3, -5.7), 0.6, {}); pose("metal_jerrycan_green", ici.call(5.6, 4.4), 1.9, {}); pose("metal_jerrycan_green", ici.call(5.9, 4.7), 1.2, {})
 	pose("plastic_monobloc_chair_01", ici.call(-1.6, -0.6), 1.35, {"debout": true, "taille": 0.88}); pose("plastic_monobloc_chair_01", ici.call(1.6, 1.0), 2.8, {"debout": true, "taille": 0.88})
 	pose("old_tyre", ici.call(6.8, 5.0), 0.0, {"taille": 0.95}); pose("old_tyre", ici.call(6.85, 5.05), 0.6, {"taille": 0.95, "dy": 0.25}); pose("trashbag", ici.call(-8.4, 6.0), 0.0, {"taille": 0.75, "matiere": "terre"}); pose("trashbag", ici.call(-9.0, 5.6), 1.4, {"taille": 0.65, "matiere": "terre"})
 	pose("cardboard_box_01", ici.call(4.6, 5.3), 0.4, {"taille": 0.6, "matiere": "terre"})
-	for a: float in [-2.55, -2.18, -1.81, -1.17, -0.80]: # abri de sacs en arc : jointif, avec un seul passage de 2,4 m pour le sentier
-		var p: Vector2 = ici.call(-2.5 + cos(a) * 9.2, 1.0 + sin(a) * 9.2); pose("bh_sacs_sable", p, -a - PI / 2.0, {"matiere": "terre", "taille": 3.5, "dy": -0.04})
+	for a: float in [-2.65, -2.2, -1.75, -0.97]: # abri de sacs en arc, en retrait du sentier : jointif, avec un seul passage d'environ 2,4 m vers le feu
+		var p: Vector2 = ici.call(-2.5 + cos(a) * 7.6, 1.0 + sin(a) * 7.6); pose("bh_sacs_sable", p, -a - PI / 2.0, {"matiere": "terre", "taille": 3.5, "dy": -0.04})
 	for i in 3: pose("concrete_road_barrier", ici.call(8.5 + i * 2.1, -9.6 + i * 0.7), -0.32, {"matiere": "pierre", "taille": 1.9})
 
 func flammes(p: Vector3) -> void:
@@ -392,7 +392,7 @@ func falaises() -> void:
 		var p := Vector2(al.randf_range(-190, 60), al.randf_range(-190, -20)); var nr := relief.normale(p.x, p.y); if nr.y < 0.80: cand.append([nr.y, p, nr])
 	cand.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	for q: Array in cand:
-		var p: Vector2 = q[1]; if absf(relief.lire(p.x, p.y).r) < 5.0 or p.distance_to(MondeRelief.COLLINE) < 9.0: continue
+		var p: Vector2 = q[1]; if absf(relief.lire(p.x, p.y).r) < 6.5 or p.distance_to(MondeRelief.COLLINE) < 9.0: continue
 		if pris.any(func(v: Vector2) -> bool: return v.distance_to(p) < 4.6): continue
 		pris.append(p); n += 1; if n > 60: break
 		var nr: Vector3 = q[2]; var h := Vector2(nr.x, nr.z).normalized(); var s := al.randf_range(0.9, 1.9); var o := MeshInstance3D.new(); o.mesh = mr; o.material_override = mat; var c := StaticBody3D.new(); c.set_meta("matiere", "pierre")

@@ -17,7 +17,7 @@ const SENTIERS := [
 	[Vector2(18, -14), Vector2(-8, -38), Vector2(-30, -66), Vector2(-56, -92), Vector2(-78, -101), Vector2(-93, -90)]]
 
 var h := PackedFloat32Array()
-var masque: Image            # R écart signé au sentier (m), G écart signé à la route (m), B couvert forestier, A prairie
+var masque: Image            # R distance au sentier (m, 8 au plus), G distance à la route (m), B couvert forestier, A prairie
 var carte: Image
 var normales := PackedVector3Array()
 var chemins: Array[PackedVector2Array] = []
@@ -95,7 +95,8 @@ func calculer() -> void:
 			libre = minf(libre, lisse(1.0, 9.0, rive(p)))
 			var n := tacheur.get_noise_2d(p.x, p.y)
 			var couvert := libre * lisse(-0.62, -0.25, n)
-			d4[i * 4] = rs[i]; d4[i * 4 + 1] = rr[i]; d4[i * 4 + 2] = couvert
+			d4[i * 4] = absf(rs[i]); d4[i * 4 + 1] = absf(rr[i])          # distances sans signe : sinon l'interpolation repasse par zéro à 8 m et dessine un faux chemin
+			d4[i * 4 + 2] = couvert
 			d4[i * 4 + 3] = clampf((1.0 - couvert) + lisse(0.1, 0.45, n) * 0.35, 0.0, 1.0)
 	masque = Image.create_from_data(M, M, false, Image.FORMAT_RGBAF, d4.to_byte_array()); masque.convert(Image.FORMAT_RGBAH)
 	carte = Image.create_from_data(N, N, false, Image.FORMAT_RF, h.to_byte_array())

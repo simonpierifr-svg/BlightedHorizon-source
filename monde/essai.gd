@@ -17,7 +17,10 @@ func _ready() -> void:
 	for v0 in a[0].split(","):
 		# réglage à la volée pour comparer : vue!soleil.shadow_bias=0.1!env.ssao_enabled=0
 		var v := v0.get_slice("!", 0); var p: Array; var marque := ""
-		for r in v0.split("!").slice(1): var c0 := r.get_slice("=", 0); m.get(c0.get_slice(".", 0)).set(c0.get_slice(".", 1), str_to_var(r.get_slice("=", 1))); marque += "_" + r.get_slice(".", 1).replace("=", "")
+		for r in v0.split("!").slice(1):
+			var c0 := r.get_slice("=", 0)
+			if c0 == "qualite": m.qualite(int(r.get_slice("=", 1))); marque += "_q" + r.get_slice("=", 1); continue
+			m.get(c0.get_slice(".", 0)).set(c0.get_slice(".", 1), str_to_var(r.get_slice("=", 1))); marque += "_" + r.get_slice(".", 1).replace("=", "")
 		if VUES.has(v): p = VUES[v].duplicate(); c.position = Vector3(p[0], maxf(m.hauteur(p[0], p[1]), 0.0) + 1.7, p[1])
 		elif v.begins_with("@"): var t: Transform3D = m.lieu(v.substr(1)); c.position = t.origin + Vector3(0, 1.7, 0); p = [0, 0, t.origin.x - t.basis.z.x * 9.0, t.origin.z - t.basis.z.z * 9.0, -4]; print(v, t.origin)
 		else:

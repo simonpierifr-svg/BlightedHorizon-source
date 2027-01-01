@@ -5,8 +5,8 @@ const Zone := preload("res://infectes/zone.gd")
 ## articulation : "" racine, "cone", "pli" (ouverture = extension, torsion = flexion)
 const ZONES := {
 	"Hips": [Vector3(-0.075, 0.86, -0.005), Vector3(0.075, 0.86, -0.005), 0.120, 11.0, "", "", 0, 0, 0, 0],
-	"Spine1_012": [Vector3(-0.06, 1.04, 0.045), Vector3(0.06, 1.04, 0.045), 0.118, 11.0, "Hips", "cone", 24, 14, -10, 0],
-	"Torso": [Vector3(-0.085, 1.30, 0.045), Vector3(0.085, 1.30, 0.045), 0.150, 17.0, "Spine1_012", "cone", 20, 14, -8, 0],
+	"Spine1_012": [Vector3(-0.06, 1.04, 0.045), Vector3(0.06, 1.04, 0.045), 0.118, 11.0, "Hips", "cone", 14, 12, -6, 0],
+	"Torso": [Vector3(-0.085, 1.30, 0.045), Vector3(0.085, 1.30, 0.045), 0.150, 17.0, "Spine1_012", "cone", 12, 12, -5, 0],
 	"Head": [Vector3(0, 1.62, 0.0), Vector3(0, 1.70, 0.005), 0.100, 5.0, "Torso", "cone", 34, 40, 0, 0],
 	"UpperArm.L": ["UpperArm.L", "LowerArm.L", 0.052, 2.6, "Torso", "cone", 72, 40, 25, -35],
 	"UpperArm.R": ["UpperArm.R", "LowerArm.R", 0.052, 2.6, "Torso", "cone", 72, 40, 25, 35],
@@ -14,10 +14,10 @@ const ZONES := {
 	"LowerArm.R": ["LowerArm.R", "Fist.R", 0.042, 1.7, "UpperArm.R", "pli", 18, 115, 0, 0],
 	"LeftHand_037": ["LeftHand_037", "LeftHandMiddle2_045", 0.034, 0.8, "LowerArm.L", "cone", 40, 15, 0, 0],
 	"Fist.R": ["Fist.R", "RightHandMiddle2_026", 0.034, 0.8, "LowerArm.R", "cone", 40, 15, 0, 0],
-	"LeftUpLeg_02": ["LeftUpLeg_02", "LeftLeg_03", 0.080, 8.0, "Hips", "cone", 50, 30, 32, -8],
-	"RightUpLeg_06": ["RightUpLeg_06", "RightLeg_07", 0.080, 8.0, "Hips", "cone", 50, 30, 32, 8],
-	"LeftLeg_03": ["LeftLeg_03", "LeftFoot_04", 0.056, 4.0, "LeftUpLeg_02", "pli", 18, 112, 0, 0],
-	"RightLeg_07": ["RightLeg_07", "RightFoot_08", 0.056, 4.0, "RightUpLeg_06", "pli", 18, 112, 0, 0],
+	"LeftUpLeg_02": ["LeftUpLeg_02", "LeftLeg_03", 0.080, 8.0, "Hips", "cone", 36, 24, 18, -6],
+	"RightUpLeg_06": ["RightUpLeg_06", "RightLeg_07", 0.080, 8.0, "Hips", "cone", 36, 24, 18, 6],
+	"LeftLeg_03": ["LeftLeg_03", "LeftFoot_04", 0.056, 4.0, "LeftUpLeg_02", "pli", 18, 85, 0, 0],
+	"RightLeg_07": ["RightLeg_07", "RightFoot_08", 0.056, 4.0, "RightUpLeg_06", "pli", 18, 85, 0, 0],
 	"LeftFoot_04": ["LeftFootHeel_00", "LeftToeBase_05", 0.042, 1.5, "LeftLeg_03", "cone", 40, 22, 0, 0],
 	"RightFoot_08": ["RightFootHeel_010", "RightToeBase_09", 0.042, 1.5, "RightLeg_07", "cone", 40, 22, 0, 0],
 }

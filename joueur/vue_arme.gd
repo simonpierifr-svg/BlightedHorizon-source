@@ -8,7 +8,7 @@ const PROFONDEUR := 0.28    ## profondeur comprimée : l'arme ne traverse jamais
 const L_BRAS := 0.346903
 const L_AVANT := 0.246288
 const PLI_MAX_G := 1.05
-const PLI_MAX_D := 1.15
+const PLI_MAX_D := 1.35
 const SON_CHARGEUR := "Weapons/Reload"
 
 class Ressort:
@@ -78,7 +78,7 @@ func _ready() -> void:
 # ---------------------------------------------------------------- montage
 
 func _regle(m: BaseMaterial3D) -> BaseMaterial3D:
-	m.use_z_clip_scale = true; m.z_clip_scale = PROFONDEUR; m.use_fov_override = true; m.fov_override = FOV_ARME; m.metallic_specular = 0.32; m.disable_fog = true; _mats.append(m); return m
+	m.use_z_clip_scale = true; m.z_clip_scale = PROFONDEUR; m.use_fov_override = true; m.fov_override = FOV_ARME; m.metallic_specular = minf(m.metallic_specular, 0.32); m.disable_fog = true; _mats.append(m); return m
 
 func _maillage(mi: MeshInstance3D) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.extra_cull_margin = 4.0; mi.layers = 2; mi.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC; mi.lod_bias = 8.0
@@ -133,6 +133,7 @@ func _monter_armes() -> void:
 			var mi := MeshInstance3D.new(); mi.name = p; mi.mesh = load("res://joueur/modeles/%s_%s.res" % [f.nom, p]); _maillage(mi); r.add_child(mi); ps[p] = mi
 			for s in mi.mesh.get_surface_count():
 				var m := (mi.mesh.surface_get_material(s) as BaseMaterial3D).duplicate() as BaseMaterial3D
+				if m.resource_name == "garde": m.albedo_color = Color(0.58, 0.55, 0.52); m.metallic_specular = 0.2   # bois trop clair en plein soleil
 				if f.nom == "pistolet": m.albedo_color = Color(0.80, 0.81, 0.84)
 				mi.set_surface_override_material(s, _regle(m))
 		_pieces.append(ps)

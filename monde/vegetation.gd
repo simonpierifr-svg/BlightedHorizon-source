@@ -155,10 +155,10 @@ func sous_bois() -> void:
 	var nz := FastNoiseLite.new(); nz.seed = MondeRelief.GRAINE + 22; nz.frequency = 0.045; nz.fractal_octaves = 2
 	var pose := {}         # nom_variante -> tuile -> transforms
 	var poser := func(nom: String, p: Vector2, couche: bool) -> void:
-		if proche_evite(p, 0.8): return
 		var d: Array = SOUS[nom]; var nor := relief.normale(p.x, p.y); var s := lerpf(d[1], d[2], pow(al.randf(), 1.6)); var v: int = d[0][al.randi() % d[0].size()]
 		var up := Vector3.UP.lerp(nor, 0.95 if couche else 0.4).normalized(); var b := Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, al.randf() * TAU)
 		var t := Transform3D(b.scaled(Vector3.ONE * s), Vector3(p.x, relief.hauteur(p.x, p.y) - d[5] * s, p.y))
+		if proche_evite(p, 0.8) or (nom in ["sf_tronc_tombe", "dead_tree_trunk_02", "root_cluster_01"] and p.distance_to(Vector2(76.7, 58.9)) < 7.0): return          # passage départ-camp gardé libre
 		pose.get_or_add("%s:%d" % [nom, v], {}).get_or_add(Vector2i(int((p.x + 256.0) / T), int((p.y + 256.0) / T)), []).append(t)
 	for i in 30000:
 		var p := Vector2(al.randf_range(-215, 215), al.randf_range(-215, 215)); var q := relief.lire(p.x, p.y); var hh := relief.hauteur(p.x, p.y); var r := al.randf(); var a := nz.get_noise_2d(p.x, p.y)

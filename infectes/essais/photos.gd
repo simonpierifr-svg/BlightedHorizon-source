@@ -60,7 +60,7 @@ func photo_chute() -> void:
 	vise(Vector3(2.6, 2.9, 10.2), Vector3(0.2, 2.0, 6.0)); cam.fov = 46; await images(2)
 	var p: Vector3 = i.zones["Torso"].global_position + Vector3(0.05, 0.05, 0.16); i.toucher(30, p, Vector3(-0.35, -0.05, -1), "Torso", 9.0); await images(2); await prend("t0"); await images(8)
 	p = i.zones["Head"].global_position + Vector3(0, 0.05, 0.1); i.toucher(200, p, Vector3(-0.35, -0.05, -1), "Head", 9.0)
-	for k in [1, 4, 5, 6, 8, 30]: await images(k); await prend("t%d" % (n.size() + 1)); n.append("t%d" % (n.size() + 1))
+	for k in [2, 6, 7, 8, 10, 30]: await images(k); await prend("t%d" % (n.size() + 1)); n.append("t%d" % (n.size() + 1))
 	coller(["t0"] + n.slice(0, 5), "chute", 3); await images(150)
 	var h: Vector3 = i.zones["Hips"].global_position; vise(h + Vector3(1.4, 1.5, 1.9), h); await images(3); await prend("corps_sol")
 func photo_corps() -> void:
@@ -93,3 +93,32 @@ func photo_monde() -> void:
 		var p: Vector3 = d.origin + av * [3.4, 5.2, 6.4, 8.5, 10.0, 12.0][k] + lat * [-0.7, 1.4, -2.4, 2.6, 0.2, -3.2][k]; var i := creer(M[(k * 5 + 4) % 6], p.x, p.z, rad_to_deg(atan2(av.x, av.z)), 50 + k); i._v_voulue = [1.0, 3.2, 0.9, 3.4, 3.2, 0.9][k]; l.append(i)
 	await images(12); await prend("monde1")
 	var v: Node3D = l[0]; v.toucher(400, v.zones["Torso"].global_position - av * 0.15, av, "Torso", 14.0); await images(4); await prend("monde2"); await images(9); await prend("monde3")
+
+## Compare un ancien shader (3e argument, facultatif) au nouveau, de près, et mesure rugosité et spéculaire réels à l'écran.
+func photo_matiere() -> void:
+	var a := OS.get_cmdline_user_args(); var l: Array = []; var codes := {"n": (load("res://infectes/infecte.gdshader") as Shader).code}
+	if a.size() > 2: codes["a"] = FileAccess.get_file_as_string(a[2])
+	for k in 6: l.append(creer(M[k], -5.0 + k * 2, 6, 180, 3 + k))
+	cam.fov = 26; await images(12); var w: Environment = scene.get_child(0).environment
+	for v: String in codes:
+		for mes: bool in [false, true]:
+			var s := Shader.new(); s.code = codes[v]
+			if mes: s.code = s.code.replace("diffuse_burley, specular_schlick_ggx", "unshaded").insert(s.code.replace("diffuse_burley, specular_schlick_ggx", "unshaded").rfind("}"), "\tALBEDO = vec3(ROUGHNESS, SPECULAR, 1.0); EMISSION = vec3(0.0);\n")
+			w.tonemap_mode = Environment.TONE_MAPPER_LINEAR if mes else Environment.TONE_MAPPER_AGX; w.background_mode = Environment.BG_COLOR if mes else Environment.BG_SKY; w.background_color = Color.BLACK
+			var n: Array = []; var r: Array = []
+			for i in l: i.visible = true; i._mat.shader = s
+			for k in 6:
+				var t: Vector3 = l[k].zones["Head"].global_position + Vector3(0, -0.06, 0); vise(t + Vector3(0.22, 0.05, 1.15), t); await images(2); var nom := "%s%s%d" % [v, "r" if mes else "", k]; await prend(nom); n.append(nom)
+				if mes:
+					var im := Image.load_from_file("%s/%s.png" % [sortie, nom]); var ru: Array = []; var sp := 0.0
+					for y in range(0, im.get_height(), 3): for x in range(0, im.get_width(), 3):
+						var c := im.get_pixel(x, y)
+						if c.b > 0.97: ru.append(c.srgb_to_linear().r); sp += c.srgb_to_linear().g
+					ru.sort(); var nb := ru.size(); print("mesure %s %s : rugosité 5%% %.2f, médiane %.2f, 95%% %.2f ; spéculaire moyen %.2f (%d points)" % [v, M[k], ru[nb / 20], ru[nb / 2], ru[nb * 19 / 20], sp / nb, nb])
+			coller(n, ("matiere_" if not mes else "rugosite_") + v, 3)
+
+## Tout le contrôle en un seul lancement, pour ne pas occuper la file de rendu.
+func photo_lot() -> void:
+	for cas: String in ["chute", "marche", "matiere"]:
+		await call("photo_" + cas); for i in scene.get_children(): if i is CharacterBody3D: i.free()
+		await images(3)

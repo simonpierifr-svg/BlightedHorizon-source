@@ -11,12 +11,12 @@ const Effets := preload("res://infectes/effets.gd")
 const MODELES := ["Rodeur", "Femme", "Hazmat", "Ouvrier", "Soldat", "Ecorche"]
 ## Aspect par modèle : yeux dans la pose de repos (gauche, droit), teinte, terne, vernis, sale, santé
 const ASPECT := {
-	"Rodeur": {"yeux": [Vector3(0.0462, 1.6572, 0), Vector3(-0.0175, 1.6549, 0)], "terne": 0.40, "teinte": Vector3(0.80, 0.82, 0.80), "vernis": 0.0, "sante": 100.0},
-	"Femme": {"yeux": [Vector3(0.0408, 1.6784, 0), Vector3(-0.0228, 1.6804, 0)], "terne": 0.35, "teinte": Vector3(0.85, 0.85, 0.85), "vernis": 0.0, "sante": 85.0},
-	"Hazmat": {"terne": 0.30, "teinte": Vector3(0.80, 0.80, 0.72), "vernis": 0.75, "sante": 120.0},
-	"Ouvrier": {"yeux": [Vector3(0.0462, 1.6701, 0), Vector3(-0.0191, 1.6671, 0)], "terne": 0.35, "teinte": Vector3(0.85, 0.85, 0.85), "vernis": 0.0, "sante": 115.0},
-	"Soldat": {"yeux": [Vector3(0.0458, 1.6969, 0), Vector3(-0.0228, 1.6943, 0)], "terne": 0.25, "teinte": Vector3(0.90, 0.90, 0.88), "vernis": 0.0, "sante": 140.0},
-	"Ecorche": {"yeux": [Vector3(0.0309, 1.6857, 0), Vector3(-0.0426, 1.6844, 0)], "terne": 0.15, "teinte": Vector3(0.90, 0.88, 0.88), "vernis": 0.0, "sante": 90.0},
+	"Rodeur": {"uv": [0.374, 0.8], "yeux": [Vector3(0.0462, 1.6572, 0), Vector3(-0.0175, 1.6549, 0)], "terne": 0.40, "teinte": Vector3(0.80, 0.82, 0.80), "vernis": 0.0, "sante": 100.0},
+	"Femme": {"uv": [0.376, 0.65], "yeux": [Vector3(0.0408, 1.6784, 0), Vector3(-0.0228, 1.6804, 0)], "terne": 0.35, "teinte": Vector3(0.85, 0.85, 0.85), "vernis": 0.0, "sante": 85.0},
+	"Hazmat": {"uv": [0.401, 0.7], "terne": 0.30, "teinte": Vector3(0.80, 0.80, 0.72), "vernis": 0.75, "sante": 120.0},
+	"Ouvrier": {"uv": [0.326, 0.68], "yeux": [Vector3(0.0462, 1.6701, 0), Vector3(-0.0191, 1.6671, 0)], "terne": 0.35, "teinte": Vector3(0.85, 0.85, 0.85), "vernis": 0.0, "sante": 115.0},
+	"Soldat": {"uv": [0.282, 0.48], "yeux": [Vector3(0.0458, 1.6969, 0), Vector3(-0.0228, 1.6943, 0)], "terne": 0.25, "teinte": Vector3(0.90, 0.90, 0.88), "vernis": 0.0, "sante": 140.0},
+	"Ecorche": {"uv": [0.44, 0.95], "nu": 1.0, "yeux": [Vector3(0.0309, 1.6857, 0), Vector3(-0.0426, 1.6844, 0)], "terne": 0.15, "teinte": Vector3(0.90, 0.88, 0.88), "vernis": 0.0, "sante": 90.0},
 }
 
 @export var modele: String = "" ## Rodeur, Femme, Hazmat, Ouvrier, Soldat, Ecorche (vide : au hasard)
@@ -90,6 +90,7 @@ var _degage_t := 0.0          ## dégagement forcé : obstacle bas que les rayon
 var _degage_d := Vector3.ZERO
 var _echecs := 0
 var _enjambe := false
+var _genoux := {}               ## os du tibia -> flexion permise juste après la mort (°)
 var _longe_t := 0.0
 var _longe_d := 0.0
 var _garde_dir := 0.0
@@ -179,7 +180,9 @@ static func _matiere_de(m: String) -> ShaderMaterial:
 		var x := ShaderMaterial.new(); x.shader = load("res://infectes/infecte.gdshader"); var base := "res://import/Infecte_%s/Infecte_%s_corps_" % [m, m]
 		x.set_shader_parameter("couleur", load(base + "base.jpg"))
 		x.set_shader_parameter("relief", load(base + ("normal.png" if ResourceLoader.exists(base + "normal.png") else "normal.jpg")))
-		x.set_shader_parameter("bruit", load("res://infectes/textures/bruit.png")); _cache_matiere[m] = x
+		x.set_shader_parameter("bruit", load("res://infectes/textures/bruit.png"));
+		x.set_shader_parameter("detail_peau", load("res://infectes/textures/detail_peau.res")); x.set_shader_parameter("detail_tissu", load("res://infectes/textures/detail_tissu.res"))
+		x.set_shader_parameter("uv_corps", ASPECT[m].uv[0]); x.set_shader_parameter("uv_tete", ASPECT[m].uv[1]); x.set_shader_parameter("torse_nu", ASPECT[m].get("nu", 0.0)); _cache_matiere[m] = x
 	return _cache_matiere[m]
 
 func _matiere() -> void:
@@ -637,7 +640,7 @@ func _avancer(dt: float) -> void:
 	velocity = Vector3(t.x, velocity.y if absf(dt - get_physics_process_delta_time()) < 0.001 else (0.0 if is_on_floor() else t.y), t.z)
 	# à terre, le corps épouse la pente
 	var n := get_floor_normal() if is_on_floor() and etat == Etat.CHUTE else Vector3.UP
-	_incl = _incl.slerp(global_basis.inverse() * n if etat == Etat.CHUTE else Vector3.UP, 1.0 - exp(-dt * 4.0)).normalized()
+	_incl = _incl.lerp(global_basis.inverse() * n if etat == Etat.CHUTE else Vector3.UP, 1.0 - exp(-dt * 4.0)).normalized()
 	($Modele as Node3D).basis = Basis(Quaternion(Vector3.UP, _incl)) if _incl.y < 0.9999 else Basis.IDENTITY
 
 # ------------------------------------------------------------------ blessures
@@ -723,11 +726,30 @@ func _mourir(os: String, point: Vector3, dir: Vector3, force: float) -> void:
 	for z: String in zones:
 		var b: PhysicalBone3D = zones[z]; b.collision_layer = 8; b.collision_mask = 1 | 8
 		PhysicsServer3D.body_set_enable_continuous_collision_detection(b.get_rid(), true)
+	_basculer(os, dir, va, vit)
 	simulateur.physical_bones_start_simulation()
 	for z: String in zones: zones[z].linear_velocity = vit[z]
 	_pousser_corps(os, point, dir, force)
 	create_tween().tween_method(func(x: float) -> void: _mat.set_shader_parameter("regard", x), 1.0, 0.0, 1.5)
 	tue.emit()
+
+## Le corps bascule d'un bloc autour de ses pieds, dans le sens de sa course ou de la balle, genoux encore raides un court instant.
+func _basculer(os: String, dir: Vector3, va: Vector3, vit: Dictionary) -> void:
+	var pied: Vector3 = (zones["LeftFoot_04"].global_position + zones["RightFoot_08"].global_position) * 0.5
+	var sens := Vector3(dir.x, 0, dir.z).normalized() * (0.7 if Corps.partie(os).begins_with("jambe") else 1.4) + va
+	if sens.length() < 0.2: sens = -global_basis.z
+	var tour := Vector3.UP.cross(sens.normalized()) * 1.0
+	for z: String in zones: vit[z] += tour.cross(zones[z].global_position - pied)
+	_genoux.clear()
+	for l: Array in [["LeftUpLeg_02", "LeftLeg_03", "LeftFoot_04"], ["RightUpLeg_06", "RightLeg_07", "RightFoot_08"]]:
+		var a: Vector3 = zones[l[0]].global_position; var b: Vector3 = zones[l[1]].global_position; var c: Vector3 = zones[l[2]].global_position
+		var g := minf(maxf(rad_to_deg((b - a).angle_to(c - b)) + 6.0, 22.0), Corps.ZONES[l[1]][7]); _genoux[l[1]] = g
+		zones[l[1]].set("joint_constraints/angular_limit_upper", g)
+
+func _relacher_genoux() -> void:
+	var x := smoothstep(0.45, 1.1, _mort_t)
+	for z: String in _genoux: zones[z].set("joint_constraints/angular_limit_upper", lerpf(_genoux[z], Corps.ZONES[z][7], x))
+	if x >= 1.0: _genoux.clear()
 
 func _pousser_corps(os: String, point: Vector3, dir: Vector3, force: float) -> void:
 	if corps_fige: _degeler()
@@ -749,6 +771,7 @@ func _suivre_corps(dt: float) -> void:
 	if corps_fige:
 		if (Engine.get_physics_frames() + _num) % 30 == 0: _disparaitre_si_oublie()
 		return
+	if not _genoux.is_empty(): _relacher_genoux()
 	# le corps s'amollit puis se pose : l'amortissement monte avec le temps
 	var am := 1.2 if _mort_t < 1.2 else minf(1.2 + (_mort_t - 1.2) * 2.2, 9.0)
 	var vmax := 0.0

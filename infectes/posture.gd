@@ -1,5 +1,8 @@
 extends SkeletonModifier3D
 ## Corrections par-dessus l'animation : regard, pieds posés, recul local des os touchés, allure propre à chacun.
+const HAUT_POSE := 0.026            ## hauteur du pied (m) où l'appui commence, puis finit
+const HAUT_LEVER := 0.036
+const ECART_MAX := 0.16
 var regard := Vector3.ZERO          ## cible dans le repère du modèle
 var regard_poids := 0.0             ## voulu, 0 à 1
 var pieds_actifs := false
@@ -27,6 +30,10 @@ var _cou := -1
 var _tete := -1
 var _hanche := -1
 var _temps := 0.0
+var _ancre: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]   ## point d'appui tenu dans le monde
+var _ancre_os := PackedInt32Array([-1, -1])
+var _ecart: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]   ## correction horizontale (repère du modèle)
+var _appui_os: Array = []           # [orteils, talon] de chaque pied
 var _phase := 0.0
 var _avant_local := Vector3.ZERO
 
@@ -34,6 +41,7 @@ func preparer(sk: Skeleton3D, graine: RandomNumberGenerator) -> void:
 	_cou = sk.find_bone("Neck"); _tete = sk.find_bone("Head"); _hanche = sk.find_bone("Hips")
 	_avant_local = (sk.get_bone_global_rest(_tete).basis.inverse() * Vector3(0, 0, -1)).normalized()
 	_jambes = [[sk.find_bone("LeftUpLeg_02"), sk.find_bone("LeftLeg_03"), sk.find_bone("LeftFoot_04")], [sk.find_bone("RightUpLeg_06"), sk.find_bone("RightLeg_07"), sk.find_bone("RightFoot_08")]]
+	_appui_os = [[sk.find_bone("LeftToeBase_05"), sk.find_bone("LeftFootHeel_00")], [sk.find_bone("RightToeBase_09"), sk.find_bone("RightFootHeel_010")]]
 	_phase = graine.randf() * 20.0
 	var pli := graine.randf_range(-0.05, 0.20); var cote := graine.randf_range(-0.10, 0.10)
 	_allure = [
@@ -103,14 +111,15 @@ func _appuis(sk: Skeleton3D, d: float, k: float) -> void:
 	var a := 1.0 - exp(-d * 14.0)
 	for i in 2: _h[i] = lerpf(_h[i], clampf(sol[i], -0.35, 0.35), a)
 	_bassin = lerpf(_bassin, minf(minf(_h[0], _h[1]), 0.0), 1.0 - exp(-d * 8.0))
-	if absf(_h[0]) + absf(_h[1]) + absf(_bassin) < 0.006: return
+	_ancrer(sk, d, k)
+	if absf(_h[0]) + absf(_h[1]) + absf(_bassin) + _ecart[0].length() + _ecart[1].length() < 0.006: return
 	var g := sk.get_bone_global_pose(_hanche); var cibles: Array[Transform3D] = []
 	for i in 2: cibles.append(sk.get_bone_global_pose(_jambes[i][2]))
 	g.origin.y += _bassin * _pp; sk.set_bone_global_pose(_hanche, g)
 	for i in 2:
 		var j: Array = _jambes[i]
 		var gh := sk.get_bone_global_pose(j[0]); var gk := sk.get_bone_global_pose(j[1]); var ga := sk.get_bone_global_pose(j[2])
-		var cible := cibles[i]; cible.origin.y += _h[i] * _pp
+		var cible := cibles[i]; cible.origin += (Vector3.UP * _h[i] + _ecart[i]) * _pp
 		var h := gh.origin; var l1 := h.distance_to(gk.origin); var l2 := gk.origin.distance_to(ga.origin)
 		var v := cible.origin - h; var dist := clampf(v.length(), 0.25, (l1 + l2) * 0.995); var dir := v.normalized()
 		var pli := (gk.origin - h) - dir * (gk.origin - h).dot(dir)
@@ -122,3 +131,19 @@ func _appuis(sk: Skeleton3D, d: float, k: float) -> void:
 		sk.set_bone_global_pose(j[0], Transform3D(b1, h)); sk.set_bone_global_pose(j[1], Transform3D(b2, genou))
 		var inc := Quaternion(Vector3.UP, pentes[i]) if pentes[i].y > 0.6 else Quaternion.IDENTITY
 		sk.set_bone_global_pose(j[2], Transform3D(Basis(Quaternion.IDENTITY.slerp(inc, _pp)) * cible.basis, chev))
+
+## Dès qu'un pied touche le sol, son point d'appui (talon ou orteils) reste fixe dans le monde jusqu'au lever :
+## l'animation de course fait encore avancer le pied pendant les premiers centièmes du contact.
+func _ancrer(sk: Skeleton3D, d: float, k: float) -> void:
+	var gt := sk.global_transform; var inv := gt.basis.inverse()
+	for i in 2:
+		var o: int = _appui_os[i][0]; var p := sk.get_bone_global_pose(o).origin; var q := sk.get_bone_global_pose(_appui_os[i][1]).origin
+		if q.y < p.y: o = _appui_os[i][1]; p = q
+		var tenu := _ancre_os[i] >= 0
+		if k > 0.9 and bouge > 0.05 and p.y < (HAUT_LEVER if tenu else HAUT_POSE):
+			if _ancre_os[i] != o: _ancre_os[i] = o; _ancre[i] = gt * (p + _ecart[i]) # début du contact, ou passage du talon aux orteils
+			var e := inv * (_ancre[i] - gt * p); e.y = 0.0
+			if e.length() > ECART_MAX: e = e.limit_length(ECART_MAX); _ancre[i] = gt * (p + e)
+			_ecart[i] = e
+		else:
+			_ancre_os[i] = -1; _ecart[i] *= exp(-d * 11.0)

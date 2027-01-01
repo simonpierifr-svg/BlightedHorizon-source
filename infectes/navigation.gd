@@ -4,6 +4,7 @@ const TUILE := 24.0
 const MARGE := 1.5
 const RAYON := 2            ## tuiles autour de celle du joueur (2 = 120 m de côté)
 const PAS := 1.0            ## maille du terrain
+const CELLULE := 0.125       ## assez fin pour les portes (1,2 m) et les escaliers (1 m)
 const ECHELLE := 0.25       ## finesse de fusion des sommets
 const BUDGET_US := 700      ## temps maximal par image sur le fil principal
 
@@ -18,13 +19,17 @@ var pire_ou := ""
 var etape_nom := ""
 var _file: Array[Vector2i] = []
 var _en_cours := false
+var _tuile := Vector2i.ZERO ## celle qui est en cours
 var _etape: Dictionary = {}
 var _centre := Vector2i(99999, 0)
 var _faces := {}            ## forme (RID) -> triangles
 var _attente := 4
 var _tache := -1
 
-func demarrer(m: Node3D) -> void: monde = m; _attente = 4; _centre = Vector2i(99999, 0); set_physics_process(true)
+func demarrer(m: Node3D) -> void:
+	monde = m; var carte := m.get_world_3d().navigation_map # réglée avant la première tuile
+	NavigationServer3D.map_set_cell_size(carte, CELLULE); NavigationServer3D.map_set_cell_height(carte, CELLULE); NavigationServer3D.map_set_merge_rasterizer_cell_scale(carte, ECHELLE)
+	_attente = 4; _centre = Vector2i(99999, 0); set_physics_process(true)
 func prete_en(p: Vector3) -> bool: return regions.has(_case(p))
 func _case(p: Vector3) -> Vector2i: return Vector2i(floori(p.x / TUILE), floori(p.z / TUILE))
 
@@ -47,13 +52,13 @@ func _planifier() -> void:
 	_file.clear()
 	for x in range(-RAYON, RAYON + 1): for y in range(-RAYON, RAYON + 1):
 		var c := _centre + Vector2i(x, y)
-		if not regions.has(c): _file.append(c)
+		if not regions.has(c) and not (_en_cours and c == _tuile): _file.append(c) # jamais deux fois la même tuile
 	_file.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - _centre).length_squared() < (b - _centre).length_squared())
 	for c: Vector2i in regions.keys():
 		if maxi(absi(c.x - _centre.x), absi(c.y - _centre.y)) > RAYON + 1: NavigationServer3D.free_rid(regions[c]); regions.erase(c)
 
 func _commencer(c: Vector2i) -> void:
-	_en_cours = true
+	_en_cours = true; _tuile = c
 	var n := int((TUILE + 2.0 * MARGE) / PAS) + 1
 	var h := PackedFloat32Array(); h.resize(n * n)
 	_etape = {"c": c, "n": n, "i": 0, "h": h, "src": NavigationMeshSourceGeometryData3D.new(), "formes": [], "f": -1, "min": 1e9, "max": -1e9}
@@ -94,8 +99,8 @@ func _avancer(t0: int) -> void:
 		_ajouter(e.src, e.formes[e.f]); e.f += 1
 		if Time.get_ticks_usec() - t0 > BUDGET_US: return
 	# 3. cuisson sur un autre fil
-	var m := NavigationMesh.new(); m.cell_size = 0.25; m.cell_height = 0.25; m.agent_radius = 0.5; m.agent_height = 1.75; m.agent_max_climb = 0.5; m.agent_max_slope = 48.0
-	m.region_min_size = 4.0; m.edge_max_error = 1.0; m.border_size = 1.0; m.detail_sample_distance = 3.0
+	var m := NavigationMesh.new(); m.cell_size = CELLULE; m.cell_height = CELLULE; m.agent_radius = 0.375; m.agent_height = 1.75; m.agent_max_climb = 0.5; m.agent_max_slope = 48.0
+	m.region_min_size = 8.0; m.edge_max_error = 1.0; m.border_size = 1.0; m.detail_sample_distance = 3.0
 	m.filter_baking_aabb = AABB(Vector3(c.x * TUILE - 1.0, e.min - 2.0, c.y * TUILE - 1.0), Vector3(TUILE + 2.0, e.max - e.min + 12.0, TUILE + 2.0))
 	_etape = {}; etape_nom = "lancement"
 	if _tache >= 0: WorkerThreadPool.wait_for_task_completion(_tache)
@@ -126,10 +131,11 @@ func _nettoyer(m: NavigationMesh) -> void:
 
 func _finir(c: Vector2i, m: NavigationMesh) -> void:
 	_etape = {}; _en_cours = false; cuites += 1
-	if not is_inside_tree(): return
+	if not is_inside_tree() or not is_instance_valid(monde): return
+	if maxi(absi(c.x - _centre.x), absi(c.y - _centre.y)) > RAYON + 1: return # le joueur est déjà loin
+	if regions.has(c): NavigationServer3D.free_rid(regions[c])
 	var r := NavigationServer3D.region_create()
 	NavigationServer3D.region_set_map(r, monde.get_world_3d().navigation_map)
-	NavigationServer3D.map_set_merge_rasterizer_cell_scale(monde.get_world_3d().navigation_map, ECHELLE) # sommets proches jamais confondus
 	if m: NavigationServer3D.region_set_navigation_mesh(r, m)
 	regions[c] = r; tuile_prete.emit(c)
 

@@ -4,6 +4,11 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 uniform sampler2D couleur : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D bruit : filter_linear_mipmap, repeat_enable;
+uniform sampler2D detail_peau : filter_linear_mipmap_anisotropic, repeat_enable;  // pente (rg) et hauteur (b) : pores, sillons
+uniform sampler2D detail_tissu : filter_linear_mipmap_anisotropic, repeat_enable; // trame
+uniform float uv_corps = 0.38; // unités UV par mètre, mesurées sur chaque modèle
+uniform float uv_tete = 0.75;
+uniform float torse_nu = 0.0;
 uniform float graine = 0.0;
 uniform float humide : hint_range(0, 1) = 0.7;
 uniform float sale : hint_range(0, 1) = 0.6;
@@ -33,8 +38,11 @@ void fragment() {
 	vec4 coul = textureLod(bruit, vec2((p.x + p.z * 0.7) * 5.0, p.y * 0.35), 1.0); // coulures verticales
 	vec3 c = texture(couleur, UV).rgb;
 	float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+	// plaies déjà peintes dans la texture : rouge sombre sans jaune, elles restent humides
+	float plaie_t = smoothstep(0.55, 0.78, (c.r - c.g) / max(c.r, 0.01)) * (1.0 - smoothstep(0.05, 0.14, (c.g - c.b) / max(c.r, 0.01))) * (1.0 - smoothstep(0.10, 0.22, l)) * smoothstep(0.015, 0.05, c.r);
 	// peau : chaude et claire, seulement tête, cou et mains
 	float zone_p = max(smoothstep(1.46, 1.52, repos.y), smoothstep(0.36, 0.40, abs(repos.x)) * (1.0 - smoothstep(0.95, 1.02, repos.y)));
+	zone_p = max(zone_p, torse_nu * smoothstep(1.00, 1.03, repos.y));
 	float peau = zone_p * smoothstep(0.02, 0.10, (c.r - c.b) / max(l, 0.02) * 0.5) * (1.0 - vernis);
 	c = mix(c, vec3(l), terne * (1.0 - peau * 0.45));
 	c *= teinte;
@@ -50,15 +58,30 @@ void fragment() {
 	// eau : tissu assombri, reflets par plaques et en coulures
 	float eau = humide * smoothstep(0.30, 0.66, b1.a * 0.5 + coul.g * 0.45 + 0.12 + max(repos_n.y, 0.0) * 0.25);
 	c *= 1.0 - eau * 0.42 * (1.0 - peau) * (1.0 - vernis * 0.7);
-	// grain fin tiré du relief et de la couleur : casse les reflets lisses de plastique
+	// micro-relief : pores sur la peau, trame sur les vêtements ; s'efface entre 2,5 et 4,5 m
 	vec4 grain = texture(bruit, UV * 14.0);
-	float rug = mix(0.95, 0.60, eau * eau);
-	rug = mix(rug, mix(0.66, 0.46, eau), peau);
+	float dens = repos.y > 1.47 ? uv_tete : uv_corps;
+	vec2 uvm = UV / dens; vec2 gx = dFdx(UV) / dens; vec2 gy = dFdy(UV) / dens; // en mètres
+	float pres = 1.0 - smoothstep(2.5, 4.5, length(VERTEX));
+	vec3 dp = vec3(0.5); vec3 dt = vec3(0.5); float taches_p = 0.5;
+	if (pres > 0.0) {
+		dp = mix(dp, textureGrad(detail_peau, uvm / 0.06, gx / 0.06, gy / 0.06).rgb, pres);
+		dt = mix(dt, textureGrad(detail_tissu, uvm / 0.04, gx / 0.04, gy / 0.04).rgb, pres);
+	}
+	taches_p = textureGrad(bruit, uvm * 9.0, gx * 9.0, gy * 9.0).r * 0.6 + textureGrad(bruit, uvm * 31.0, gx * 31.0, gy * 31.0).g * 0.4;
+	// peau morte : mate, livide, tachée ; crasse au creux des sillons
+	c *= mix(1.0, 0.62 + dp.b * 0.62, peau * 0.75);
+	c = mix(c, c * mix(vec3(0.62, 0.50, 0.50), vec3(1.10, 1.10, 1.02), smoothstep(0.30, 0.66, taches_p)), peau * 0.75);
+	c *= mix(1.0, 0.66 + dt.b * 0.55, (1.0 - peau) * (1.0 - vernis * 0.7) * (1.0 - boue * 0.5));
+	float rug = mix(0.97, 0.66, eau * eau);
+	float moite = smoothstep(0.62, 0.80, b1.a * 0.6 + b2.r * 0.4); // rares plaques encore moites
+	rug = mix(rug, mix(0.86, 0.58, moite * humide) + (0.5 - dp.b) * 0.16 + (0.5 - taches_p) * 0.20, peau);
 	float tete = smoothstep(1.50, 1.56, repos.y);
-	rug = mix(rug, 0.72, tete * (1.0 - peau) * (1.0 - vernis)); // cheveux
-	rug = mix(rug, mix(0.42, 0.20, eau), vernis);
+	rug = mix(rug, 0.80, tete * (1.0 - peau) * (1.0 - vernis)); // cheveux
+	rug = mix(rug, mix(0.74, 0.40, eau * eau), vernis);
 	rug = mix(rug, mix(0.88, 0.45, humide * smoothstep(0.4, 0.7, b1.a)), boue);
 	rug += (b2.g - 0.5) * 0.14 + (grain.g - 0.5) * 0.30 + (l - 0.25) * 0.12;
+	rug = mix(rug, 0.34 + (0.5 - grain.g) * 0.25, plaie_t * (1.0 - boue) * 0.85);
 	c *= 0.90 + grain.g * 0.20;
 	// sang : plaie sombre, auréole imbibée, coulures vers le bas
 	float sang = 0.0; float plaie = 0.0;
@@ -77,7 +100,10 @@ void fragment() {
 	c = mix(c, csang, sang * 0.93);
 	c = mix(c, vec3(0.010, 0.0015, 0.001), plaie);
 	rug = mix(rug, mix(0.20, 0.55, sechage), sang * 0.9);
-	NORMAL_MAP = texture(relief, UV).rgb;
+	vec3 nm = texture(relief, UV).rgb;
+	float couvert = (1.0 - boue * 0.6) * (1.0 - sang * 0.7);
+	nm.xy += ((dp.xy - 0.5) * peau * 0.75 + (dt.xy - 0.5) * (1.0 - peau) * (1.0 - tete * 0.8) * mix(0.75, 0.35, vernis)) * couvert;
+	NORMAL_MAP = nm;
 	NORMAL_MAP_DEPTH = mix(1.0, 0.75, eau * (1.0 - peau));
 	// yeux : voilés, humides, léger reflet qui les rend lisibles dans l'ombre
 	float dg = length((repos.xy - oeil_g.xy) * vec2(1.0, 1.75)); float dd = length((repos.xy - oeil_d.xy) * vec2(1.0, 1.75));
@@ -93,7 +119,7 @@ void fragment() {
 	EMISSION = vec3(0.55, 0.60, 0.42) * iris * (1.0 - pup) * pow(clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0) * 0.12 * regard;
 	ALBEDO = c;
 	ROUGHNESS = clamp(rug, 0.07, 1.0);
-	SPECULAR = mix(0.34, 0.5, max(eau, sang));
-	SSS_STRENGTH = peau * (1.0 - sang) * (1.0 - boue) * 0.12;
+	SPECULAR = max(mix(mix(0.30, 0.45, eau * (1.0 - peau)), 0.5, max(sang, plaie_t)), globe * 0.6);
+	SSS_STRENGTH = peau * (1.0 - sang) * (1.0 - boue) * 0.04;
 	AO = mix(1.0, 0.8, boue); AO_LIGHT_AFFECT = 0.3;
 }

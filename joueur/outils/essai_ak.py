@@ -1,0 +1,11 @@
+from solve import *; import sys,time
+S=sys.argv[1]; A=Arme("fusil"); t0=time.time()
+C=Champ(A,(-.09,-.12,.03),(.10,.12,.30)); C2=Champ(A,(-.12,-.09,-.28),(.12,.2,.04)); print("champs",time.time()-t0)
+epd,epg=np.array([.19,-.02,.42]),np.array([-.15,-.08,.36])
+T=D.poignet((.013,-.008,.196),(0,.95,-.31),(.9,0,.42))
+d=resous(D,C,T,{1:np.array([-.001,.027,.1115])},pouce=np.array([-.024,.012,.158]),po0=[-6,-30,35,5,8,5],avb=(-.35,.45,-.8)); bilan(D,d,C)
+TG=Ga.poignet((0,.045,-.105),(-.3,0,-.95),(-.35,-.93,0.1))
+g=resous(Ga,C2,TG,{},contact=(1,2,3,4),pouce=np.array([-.034,.085,-.14]),avb=(.3,.45,-.8)); bilan(Ga,g,C2); print(time.time()-t0)
+gl=globaux({D:d["M"],Ga:g["M"]},np.eye(4),{".R":epd,".L":epg},{".R":(.7,-1,0),".L":(-.6,-1,0)}); print(D.info,Ga.info)
+controle(A,gl,(0,0,.15),S+"/ak1.png",.24,vues=["droite","gauche","dessus","dessous","devant","arriere-gauche","avant-gauche"],oeil=((-.10,.26,.40),(-.08,.05,-.6),60),oeil_vise=((0,.14,.34),(0,.13,-.6),50))
+controle(A,gl,(0,.06,-.12),S+"/ak2.png",.24)

@@ -68,21 +68,20 @@ func limites() -> void:
 func lumiere() -> void:
 	var s := SOLEIL.normalized()
 	soleil = DirectionalLight3D.new(); soleil.name = "Soleil"; add_child(soleil); soleil.look_at_from_position(s * 50.0, Vector3.ZERO)
-	soleil.light_color = Color(1.0, 0.71, 0.43); soleil.light_energy = 5.2; soleil.light_angular_distance = 0.0; soleil.shadow_enabled = true; soleil.shadow_blur = 1.4; soleil.light_volumetric_fog_energy = 0.6
+	soleil.light_color = Color(1.0, 0.71, 0.43); soleil.light_energy = 5.2; soleil.light_angular_distance = 0.0; soleil.shadow_enabled = true; soleil.shadow_blur = 1.4; soleil.light_volumetric_fog_energy = 0.36
 	soleil.directional_shadow_blend_splits = true; soleil.directional_shadow_split_1 = 0.07; soleil.directional_shadow_split_2 = 0.2; soleil.directional_shadow_split_3 = 0.48; soleil.directional_shadow_fade_start = 0.85; soleil.shadow_normal_bias = 1.2; soleil.shadow_bias = 0.04
 	env = Environment.new(); var ciel := ShaderMaterial.new(); ciel.shader = load("res://monde/shaders/ciel.gdshader"); ciel.set_shader_parameter("soleil", s)
 	env.background_mode = Environment.BG_SKY; env.sky = Sky.new(); env.sky.sky_material = ciel; env.sky.radiance_size = Sky.RADIANCE_SIZE_256; env.sky.process_mode = Sky.PROCESS_MODE_QUALITY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.ambient_light_energy = 0.66; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 1.15; env.tonemap_agx_contrast = 1.5; env.tonemap_agx_white = 12.0
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_exposure = 0.97; env.tonemap_agx_contrast = 1.5; env.tonemap_agx_white = 12.0
 	env.ssao_enabled = true; env.ssao_radius = 1.4; env.ssao_intensity = 2.2; env.ssao_power = 1.4; env.ssao_light_affect = 0.12
 	env.ssil_enabled = true; env.ssil_radius = 4.0; env.ssil_intensity = 0.8
 	env.ssr_enabled = true; env.ssr_max_steps = 48; env.ssr_fade_in = 0.1; env.ssr_fade_out = 2.0; env.ssr_depth_tolerance = 0.4
 	env.glow_enabled = true; env.glow_intensity = 0.35; env.glow_strength = 1.0; env.glow_bloom = 0.03; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT; env.glow_hdr_threshold = 1.4
-	env.fog_enabled = true; env.fog_light_color = Color(0.62, 0.60, 0.57); env.fog_light_energy = 0.55; env.fog_sun_scatter = 0.12; env.fog_density = 0.0016; env.fog_sky_affect = 0.12; env.fog_aerial_perspective = 0.25; env.fog_height = 1.5; env.fog_height_density = 0.01
+	env.fog_enabled = true; env.fog_light_color = Color(0.62, 0.60, 0.57); env.fog_light_energy = 0.55; env.fog_sun_scatter = 0.05; env.fog_density = 0.0016; env.fog_sky_affect = 0.12; env.fog_aerial_perspective = 0.25; env.fog_height = 1.5; env.fog_height_density = 0.01
 	env.volumetric_fog_enabled = true; env.volumetric_fog_density = 0.0028; env.volumetric_fog_albedo = Color(0.96, 0.93, 0.88); env.volumetric_fog_anisotropy = 0.42; env.volumetric_fog_length = 110.0; env.volumetric_fog_detail_spread = 2.2; env.volumetric_fog_ambient_inject = 0.16; env.volumetric_fog_sky_affect = 0.0; env.volumetric_fog_gi_inject = 0.3
-	env.sdfgi_use_occlusion = true; env.sdfgi_cascades = 4; env.sdfgi_min_cell_size = 0.3; env.sdfgi_energy = 0.55; env.sdfgi_bounce_feedback = 0.2; env.sdfgi_y_scale = Environment.SDFGI_Y_SCALE_75_PERCENT; env.sdfgi_read_sky_light = true
 	env.adjustment_enabled = true; env.adjustment_saturation = 1.12; env.adjustment_contrast = 1.08
-	var a := CameraAttributesPractical.new(); a.auto_exposure_enabled = true; a.auto_exposure_scale = 0.4; a.auto_exposure_speed = 0.6; a.auto_exposure_min_sensitivity = 75.0; a.auto_exposure_max_sensitivity = 160.0
+	var a := CameraAttributesPractical.new(); a.auto_exposure_enabled = true; a.auto_exposure_scale = 0.4; a.auto_exposure_speed = 0.6; a.auto_exposure_min_sensitivity = 36.0; a.auto_exposure_max_sensitivity = 160.0
 	monde_env = WorldEnvironment.new(); monde_env.environment = env; monde_env.camera_attributes = a; add_child(monde_env)
 
 func eau(tr: Texture2D) -> void:
@@ -102,7 +101,7 @@ func ambiance() -> void:
 	for a in 4: var q := MondeRelief.LAC + Vector2.from_angle(a * TAU / 4.0 - 0.15) * 58.0; son.call("res://monde/sons/rive.wav", Vector3(q.x, 0.2, q.y), -8.0, 50.0)
 	poussiere = lieux.particules(Vector3.ZERO, 420, 9.0, "grain", {"teinte": Color(1.0, 0.76, 0.46), "force": 0.55}, 0.014, Vector3(9, 3.5, 9), Vector3(0.06, 0.02, -0.03), 0.5); add_child(poussiere)
 	for p: Vector2 in [Vector2(-1, 30), Vector2(6, 58), Vector2(22, -22), Vector2(64, -38), Vector2(30, 104)]: add_child(lieux.particules(Vector3(p.x, relief.hauteur(p.x, p.y) + 1.2, p.y), 16, 8.0, "grain", {"teinte": Color(0.75, 1.0, 0.35), "force": 3.5, "clignote": true}, 0.05, Vector3(8, 0.9, 8), Vector3(0.12, 0.03, 0.08), 0.9))
-	nappe.call(MondeRelief.LAC, Vector3(170, 7, 170), 0.007, EAU)
+	nappe.call(MondeRelief.LAC, Vector3(170, 7, 170), 0.004, EAU)
 	for p: Vector2 in [Vector2(84, -44), Vector2(16, -12), Vector2(6, 58), Vector2(70, -90), Vector2(126, -10), Vector2(-24, -58), Vector2(84, 10)]: nappe.call(p, Vector3(56, 6.5, 56), 0.011, relief.hauteur(p.x, p.y) - 0.6)
 
 ## 0 bas, 1 moyen, 2 haut, 3 ultra
@@ -113,5 +112,5 @@ func qualite(n: int) -> void:
 	RenderingServer.directional_shadow_atlas_set_size([2048, 3072, 4096, 6144][n], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][n])
 	RenderingServer.environment_set_volumetric_fog_volume_size([64, 80, 112, 160][n], [48, 64, 96, 128][n]); env.volumetric_fog_length = [70.0, 90.0, 110.0, 130.0][n]
-	env.sdfgi_enabled = n >= 3; env.ssil_enabled = n >= 2; env.ssao_enabled = n >= 1; env.ssr_enabled = n >= 1; env.ssr_max_steps = [16, 24, 48, 80][n]
+	env.ssil_enabled = n >= 2; env.ssao_enabled = n >= 1; env.ssr_enabled = n >= 1; env.ssr_max_steps = [16, 24, 48, 80][n]
 	mat_eau.set_shader_parameter("pas_reflet", [0, 14, 26, 40][n])

@@ -53,21 +53,20 @@ func essai_errance() -> void:
 	note("cycles tous différents", phases.size() == 5)
 
 func essai_glisse() -> void:
-	# vitesse au sol du pied d'appui en marche et en course
+	# vitesse au sol du point d'appui dans la pose affichée (après correction des pieds), joueur proche
 	for v: float in [0.8, 3.4]:
-		var i := creer(-8, 20, 0, 5, false); i._v_voulue = v; await secondes(1.5)
-		var somme := 0.0; var n := 0; var pr := {}; var d := 0.0; var p0 := i.global_position
+		placer_joueur(-8, 14); var i := creer(-14, 14, -90, 5, false); i._v_voulue = v; await secondes(1.5); var r := {}; var pr := {}; var somme := 0.0; var n := 0; var p0 := i.global_position
+		i.squelette.skeleton_updated.connect(func() -> void: for os: String in ["LeftToeBase_05", "RightToeBase_09", "LeftFootHeel_00", "RightFootHeel_010"]: r[os] = i.squelette.global_transform * i.squelette.get_bone_global_pose(i.squelette.find_bone(os)).origin)
 		for t in 120:
-			await process_frame; await physics_frame
-			var m := 1e9; var bas := ""
-			for os: String in ["LeftToeBase_05", "RightToeBase_09", "LeftFootHeel_00", "RightFootHeel_010"]:
-				var p: Vector3 = i.squelette.global_transform * i.squelette.get_bone_global_pose(i.squelette.find_bone(os)).origin
-				var h: float = p.y - monde.hauteur(p.x, p.z)
-				if pr.has(os) and h < m: m = h; bas = os; d = Vector2(p.x - pr[os].x, p.z - pr[os].z).length()
+			placer_joueur(i.global_position.x + 5, i.global_position.z); await process_frame; await physics_frame
+			var m := 1e9; var d := 0.0
+			for os: String in r:
+				var p: Vector3 = r[os]; var h: float = p.y - monde.hauteur(p.x, p.z)
+				if pr.has(os) and h < m: m = h; d = Vector2(p.x - pr[os].x, p.z - pr[os].z).length()
 				pr[os] = p
-			if bas != "" and m < 0.03: somme += d; n += 1
+			if m < 0.03: somme += d; n += 1
 		var g := somme / maxf(n, 1) * 60.0; var vm := p0.distance_to(i.global_position) / 2.0
-		note("glissement du pied d'appui à %.2f m/s réels : %.2f m/s" % [vm, g], g < vm * 0.3 + 0.08 and vm > v * 0.8); i.free()
+		note("glissement du pied d'appui à %.2f m/s réels : %.2f m/s" % [vm, g], n > 20 and g < vm * 0.1 + 0.05 and vm > v * 0.8); i.free()
 
 func essai_vue() -> void:
 	placer_joueur(0, 0)
