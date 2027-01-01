@@ -1,4 +1,4 @@
-# Blighted Horizon, version Godot 2
+# Blighted Horizon, version Godot 3
 
 Un morceau d'île jouable, refait sous Godot 4.8, pour le comparer à la version Unity. Les deux versions s'installent côte à côte : celle-ci ne remplace rien.
 
@@ -13,17 +13,20 @@ Si Windows affiche « Windows a protégé votre ordinateur » : *Informations co
 
 Si ça manque de fluidité : **Options**, puis *Qualité de l'image* ou *Résolution de rendu*.
 
-## La mission
-Rejoins le camp, remets la radio en marche, tiens 90 secondes, puis cours au ponton. Compte 5 à 10 minutes.
+## L'histoire : Dernier signal
+Depuis trois soirs, la voix d'Élise ne passe plus à la radio. Sacha part la chercher.
 
-La partie s'enregistre toute seule : l'écran titre propose alors **Continuer**.
+Cinq chapitres, 20 étapes, 9 cinématiques. Compte 15 à 20 minutes. Un repère orange suit les sentiers et indique la distance ; si tu te perds, le jeu te redit où aller. Après une mort, tu repars au début de l'étape.
 
-## Nouveau dans la version 2
-- La nuit tombe pendant la mission, et il pleut pendant l'appel radio.
-- Sac, objets à ramasser, bandages, fabrication, cocktail incendiaire.
-- Les fûts rouges explosent quand on tire dessus.
-- Mots à lire, sauvegarde, réglages du son.
-- *Qualité automatique* : le jeu baisse la qualité par paliers s'il passe sous 50 images par seconde.
+Pour passer une cinématique : maintiens **croix**. La partie s'enregistre toute seule, et l'écran titre propose **Continuer**. Une partie commencée dans la version 2 est reprise au bon endroit de la nouvelle histoire.
+
+## Nouveau dans la version 3
+- **Presque tout se casse**, chaque matière avec sa résistance : enduit, pierres et mortier, poutres, planches, tuiles, vitres, câbles, meubles, caisses, sacs de sable, arbres. Les murs montrent leur intérieur, les débris tombent et restent, les trous se traversent.
+- À titre d'ordre de grandeur, au fusil : 1 balle pour une vitre, 13 pour percer un mur, 18 pour percer le plancher, 30 pour abattre un bouleau. Un fût rouge ouvre une façade.
+- Les dégâts sont gardés dans la sauvegarde.
+- Histoire entièrement réécrite et guidée.
+
+Ne se cassent pas : la radio et sa table, le ponton (l'histoire serait bloquée), le terrain et les rochers. La pluie n'entre pas encore par un toit percé.
 
 ## Commandes
 | Manette PS5 | Clavier | Action |

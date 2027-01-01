@@ -37,11 +37,19 @@ func boite_de(o: Node3D) -> AABB:
 func sur(p: Vector2, y := 0.0) -> Vector3: return Vector3(p.x, relief.hauteur(p.x, p.y) + y, p.y)
 
 ## pose un modèle : taille (m) du plus grand côté ou 0, debout (axe Z vers le haut), incline (suit la pente), sol (Y imposé, sinon terrain)
+## plastique vieilli dehors : gris sale, pas blanc neuf
+func _salir(m: Node3D, c: Color) -> void:
+	for x: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
+		for i in x.mesh.get_surface_count():
+			var a := x.mesh.surface_get_material(i)
+			if a is BaseMaterial3D: var n: BaseMaterial3D = a.duplicate(); n.albedo_color *= c; n.metallic_specular = 0.3; x.set_surface_override_material(i, n)
+
 func pose(nom: String, p: Vector2, rot: float, o := {}) -> Node3D:
 	if not _scenes.has(nom): _scenes[nom] = load("res://import/%s/%s.gltf" % [nom, nom])
 	var m: Node3D = _scenes[nom].instantiate(); var corps := StaticBody3D.new(); corps.name = nom; corps.set_meta("matiere", o.get("matiere", "metal")); corps.add_child(m)
 	if o.get("debout", false): m.rotation.x = -PI / 2.0
 	var enveloppe := Node3D.new(); corps.remove_child(m); enveloppe.add_child(m); var b := boite_de(enveloppe); enveloppe.remove_child(m); enveloppe.free(); corps.add_child(m)
+	if nom == "plastic_monobloc_chair_01": _salir(m, Color(0.50, 0.49, 0.45))
 	var k := 1.0
 	if o.has("taille"): k = o.taille / b.size[b.size.max_axis_index()]
 	m.transform = Transform3D(Basis().scaled(Vector3.ONE * k), -Vector3(b.get_center().x, b.position.y, b.get_center().z) * k) * m.transform
@@ -217,8 +225,8 @@ func maison() -> void:
 		pr.interior = true; pr.ambient_mode = ReflectionProbe.AMBIENT_COLOR; pr.ambient_color = Color(0.60, 0.56, 0.52); pr.ambient_color_energy = 0.06 if e == 0 else 0.13; pr.update_mode = ReflectionProbe.UPDATE_ONCE; pr.box_projection = true; pr.max_distance = 30.0; pr.blend_distance = 0.35; pr.intensity = 0.4; pr.set_meta("e", pr.ambient_color_energy); sondes.append(pr); h.add_child(pr)
 	# le jour entre par la porte et les fenêtres : une lampe douce avec ombres dans chaque ouverture, au lieu d'une ambiance uniforme
 	for j: Array in jours:
-		var vers := Vector3(sin(j[1]), 0, cos(j[1])); var l := SpotLight3D.new(); l.transform = Transform3D(Basis.looking_at(-vers + Vector3(0, -0.12, 0)), (j[0] as Vector3) + Vector3(0, 0.62, 0) - vers * (EP + 0.04)); l.light_color = Color(0.86, 0.90, 1.0); l.spot_range = 8.5; l.spot_angle = 78.0; l.spot_angle_attenuation = 0.7; l.spot_attenuation = 1.7; l.shadow_caster_mask = COUCHE_DEDANS; l.light_size = 0.35; l.light_specular = 0.25; l.light_volumetric_fog_energy = 0.0
-		l.shadow_enabled = fenetres.size() < 3; l.shadow_blur = 2.5; l.shadow_bias = 0.06; l.distance_fade_enabled = true; l.distance_fade_begin = 26.0; l.distance_fade_length = 8.0; l.distance_fade_shadow = 16.0; l.set_meta("e", j[2]); l.light_energy = j[2]; h.add_child(l); fenetres.append(l)
+		var vers := Vector3(sin(j[1]), 0, cos(j[1])); var l := SpotLight3D.new(); l.transform = Transform3D(Basis.looking_at(-vers + Vector3(0, -0.12, 0)), (j[0] as Vector3) + Vector3(0, 0.62, 0) - vers * (EP + 0.04)); l.light_color = Color(0.86, 0.90, 1.0); l.spot_range = 8.5; l.spot_angle = 78.0; l.spot_angle_attenuation = 0.7; l.spot_attenuation = 0.9; l.shadow_caster_mask = COUCHE_DEDANS; l.light_size = 0.35; l.light_specular = 0.03; l.light_volumetric_fog_energy = 0.0
+		l.shadow_enabled = fenetres.size() < 3; l.shadow_blur = 2.5; l.shadow_bias = 0.06; l.distance_fade_enabled = true; l.distance_fade_begin = 26.0; l.distance_fade_length = 8.0; l.distance_fade_shadow = 16.0; l.set_meta("e", j[2] * 0.5); l.light_energy = j[2] * 0.5; h.add_child(l); fenetres.append(l)
 	eboulis(h, R0); cheminee(h, fy.call(0.0))
 	# mobilier abandonné
 	var T := h.transform; var ici := func(nom: String, p: Vector3, r: float, o: Dictionary) -> void:

@@ -12,7 +12,7 @@ func t(s: float) -> void:
 	for i in int(s * 60.0): await physics_frame
 func _initialize() -> void: _faire()
 func _faire() -> void:
-	change_scene_to_file("res://main.tscn")
+	load("res://main.gd").set("_intro_vue", true); change_scene_to_file("res://main.tscn")
 	while current_scene == null or not current_scene.has_node("Mission"): await process_frame
 	var j: Node3D = current_scene.joueur; var futs := get_nodes_in_group("futs"); v("fûts armés", futs.size() == 6, futs.size())
 	v("volumes : deux bus", AudioServer.get_bus_index("Son") > 0 and AudioServer.get_bus_index("Musique") > 0, [current_scene.get_node("Mission")._tension.bus])
