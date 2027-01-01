@@ -47,7 +47,7 @@ func _ready() -> void:
 		_lacher_meute()
 	for i in 3:
 		await get_tree().physics_frame
-	var fondu := create_tween()
+	var fondu := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	fondu.tween_property(ecran.get_child(0), "modulate:a", 0.0, 0.8)
 	fondu.tween_callback(ecran.queue_free)
 	if partie:

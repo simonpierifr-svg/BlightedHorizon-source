@@ -87,7 +87,7 @@ func _poser() -> void:
 		m.utilise.connect(func(j: Node3D) -> void:
 			if j.has_method("ajouter_munitions"):
 				j.call("ajouter_munitions", arme, n)
-			_dire("+%d cartouches, %s" % [n, arme.replace("fusil_assaut", "fusil d'assaut").replace("fusil_pompe", "fusil à pompe")], 2.5))
+			_dire("+%d cartouches, %s" % [n, arme.replace("fusil_assaut", "fusil d'assaut").replace("fusil_pompe", "fusil de chasse")], 2.5))
 		_mettre(m, _lieu(l[0]), l[1], true)
 	for l: Array in [["camp", Vector3(-1.5, 0, 1.4)], ["maison_etage", Vector3(0.9, 0, 0.5)]]:
 		var s := ObjetMission.creer("medical_box", "Se soigner", Vector3(0.52, 0.2, 0.36))
