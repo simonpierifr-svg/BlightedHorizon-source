@@ -156,23 +156,52 @@ func _poser() -> void:
 		_ramassable("trousse_%s" % l[0], s, _lieu(l[0]), l[1])
 	_butin()
 
-## Matériaux à ramasser, si le joueur a un sac : [lieu, décalage, modèle, objet, nombre, nom, taille, échelle]
-const BUTIN: Array = []
+## Objets du sac posés sur l'île : [lieu, décalage, objet, nombre]
+const BUTIN: Array = [
+	["route", Vector3(1.3, 0, 0.6), "ferraille", 2], ["route", Vector3(-1.2, 0, 1.6), "tissu", 2], ["route", Vector3(0.7, 0, -1.6), "eau", 1],
+	["camp", Vector3(1.8, 0, 1.6), "tissu", 2], ["camp", Vector3(-2.1, 0, -0.6), "conserve", 1], ["camp", Vector3(2.4, 0, -0.9), "alcool", 1], ["camp", Vector3(0.9, 0, 2.6), "poudre", 1],
+	["maison", Vector3(0.9, 0, -0.7), "conserve", 2], ["maison", Vector3(-1.0, 0, -0.9), "alcool", 1], ["maison_etage", Vector3(-0.7, 0, 0.5), "tissu", 2], ["maison_etage", Vector3(0.5, 0, -0.6), "poudre", 1],
+	["ponton", Vector3(0.45, 0, 1.6), "ferraille", 1],
+]
+## Mots laissés par les disparus : [lieu, décalage, texte]
+const MOTS: Array = [
+	["route", Vector3(0.9, 0, 1.3), "« Ils ont fermé la route sans rien expliquer. Je laisse la batterie. Si tu lis ça, évite les phares la nuit. »"],
+	["maison_etage", Vector3(-0.3, 0, -0.5), "« Papa dit que la radio du camp marche encore. Il manque juste un fusible. Il est parti hier. »"],
+	["camp", Vector3(-0.7, 0, 2.2), "« Jour 9. Le bateau passera si quelqu'un répond. Tenez le camp le temps de l'appel, puis courez au ponton. »"],
+]
 
 func _butin() -> void:
+	for i in MOTS.size():
+		var l: Array = MOTS[i]
+		var o := ObjetMission.creer("", "Lire le mot", Vector3(0.24, 0.05, 0.3), false)
+		var f := MeshInstance3D.new()
+		var q := BoxMesh.new()
+		q.size = Vector3(0.15, 0.003, 0.21)
+		var ma := StandardMaterial3D.new()
+		ma.albedo_color = Color(0.72, 0.67, 0.55)
+		ma.roughness = 0.95
+		q.material = ma
+		f.mesh = q
+		f.position.y = 0.004
+		f.rotation.y = 0.5 + i
+		o.add_child(f)
+		var texte: String = l[2]
+		o.utilise.connect(func(_j: Node3D) -> void: _dire(texte, 9.0))
+		_mettre(o, _lieu(l[0]), l[1], true)
 	if not joueur.has_method("ajouter_objet"):
 		return
 	for i in BUTIN.size():
 		var l: Array = BUTIN[i]
-		var o := ObjetMission.creer(l[2], "Prendre : " + str(l[5]), l[6], true, l[7])
-		var id: String = l[3]
-		var n: int = l[4]
-		var nom: String = l[5]
-		o.accepter = func(j: Node3D) -> bool:
-			var k := int(j.call("ajouter_objet", id, n))
-			_dire("+%d %s" % [k, nom.to_lower()] if k > 0 else "Le sac est plein.", 2.5)
-			return k > 0
-		_ramassable("butin_%d" % i, o, _lieu(l[0]), l[1])
+		var id := "butin_%d" % i
+		if id in _pris:
+			continue
+		var o := ObjetAuSol.creer(l[2], l[3])
+		o.freeze = true
+		o.tree_exiting.connect(func() -> void:
+			if o.nombre <= 0:
+				_pris.append(id)
+				_enregistrer.call_deferred())
+		_mettre(o, _lieu(l[0]), l[1], true)
 
 func _dire(t: String, d: float) -> void:
 	if joueur and joueur.has_method("message"):
