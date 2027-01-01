@@ -6,7 +6,7 @@ class Interf extends RefCounted:
 	var qualite := 2
 	var rendu := 0
 	var appels := 0
-	func _appliquer_qualite() -> void: appels += 1
+	func regler_qualite(n: int) -> void: qualite = n; appels += 1
 	func _appliquer_rendu() -> void: pass
 	func _enregistrer() -> void: pass
 class J extends E.FauxJoueur:

@@ -36,6 +36,6 @@ void fragment() {
 	float occ = mix(.36, 1., cime);
 	ALBEDO = k * mix(.75, 1., cime);
 	NORMAL_MAP = texture(nor, UV).rgb; NORMAL_MAP_DEPTH = 1.1;
-	ROUGHNESS = .58; SPECULAR = .28; AO = occ; AO_LIGHT_AFFECT = .35;
+	ROUGHNESS = .58 - bh_pluie * .22; SPECULAR = .28; AO = occ; AO_LIGHT_AFFECT = .35;
 	BACKLIGHT = k * vec3(1.25, 1.15, .55) * lueur * occ;
 }

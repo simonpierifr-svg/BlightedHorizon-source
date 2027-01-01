@@ -199,6 +199,8 @@ func _butin() -> void:
 		o.freeze = true
 		o.tree_exiting.connect(func() -> void:
 			if o.nombre <= 0:
+				if not _pris.any(func(x: Variant) -> bool: return str(x).begins_with("butin")):
+					_dire("Pavé tactile ou Tab : ouvrir le sac.", 5.0)
 				_pris.append(id)
 				_enregistrer.call_deferred())
 		_mettre(o, _lieu(l[0]), l[1], true)

@@ -5,6 +5,9 @@ var evites: Array[Vector3] = []
 var reperes := {}
 var al := RandomNumberGenerator.new()
 var feu: OmniLight3D
+var nuit := 0.0                     # 0 jour, 1 nuit : le feu baisse un peu, l'œil étant plus ouvert
+var repere_maison := Transform3D(); var repere_tente := Transform3D()
+var lampes: Array[OmniLight3D] = []; var balise: OmniLight3D; var _mat_lampe: ShaderMaterial; var _mat_balise: StandardMaterial3D; var _allume := -1.0; var sondes: Array[ReflectionProbe] = []; var fenetres: Array[SpotLight3D] = []
 var _bati := {}
 var _scenes := {}
 
@@ -12,14 +15,14 @@ func construire() -> void:
 	al.seed = MondeRelief.GRAINE + 31
 	for l in [Vector3(47, -66, 10.5), Vector3(46, 86, 17)]: evites.append(l)
 	var t := Time.get_ticks_msec()
-	for f: Callable in [maison, camp, route, ponton, falaises]:
+	for f: Callable in [maison, camp, route, ponton, falaises, eclairage]:
 		f.call()
 		if OS.get_cmdline_user_args().has("--chrono"): print("  ", f.get_method(), " ", Time.get_ticks_msec() - t)
 
 func bati(couche: float, autres := {}) -> ShaderMaterial:
 	var cle := str(couche, autres)
 	if _bati.has(cle): return _bati[cle]
-	var m := ShaderMaterial.new(); m.shader = load("res://monde/shaders/bati.gdshader"); m.set_shader_parameter("tex_a", load("res://monde/textures/bati_a.png")); m.set_shader_parameter("tex_n", load("res://monde/textures/bati_n.png")); m.set_shader_parameter("couche", couche)
+	var m := ShaderMaterial.new(); m.shader = load("res://monde/shaders/bati.gdshader"); m.set_shader_parameter("tex_a", load("res://matieres_mm/bati_a.png")); m.set_shader_parameter("tex_n", load("res://matieres_mm/bati_n.png")); m.set_shader_parameter("couche", couche)
 	for k: String in autres: m.set_shader_parameter(k, autres[k])
 	_bati[cle] = m; return m
 
@@ -80,6 +83,9 @@ func mouiller(mi: MeshInstance3D) -> void:
 		if not a is BaseMaterial3D: continue
 		if not _mouilles.has(a):
 			var m: BaseMaterial3D = a.duplicate(); m.albedo_color = Color(m.albedo_color.r * 0.8, m.albedo_color.g * 0.8, m.albedo_color.b * 0.8, m.albedo_color.a); m.roughness *= 0.8; m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; _mouilles[a] = m
+			if a.resource_name == "glass": m.albedo_color = Color(0.085, 0.095, 0.085); m.roughness = 0.3          # fenêtres de la tente : le modèle arrive sans couleur, donc blanc
+			if a.albedo_texture and a.albedo_texture.resource_path.contains("trashbag"): m.roughness_texture = null; m.metallic_texture = null; m.metallic = 0.0; m.roughness = 0.46          # la rugosité fournie vaut 0 : un miroir
+			m.set_meta("c", m.albedo_color); m.set_meta("r", m.roughness)
 		mi.set_surface_override_material(s, _mouilles[a])
 
 func corps_de(parent: Node3D, m: ArrayMesh, matiere: String, collision := true, portee := 0.0) -> MeshInstance3D:
@@ -93,6 +99,7 @@ func bloc_collision(parent: Node3D, t: Transform3D, s: Vector3, matiere: String)
 	var c := StaticBody3D.new(); c.set_meta("matiere", matiere); var k := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = s; k.shape = b; c.add_child(k); c.transform = t; parent.add_child(c)
 
 # ------------------------------------------------------------------ maison
+const COUCHE_DEDANS := 1 << 9          # seuls refend, bois et meubles portent ombre devant les lampes des fenêtres
 const EP := 0.42
 ## mur de a vers b (extérieur à droite de la marche... côté +n), trous = [u0, u1, v0, v1]
 func mur(m: MondeMaille, a: Vector2, b: Vector2, n: Vector2, sommet: Callable, trous: Array) -> void:
@@ -138,7 +145,7 @@ func mur(m: MondeMaille, a: Vector2, b: Vector2, n: Vector2, sommet: Callable, t
 	joue.call(0.0, -0.6, sommet.call(0.001), -1.0, 0.4); joue.call(L, -0.6, sommet.call(L - 0.001), 1.0, 0.4)
 
 func maison() -> void:
-	var h := Node3D.new(); h.name = "Maison"; var c := MondeRelief.MAISON; h.transform = Transform3D(Basis(Vector3.UP, -0.14), sur(c)); add_child(h)
+	var h := Node3D.new(); h.name = "Maison"; var c := MondeRelief.MAISON; h.transform = Transform3D(Basis(Vector3.UP, -0.14), sur(c)); add_child(h); repere_maison = h.transform
 	var X := 5.2; var Z := 4.1; var R0 := 0.24; var E1 := 3.14; var ht := 5.55; var pente := 0.80
 	var bz := FastNoiseLite.new(); bz.seed = 77; bz.frequency = 0.9; bz.fractal_octaves = 3
 	# le coin nord-est est tombé : le sommet du mur descend par marches de pierre
@@ -164,7 +171,7 @@ func maison() -> void:
 	# refend intérieur du rez-de-chaussée
 	var mr := MondeMaille.new(); mur(mr, Vector2(1.0, Z - EP), Vector2(1.0, -1.2), Vector2(1, 0), func(_u: float) -> float: return E1 - 0.2, [[1.6, 2.6, R0 - 0.02, R0 + 2.1]])
 	var enduit := bati(1.0, {"couche2": 0.0, "echelle": 0.36, "echelle2": 0.42, "teinte": Color(1.18, 1.12, 1.0), "mousse": 0.45})
-	corps_de(h, m.maillage(enduit), "pierre"); corps_de(h, mr.maillage(enduit), "pierre")
+	corps_de(h, m.maillage(enduit), "pierre"); corps_de(h, mr.maillage(enduit), "pierre").layers |= COUCHE_DEDANS
 	# encadrements du kit
 	var pierre := bati(0.0, {"echelle": 0.3, "teinte": Color(1.25, 1.2, 1.1), "mousse": 0.6, "relief": 0.4}); var bois_p := bati(3.0, {"echelle": 0.9, "teinte": Color(0.62, 0.72, 0.66), "mousse": 0.25}); var verre := StandardMaterial3D.new(); verre.albedo_color = Color(0.24, 0.27, 0.25, 0.42); verre.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; verre.roughness = 0.08; verre.metallic_specular = 0.8
 	var kit := func(nom: String, p: Vector3, r: float) -> void:
@@ -173,10 +180,12 @@ func maison() -> void:
 			for s in mi.mesh.get_surface_count():
 				var nm := mi.mesh.surface_get_material(s).resource_name; mi.set_surface_override_material(s, {"pierre": pierre, "cadre": bois_p, "verre": verre, "metal": bati(5.0, {"echelle": 0.8})}.get(nm, pierre))
 			mi.visibility_range_end = 120.0
+	var jours := [[Vector3(-0.2, R0 + 0.7, Z), 0.0, 0.7]]          # ouvertures du rez-de-chaussée : position, orientation, force
 	var i := 0
 	for l in [[fen_s, 0.0], [fen_n, PI], [fen_o, -PI / 2], [fen_e, PI / 2]]:
 		for w in l[0]:
 			var p: Vector3 = Vector3(w[0], w[1], Z) if l[1] == 0.0 else (Vector3(w[0], w[1], -Z) if l[1] == PI else (Vector3(-X, w[1], w[0]) if l[1] < 0.0 else Vector3(X, w[1], w[0])))
+			if w[1] == f0: jours.append([p, l[1], 0.42])
 			if ruine.call(p.x, p.z, 99.0) < w[1] + 1.5: continue
 			kit.call("kit_fenetre_rdc_brisee" if i % 3 != 2 else "kit_fenetre_rdc_vide", p, l[1]); i += 1
 	kit.call("kit_porte", Vector3(-0.2, R0, Z), 0.0)
@@ -222,7 +231,7 @@ func maison() -> void:
 	# poutres et planches tombées
 	for q in 9: var a := Vector3(s.randf_range(1.8, 4.6), R0 + 0.1, s.randf_range(-1.2, 3.2)); b.poutre(a, a + Vector3(s.randf_range(-1.4, 1.4), s.randf_range(0.0, 0.9), s.randf_range(-1.4, 1.4)), 0.1, 0.12 if q < 5 else 0.03)
 	b.poutre(Vector3(2.2, R0 + 0.05, 0.6), Vector3(3.4, E1 + 0.6, -1.4), 0.13, 0.17); b.poutre(Vector3(5.9, 0.0, -2.2), Vector3(4.5, 2.7, -3.4), 0.12, 0.16)
-	corps_de(h, b.maillage(bati(2.0, {"uv": true, "echelle": 0.55, "mousse": 0.2, "teinte": Color(0.62, 0.61, 0.6)})), "bois", false)
+	corps_de(h, b.maillage(bati(2.0, {"uv": true, "echelle": 0.55, "mousse": 0.2, "teinte": Color(0.62, 0.61, 0.6)})), "bois", false).layers |= COUCHE_DEDANS
 	# couverture en rangs de tuiles : versant sud entier jusqu'à la cassure, reste du versant nord
 	var tu := MondeMaille.new(); var lp := sqrt(1.0 + pente * pente); var pas := 0.29; var rangs := int((Z + 0.55) * lp / pas)
 	for cote in [1.0, -1.0]:
@@ -249,11 +258,16 @@ func maison() -> void:
 	# l'intérieur ne reçoit pas toute la lumière du ciel : sonde fermée à ambiance propre
 	for e in 2:
 		var pr := ReflectionProbe.new(); pr.size = Vector3(5.8, 2.72, 2 * (Z - EP) + 0.3) if e == 0 else Vector3(5.0, 2.72, 2 * (Z - EP) + 0.3); pr.position = Vector3(1.0 - 2.9 if e == 0 else 3.4, R0 + 1.34, 0); if e == 1: pr.size.x = 3.4
-		pr.interior = true; pr.ambient_mode = ReflectionProbe.AMBIENT_COLOR; pr.ambient_color = Color(0.62, 0.55, 0.47); pr.ambient_color_energy = 0.34 if e == 0 else 0.6; pr.update_mode = ReflectionProbe.UPDATE_ONCE; pr.box_projection = true; pr.max_distance = 30.0; pr.blend_distance = 0.35; pr.intensity = 0.8; h.add_child(pr)
+		pr.interior = true; pr.ambient_mode = ReflectionProbe.AMBIENT_COLOR; pr.ambient_color = Color(0.60, 0.56, 0.52); pr.ambient_color_energy = 0.06 if e == 0 else 0.13; pr.update_mode = ReflectionProbe.UPDATE_ONCE; pr.box_projection = true; pr.max_distance = 30.0; pr.blend_distance = 0.35; pr.intensity = 0.4; pr.set_meta("e", pr.ambient_color_energy); sondes.append(pr); h.add_child(pr)
+	# le jour entre par la porte et les fenêtres : une lampe douce avec ombres dans chaque ouverture, au lieu d'une ambiance uniforme
+	for j: Array in jours:
+		var vers := Vector3(sin(j[1]), 0, cos(j[1])); var l := SpotLight3D.new(); l.transform = Transform3D(Basis.looking_at(-vers + Vector3(0, -0.12, 0)), (j[0] as Vector3) + Vector3(0, 0.62, 0) - vers * (EP + 0.04)); l.light_color = Color(0.86, 0.90, 1.0); l.spot_range = 8.5; l.spot_angle = 78.0; l.spot_angle_attenuation = 0.7; l.spot_attenuation = 1.7; l.shadow_caster_mask = COUCHE_DEDANS; l.light_size = 0.35; l.light_specular = 0.25; l.light_volumetric_fog_energy = 0.0
+		l.shadow_enabled = fenetres.size() < 3; l.shadow_blur = 2.5; l.shadow_bias = 0.06; l.distance_fade_enabled = true; l.distance_fade_begin = 26.0; l.distance_fade_length = 8.0; l.distance_fade_shadow = 16.0; l.set_meta("e", j[2]); l.light_energy = j[2]; h.add_child(l); fenetres.append(l)
 	eboulis(h, R0); cheminee(h, fy.call(0.0))
 	# mobilier abandonné
 	var T := h.transform; var ici := func(nom: String, p: Vector3, r: float, o: Dictionary) -> void:
-		var g := T * p; o["sol"] = g.y; o["portee"] = 45.0; pose(nom, Vector2(g.x, g.z), r, o)
+		var g := T * p; o["sol"] = g.y; o["portee"] = 45.0
+		for mi: MeshInstance3D in pose(nom, Vector2(g.x, g.z), r, o).find_children("*", "MeshInstance3D", true, false): mi.layers |= COUCHE_DEDANS
 	ici.call("wooden_crate_01", Vector3(-4.2, R0, 2.9), 0.3, {"matiere": "bois"}); ici.call("wooden_crate_01", Vector3(-4.15, R0 + 0.35, 2.85), 0.5, {"matiere": "bois"}); ici.call("Barrel_01", Vector3(-4.3, R0, -2.9), 1.0, {}); ici.call("cardboard_box_01", Vector3(-3.4, R0, 3.1), 0.7, {"matiere": "terre", "taille": 0.55}); ici.call("trashbag", Vector3(0.4, R0, 2.9), 2.0, {"matiere": "terre", "taille": 0.7})
 	ici.call("plastic_monobloc_chair_01", Vector3(-2.4, R0, 0.2), 2.2, {"debout": true, "taille": 0.88}); ici.call("wooden_military_crate", Vector3(-4.2, E1, -1.4), 1.5, {"matiere": "bois"}); ici.call("cardboard_box_01", Vector3(-3.9, E1, 2.7), 0.2, {"matiere": "terre", "taille": 0.5}); ici.call("old_tyre", Vector3(-6.3, 0.0, 1.4), 0.0, {"taille": 0.66})
 	reperes["maison"] = T * Transform3D(Basis(Vector3.UP, PI), Vector3(-0.6, R0, 1.2)); reperes["maison_etage"] = T * Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(-3.0, E1, 0.6))
@@ -279,13 +293,14 @@ func eboulis(h: Node3D, r0: float) -> void:
 		ts[i % 3].append(Transform3D(Basis.from_euler(Vector3(g.randf_range(-0.6, 0.6), g.randf() * TAU, g.randf_range(-0.6, 0.6))).scaled(Vector3.ONE * g.randf_range(0.45, 1.5)), p))
 	for k in 3:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = pierre_brute(k + 1); mm.instance_count = ts[k].size(); for i in ts[k].size(): mm.set_instance_transform(i, ts[k][i])
-		var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = bati(0.0, {"echelle": 0.55, "mousse": 0.55, "uv": true}); o.visibility_range_end = 90.0; h.add_child(o)
+		var o := MultiMeshInstance3D.new(); o.multimesh = mm; o.material_override = bati(0.0, {"echelle": 0.55, "mousse": 0.55, "uv": true}); o.visibility_range_end = 90.0; if k == 2: o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		h.add_child(o)
 	var s := CylinderShape3D.new(); s.radius = 1.5; s.height = 1.0; var c := StaticBody3D.new(); c.set_meta("matiere", "pierre"); var cs := CollisionShape3D.new(); cs.shape = s; c.add_child(cs); c.position = Vector3(5.2, 0.4, -3.9); h.add_child(c)
 
 # ------------------------------------------------------------------ camp
 func camp() -> void:
 	var c := MondeRelief.CAMP; var ici := func(x: float, z: float) -> Vector2: return c + Vector2(x, z)
-	pose("sf_tente_militaire", ici.call(-2.0, 8.0), PI + 0.12, {"matiere": "terre", "maille": true, "incline": true, "dy": -0.06})
+	repere_tente = pose("sf_tente_militaire", ici.call(-2.0, 8.0), PI + 0.12, {"matiere": "terre", "maille": true, "incline": true, "dy": -0.06}).transform
 	pose("sf_camion_ural", ici.call(9.5, 1.5), -0.5 + PI, {"maille": true, "incline": true})
 	var F: Vector2 = ici.call(0.5, -1.0); pose("stone_fire_pit", F, 0.4, {"debout": true, "taille": 1.45, "matiere": "pierre", "dy": -0.05})
 	var bu := MondeMaille.new(); bu.al.seed = 4; var base := sur(F)
@@ -327,7 +342,56 @@ func particules(p: Vector3, n: int, vie: float, sh: String, par: Dictionary, tai
 var _t := 0.0
 func _process(d: float) -> void:
 	_t += d
-	if feu: feu.light_energy = 7.0 * (0.82 + 0.12 * sin(_t * 9.1) + 0.1 * sin(_t * 15.7 + 1.0) + 0.08 * sin(_t * 27.3)); feu.position.x = MondeRelief.CAMP.x + 0.5 + 0.03 * sin(_t * 11.0)
+	if feu: feu.light_energy = 7.0 * (1.0 - 0.3 * nuit) * (0.82 + 0.12 * sin(_t * 9.1) + 0.1 * sin(_t * 15.7 + 1.0) + 0.08 * sin(_t * 27.3)); feu.position.x = MondeRelief.CAMP.x + 0.5 + 0.03 * sin(_t * 11.0)
+	if _allume > 0.0:
+		for i in lampes.size(): lampes[i].light_energy = 2.4 * _allume * (0.93 + 0.05 * sin(_t * 7.3 + i * 2.0) + 0.03 * sin(_t * 17.0 + i))
+		var b := pow(maxf(sin(_t * 3.4), 0.0), 6.0) * _allume; balise.light_energy = b * 1.6; balise.visible = b > 0.01; _mat_balise.emission_energy_multiplier = b * 6.0
+
+# ------------------------------------------------------------------ nuit et pluie
+## lampes-tempête (maison, ponton) et balise de chantier à pile sur le barrage de la route
+func eclairage() -> void:
+	_mat_lampe = ShaderMaterial.new(); _mat_lampe.shader = load("res://monde/shaders/lanterne.gdshader"); var base := "res://import/bh_lanterne/bh_lanterne_DefaultHDMaterial_"
+	for k: Array in [["tex", "base.jpg"], ["nor", "normal.png"], ["orm", "orm.jpg"]]: _mat_lampe.set_shader_parameter(k[0], load(base + k[1]))
+	var m := repere_maison * Vector3(-3.5, 0.24, 2.75); var q: Vector3 = (reperes["ponton"] as Transform3D) * Vector3(0.78, 0, -0.55)
+	for p: Vector3 in [m, q]:
+		var c := pose("bh_lanterne", Vector2(p.x, p.z), 0.6, {"taille": 0.34, "sol": p.y, "mat": _mat_lampe, "portee": 90.0, "collision": false})
+		for mi: MeshInstance3D in c.find_children("*", "MeshInstance3D", true, false): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var l := OmniLight3D.new(); l.position = p + Vector3(0, 0.24, 0); l.light_color = Color(1.0, 0.67, 0.36); l.omni_range = 9.0; l.omni_attenuation = 1.3; l.light_size = 0.04; l.shadow_enabled = true; l.shadow_blur = 1.5; l.light_volumetric_fog_energy = 0.8; l.visible = false
+		l.distance_fade_enabled = true; l.distance_fade_begin = 85.0; l.distance_fade_length = 20.0; l.distance_fade_shadow = 24.0; add_child(l); lampes.append(l)
+	var pts := relief.chemins[0]; var j := 1
+	while pts[j].y < -24.0: j += 1
+	var t := (pts[j] - pts[j - 1]).normalized(); var b := pts[j] + Vector2(-t.y, t.x) * -1.9; var haut := sur(b, 0.0)
+	for n in get_children(): if str(n.name).contains("concrete_road_barrier") or (n is StaticBody3D and n.has_meta("haut") and Vector2(n.position.x, n.position.z).distance_to(b) < 0.3): haut = n.position + Vector3(0, float(n.get_meta("haut")), 0) if Vector2(n.position.x, n.position.z).distance_to(b) < 0.3 else haut
+	var corps := BoxMesh.new(); corps.size = Vector3(0.16, 0.14, 0.09); var noir := StandardMaterial3D.new(); noir.albedo_color = Color(0.16, 0.12, 0.03); noir.roughness = 0.5; corps.material = noir; var o := MeshInstance3D.new(); o.mesh = corps; o.position = haut + Vector3(0, 0.07, 0); o.visibility_range_end = 60.0; add_child(o)
+	var cy := CylinderMesh.new(); cy.top_radius = 0.085; cy.bottom_radius = 0.085; cy.height = 0.05; cy.radial_segments = 20; cy.rings = 1; _mat_balise = StandardMaterial3D.new(); _mat_balise.albedo_color = Color(0.7, 0.28, 0.03); _mat_balise.roughness = 0.2; _mat_balise.emission_enabled = true; _mat_balise.emission = Color(1.0, 0.42, 0.05); _mat_balise.emission_energy_multiplier = 0.0; cy.material = _mat_balise
+	o = MeshInstance3D.new(); o.mesh = cy; o.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), haut + Vector3(0, 0.22, 0)); o.visibility_range_end = 200.0; add_child(o)
+	balise = OmniLight3D.new(); balise.position = haut + Vector3(0, 0.34, 0); balise.light_color = Color(1.0, 0.45, 0.08); balise.omni_range = 9.0; balise.visible = false; balise.distance_fade_enabled = true; balise.distance_fade_begin = 90.0; add_child(balise)
+
+func allumer(k: float) -> void:
+	if k == _allume: return
+	_allume = k; _mat_lampe.set_shader_parameter("force", k * 2.2)
+	for l in lampes: l.visible = k > 0.0
+	if k <= 0.0: balise.visible = false; _mat_balise.emission_energy_multiplier = 0.0
+
+## appelé par paliers : ambiance des sondes de la maison, objets mouillés
+func palier(clarte: float, pluie: float) -> void:
+	for s in sondes: s.ambient_color_energy = float(s.get_meta("e")) * clarte; s.intensity = 0.4 * clarte
+	for l in fenetres: l.light_energy = float(l.get_meta("e")) * clarte
+	for a: BaseMaterial3D in _mouilles:
+		var m: BaseMaterial3D = _mouilles[a]; var k := 1.0 - 0.2 * pluie; var c: Color = m.get_meta("c"); m.albedo_color = Color(c.r * k, c.g * k, c.b * k, c.a); m.roughness = float(m.get_meta("r")) * (1.0 - 0.35 * pluie)
+
+func dans_maison(p: Vector3) -> bool:
+	var q := repere_maison.affine_inverse() * p; return absf(q.x) < 4.86 and absf(q.z) < 3.74 and q.y > -0.5 and q.y < 3.1
+
+## même volume que couvert() dans commun.gdshaderinc
+func a_couvert(p: Vector3) -> bool:
+	var q := repere_maison.affine_inverse() * p; var az := absf(q.z)
+	if absf(q.x) < 5.5 and az < 4.55 and q.y > -1.0 and q.y < 5.65 + (4.1 - az) * 0.8:
+		var b := 1.6 - (4.6 - az) * 0.35 if q.z > 0.0 else -2.4
+		if q.y < 3.1 and az < 3.75: b = maxf(b, -0.95 if q.z < -2.45 else 1.9)
+		if q.x < b: return true
+	q = repere_tente.affine_inverse() * p
+	return absf(q.x) < 3.3 and q.z > -5.1 and q.z < 4.3 and q.y > -1.0 and q.y < (3.9 - absf(q.x) * 0.48 if absf(q.x) < 2.4 else 2.75 - (absf(q.x) - 2.4) * 1.7)
 
 # ------------------------------------------------------------------ route
 func route() -> void:

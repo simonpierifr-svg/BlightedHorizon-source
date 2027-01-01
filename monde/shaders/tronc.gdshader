@@ -22,5 +22,6 @@ void fragment() {
 	c = mix(c, vec3(.075, .095, .028) * (.5 + g * 1.1), m);
 	c *= mix(.55, 1., smoothstep(-.05, .35, bas * pied + (1. - pied)));      // pied humide et sali
 	vec3 o = a_orm ? texture(orm, UV).rgb : vec3(1., rugueux, 0.);
-	ALBEDO = c * .82; NORMAL_MAP = texture(nor, UV).rgb; NORMAL_MAP_DEPTH = 1.2 - m * .5; ROUGHNESS = mix(o.g * .8, .92, m); SPECULAR = .35; AO = o.r * mix(.55, 1., smoothstep(0., .5, bas));
+	c *= 1. - bh_pluie * .3;
+	ALBEDO = c * .82; NORMAL_MAP = texture(nor, UV).rgb; NORMAL_MAP_DEPTH = 1.2 - m * .5; ROUGHNESS = mix(o.g * .8, .92, m) * (1. - bh_pluie * .4); SPECULAR = .35; AO = o.r * mix(.55, 1., smoothstep(0., .5, bas));
 }

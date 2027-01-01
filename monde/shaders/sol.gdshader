@@ -63,6 +63,7 @@ void fragment() {
 	vec3 col = A.rgb; float ao = B.b, rug = B.a;
 	float bo = w[2] * (1. - w[3]); vec2 pn = B.xy * mix(1., .42, bo);        // boue lissée par la pluie
 	col *= 1. - bo * .12 * (1. - bruit(p * 1.1 + 60.)); col *= mix(vec3(1.), vec3(1.42, 1.18, .92), bo); ao = mix(ao, 1., bo * .65);        // l'occlusion de la texture de boue (0,41 en moyenne) noircissait tout
+	col *= 1. - clamp(w[5], 0., 1.) * .38;          // sable encore mouillé : sec et clair, il brûlait face au soleil
 	// variation large : casse l'uniformité
 	col *= mix(.72, 1.22, fbm(p * .021 + 3.)) * mix(.88, 1.12, g2);
 	col = mix(col, col * vec3(1.08, .94, .78), smoothstep(.4, .8, bruit(p * .035 + 70.)) * .6);
@@ -70,17 +71,22 @@ void fragment() {
 	float orn = exp(-pow((abs(ls) - .72) / .26, 2.)) * sen, bos = exp(-pow((abs(ls) - 1.25) / .2, 2.)) * sen;
 	vec2 tg = vec2(dFdx(ls), dFdy(ls));
 	// eau : creux des ornières, points bas du camp, flaques de la route
-	float creux = orn * .44 + cp * .2 + mp * .1 + rou * .30 + rive * .15;
-	float nap = smoothstep(.70, .78, creux + fbm(p * .33 + 21.) * .82 - A.a * .20 - pente * 5.);
+	float creux = orn * .30 + cp * .2 + mp * .1 + rou * .30 + rive * .15;
+	float pl = bh_pluie > 0. ? (couvert(pm + vec3(0., .3, 0.)) ? 0. : bh_pluie) : 0.;
+	float nap = smoothstep(.66 - pl * .10, .80 - pl * .09, creux + fbm(p * .33 + 21.) * .82 + orn * (fbm(p * 1.1 + 4.) - .5) * .7 - A.a * .20 - pente * 5.);
 	nap *= step(.05, creux);
 	float mouille = clamp(max(sen * .85, max(rive * (1. - smoothstep(.0, .55, pm.y)), .35 + nap)) + orn * .3 + rou * .4, 0., 1.);
-	col *= mix(1., mix(.55, .7, bo), mouille * .8); rug = mix(rug, rug * mix(.55, .78, bo), mouille);
+	mouille = max(mouille, pl * .9);
+	col *= mix(1., mix(.55, .7, bo), mouille * .8); rug = mix(rug, rug * mix(.55, .78 - pl * .2, bo), mouille);
 	col *= 1. - orn * .25; col *= mix(1., .72, bos * .3);
 	vec3 n = normalize(vec3(N.x, N.y, N.z) + vec3(pn.x, 0., -pn.y) * (1. - nap) * N.y + nor);
 	rug = mix(rug, .035, nap); col = mix(col, col * .38, nap); ao = mix(ao, 1., nap);
 	float rid = nap * .012 / (1. + dist * .15); n = normalize(mix(n, vec3(0., 1., 0.) + vec3(bruit(p * 9. + TIME * .6) - .5, 0., bruit(p * 9. + 30. - TIME * .5) - .5) * rid * 2., nap));
+	if (pl > 0. && dist < 16.) { vec2 r = ronds(p, TIME) * pl * nap * .45 * smoothstep(16., 5., dist); n = normalize(n + vec3(r.x, 0., r.y)); }
 	// sous le couvert, la lumière du ciel baisse
 	float ouvert = mix(1., .52, q.b * (1. - sen * .4));
-	ALBEDO = col; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.)).xyz); ROUGHNESS = clamp(rug, .03, 1.); SPECULAR = mix(.35, .5, nap); 
+	ALBEDO = col; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.)).xyz); ROUGHNESS = clamp(rug, .03, 1.); 
+	// les flaques ne voient pas le ciel bas : les arbres le cachent (sinon rubans blancs en vue rasante)
+	vec3 V = normalize(CAMERA_POSITION_WORLD - pm); float ry = reflect(-V, n).y; SPECULAR = mix(.35, .5 * mix(mix(.22, .5, smoothstep(4., 8., abs(q.g) < 8. ? 8. - abs(q.g) : 0.)), 1., smoothstep(.12, .42, ry)), nap);
 	AO = ao * ouvert; AO_LIGHT_AFFECT = .15;
 }

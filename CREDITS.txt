@@ -245,3 +245,6 @@ Histoire, dialogues et musiques (theme_ouverture, theme_fin) : écrits et compos
 Voix d'Élise Varenne : synthèse Piper (https://github.com/OHF-Voice/piper1-gpl), modèle fr_FR-siwis-medium,
   corpus SIWIS French Speech Synthesis Database, https://datashare.is.ed.ac.uk/handle/10283/2353, CC BY 4.0.
   Le modèle a été affiné à partir de la voix américaine « lessac » : revoir ses conditions avant toute vente du jeu.
+
+Matières rouille, bois peint, enduit : réalisées avec Material Maker (Rodolphe Suescun et contributeurs, MIT).
+Feu, fumée et explosions : simulation et images originales de ce projet.

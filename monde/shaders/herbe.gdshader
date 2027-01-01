@@ -33,7 +33,7 @@ void vertex() {
 	omb = mix(1., .6, q.b);
 }
 void fragment() {
-	ALBEDO = coul * mix(.45, 1.15, ht); ROUGHNESS = .55; SPECULAR = .3; AO = mix(.3, 1., ht) * omb; AO_LIGHT_AFFECT = .4;
+	ALBEDO = coul * mix(.45, 1.15, ht); ROUGHNESS = .55 - bh_pluie * .2; SPECULAR = .3; AO = mix(.3, 1., ht) * omb; AO_LIGHT_AFFECT = .4;
 	BACKLIGHT = coul * vec3(1.3, 1.2, .6) * ht * .8;
 	if (!FRONT_FACING) NORMAL = NORMAL;
 }

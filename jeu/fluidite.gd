@@ -48,9 +48,8 @@ func baisser() -> void:
 		var c: Array = PALIERS[p]
 		# premier palier qui n'augmente rien et baisse quelque chose
 		if int(c[0]) <= q and int(c[1]) >= r and (int(c[0]) < q or int(c[1]) > r):
-			i.set("qualite", c[0])
 			i.set("rendu", c[1])
-			i.call("_appliquer_qualite")
+			i.call("regler_qualite", c[0])
 			i.call("_appliquer_rendu")
 			i.call("_enregistrer")
 			_vider(3.0)

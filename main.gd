@@ -11,6 +11,7 @@ func _ready() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		var p := a.trim_prefix("-").split("=", true, 1)
 		_args[p[0]] = p[1] if p.size() > 1 else ""
+	_bus_audio()
 	var ecran := _ecran()
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -27,6 +28,9 @@ func _ready() -> void:
 		while not fini[0]:
 			await get_tree().process_frame
 	print("BH monde pret en ", Time.get_ticks_msec() - t, " ms")
+	if monde and monde.has_method("lieu"):
+		FutExplosif.armer(monde)
+		FutExplosif.Effets.prechauffer(monde)   # évite l'à-coup de la première flamme
 	joueur = _piece("res://joueur/joueur.tscn")
 	if joueur:
 		var d: Transform3D = monde.call("depart") if monde and monde.has_method("depart") else Transform3D(Basis(), Vector3(0, 2, 0))
@@ -102,6 +106,19 @@ func _piece(chemin: String) -> Node3D:
 		push_warning("Partie absente : " + chemin)
 		return null
 	return (load(chemin) as PackedScene).instantiate() as Node3D
+
+## Deux bus réglables dans le menu : la musique, et tout le reste.
+func _bus_audio() -> void:
+	for n: String in ["Son", "Musique"]:
+		if AudioServer.get_bus_index(n) < 0:
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(AudioServer.bus_count - 1, n)
+	get_tree().node_added.connect(_ranger_son)
+
+func _ranger_son(n: Node) -> void:
+	if (n is AudioStreamPlayer or n is AudioStreamPlayer3D) and n.get("bus") == &"Master":
+		var s: AudioStream = n.get("stream")
+		n.set("bus", &"Musique" if s and "/music/" in s.resource_path else &"Son")
 
 func _ecran() -> CanvasLayer:
 	var c := CanvasLayer.new()

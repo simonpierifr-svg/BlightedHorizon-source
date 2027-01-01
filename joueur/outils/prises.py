@@ -74,3 +74,13 @@ if fait("torche_d"):
     Ts=[D.poignet((0,-.0145,z),(.35,.1,-.93),b) for z in (.02,.035) for b in ((.25,-.95,0),(.7,-.7,0))]
     d=meilleur(D,C,Ts,{},np.array([-.004,.0245,-.02]),PO+([0,0,30,10,10,10],),contact=(1,2,3,4),avb=(-.25,.35,-.9),libre=.4); garde("torche_d",D,d)
     voir(P_,"torche_d",{D:d["M"]},(0,0,0),.24,{".R":(.12,-.18,.5)},V6)
+if fait("bandage_d"):
+    P_=Forme("bandage",[tour([(-.026,0),(-.026,.022),(.026,.022),(.026,0)])]); C=Champ(P_,(-.14,-.14,-.14),(.14,.14,.14))
+    Ts=[D.poignet((.03,-.01,z),(.1,.5,-.85),b) for z in (.01,.03) for b in ((.7,-.6,-.2),(.9,0,.3))]
+    d=meilleur(D,C,Ts,{1:np.array([.004,-.022,-.012]),2:np.array([.004,-.022,.008])},np.array([.002,.022,-.002]),PGP,contact=(),avb=(-.6,.25,-.7),libre=.2,wpaume=0); garde("bandage_d",D,d)
+    voir(P_,"bandage_d",{D:d["M"]},(0,0,0),.24,{".R":(.3,-.2,.35)},V6)
+if fait("bouteille_d"):
+    P_=Forme("bouteille",[tour(BOUTEILLE,axe_=(0,1,0))]); C=Champ(P_,(-.14,-.16,-.14),(.14,.20,.14))
+    Ts=[D.poignet((.034,y,z),(0,1,-.05),b) for y in (.0,) for z in (.0,.008) for b in ((1,0,.1),(.9,0,.42))]
+    d=meilleur(D,C,Ts,{},np.array([-.030,.022,-.014]),PGP,contact=(1,2,3,4),avb=(-.2,.45,-.85),libre=.4); garde("bouteille_d",D,d)
+    voir(P_,"bouteille_d",{D:d["M"]},(0,.02,0),.3,{".R":(.15,-.3,.45)},V6)

@@ -25,6 +25,48 @@ var portees := {"plein": 26.0, "leger": 72.0, "loin": 420.0}
 var suivi := []                          # [matériau, début, fin, marge] en clés de portées
 var noeuds := []                         # [noeud, clé de fin, facteur]
 var nb_arbres := 0
+var tuiles := {}                         # tuile -> {c, vu, l: Array[Grain]} : instances triées selon la distance
+var _ordre: Array = []; var _ici := 0; var _dernier := Vector3(1e6, 0, 0)
+const AVANCE := 3.5                      # mètres gardés en plus, le temps que le tri fasse le tour
+
+## une espèce d'une tuile : seules les instances à portée restent dans le MultiMesh
+class Grain:
+	var o: MultiMeshInstance3D; var mm: MultiMesh; var src: PackedFloat32Array; var act: PackedFloat32Array; var pos := PackedVector2Array(); var ys := PackedFloat32Array(); var place := PackedInt32Array(); var qui := PackedInt32Array()
+	var d0: Variant; var d1: Variant; var ray := 1.0; var haut := 1.0; var c: Vector3; var n := 0; var mini := 0.0; var maxi := 0.0
+	func trier(p: Vector2) -> void:
+		var change := false
+		for i in pos.size():
+			var d := pos[i].distance_to(p); var dedans := d > mini and d < maxi; var j := place[i]
+			if dedans == (j >= 0): continue
+			change = true
+			if dedans: place[i] = n; qui[n] = i; copier(i * 12, n * 12, src); n += 1
+			else: # la dernière prend la place libre : les autres ne bougent pas (vecteurs de mouvement du TAA)
+				n -= 1; var k := qui[n]; place[i] = -1
+				if k != i: qui[j] = k; place[k] = j; copier(k * 12, j * 12, src)
+		if not change: return
+		o.visible = n > 0
+		if n == 0: return
+		mm.buffer = act; mm.visible_instance_count = n
+		var a := Vector3(1e9, 1e9, 1e9); var b := -a
+		for s in n: var i := qui[s]; var v := Vector3(pos[i].x, ys[i], pos[i].y); a = a.min(v); b = b.max(v)
+		o.custom_aabb = AABB(a - c - Vector3(ray, 1.0, ray), b - a + Vector3(ray * 2.0, haut + 1.5, ray * 2.0))
+	func copier(a: int, b: int, s: PackedFloat32Array) -> void:
+		for k in 12: act[b + k] = s[a + k]
+
+func grain(k: Vector2i, o: MultiMeshInstance3D, ts: Array, d0: Variant, d1: Variant) -> void:
+	var g := Grain.new(); g.o = o; g.mm = o.multimesh; g.src = g.mm.buffer; g.act = g.src.duplicate(); g.c = o.position; g.d0 = d0; g.d1 = d1; g.place.resize(ts.size()); g.place.fill(-1); g.qui.resize(ts.size()); var bb := g.mm.mesh.get_aabb(); var s := 0.0
+	for t: Transform3D in ts: g.pos.append(Vector2(t.origin.x, t.origin.z)); g.ys.append(t.origin.y); s = maxf(s, t.basis.get_scale().y)
+	g.ray = Vector2(maxf(absf(bb.position.x), absf(bb.end.x)), maxf(absf(bb.position.z), absf(bb.end.z))).length() * s + 0.5; g.haut = maxf(bb.end.y, 0.3) * s; g.o.visible = false
+	tuiles.get_or_add(k, {"c": Vector2(o.position.x, o.position.z), "vu": Vector2(1e6, 0), "l": []}).l.append(g)
+
+func trier_tuile(t: Dictionary, p: Vector2) -> bool:
+	var loin: float = p.distance_to(t.c) - 24.0
+	if loin > _portee_max and t.vu.distance_to(t.c) - 24.0 > _portee_max: return false
+	if p.distance_to(t.vu) < 0.6: return false
+	t.vu = p
+	for g: Grain in t.l: g.trier(p)
+	return true
+var _portee_max := 200.0
 var facteur_sous := 1.0
 var evites: Array[Vector3] = []          # x, z, rayon : lieux à garder libres
 
@@ -114,9 +156,9 @@ func planter() -> void:
 		var c := Vector3((k.x + 0.5) * T - 256.0, 0, (k.y + 0.5) * T - 256.0); c.y = relief.hauteur(c.x, c.z); var tous := []; var perso := []
 		for e: int in arbres[k]:
 			var ts: Array = arbres[k][e]
-			var o := multi(pleins[e], ts, c); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; noeuds.append([o, "plein", 1.0, ""])
-			o = multi(legers[e][0], ts, c); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; noeuds.append([o, "leger", 1.0, "plein"])
-			o = multi(legers[e][1], ts, c); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; noeuds.append([o, "ombre", 1.0, ""])
+			var o := multi(pleins[e], ts, c); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; noeuds.append([o, "plein", 1.0, ""]); grain(k, o, ts, "", "plein")
+			o = multi(legers[e][0], ts, c); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; noeuds.append([o, "leger", 1.0, ""]); grain(k, o, ts, "plein", "leger")
+			o = multi(legers[e][1], ts, c); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; noeuds.append([o, "ombre", 1.0, ""]); grain(k, o, ts, "", "ombre")
 			for t: Transform3D in ts:
 				tous.append(Transform3D(Basis().scaled(Vector3.ONE * t.basis.get_scale().y * H[e]), t.origin)); perso.append(Color(e, fposmod(t.origin.x * 3.7, 1.0), fposmod(t.origin.z * 5.3, 1.0), 1.0 if e < 9 else 0.0))
 		var bx := AABB(tous[0].origin - c, Vector3.ZERO)
@@ -193,7 +235,7 @@ func sous_bois() -> void:
 			else: forme = mesh.create_convex_shape(true, true); ResourceSaver.save(forme, f_c)
 		for k: Vector2i in pose[cle]:
 			var c := Vector3((k.x + 0.5) * T - 256.0, 0, (k.y + 0.5) * T - 256.0); c.y = relief.hauteur(c.x, c.z); var ts: Array = pose[cle][k]
-			var o := multi(mesh, ts, c); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d[4] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; noeuds.append([o, d[3], 1.0, ""])
+			var o := multi(mesh, ts, c); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d[4] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; noeuds.append([o, d[3], 1.0, ""]); grain(k, o, ts, "", d[3])
 			if forme:
 				for t: Transform3D in ts:
 					var s := t.basis.get_scale().x
@@ -212,7 +254,7 @@ func sous_bois() -> void:
 		if q.b < 0.3 or relief.hauteur(p.x, p.y) < 0.4 or (absf(q.r) < 1.5 and al.randf() < 0.8) or proche_evite(p, 0.5): continue
 		var b := Basis(Quaternion(Vector3.UP, relief.normale(p.x, p.y))) * Basis(Vector3.UP, al.randf() * TAU); par.get_or_add(Vector2i(int((p.x + 256.0) / T), int((p.y + 256.0) / T)), []).append(Transform3D(b.scaled(Vector3.ONE * al.randf_range(0.4, 1.5)), Vector3(p.x, relief.hauteur(p.x, p.y), p.y)))
 	for k: Vector2i in par:
-		var c := Vector3((k.x + 0.5) * T - 256.0, 0, (k.y + 0.5) * T - 256.0); c.y = relief.hauteur(c.x, c.z); var o := multi(br, par[k], c); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; noeuds.append([o, 30.0, 1.0, ""])
+		var c := Vector3((k.x + 0.5) * T - 256.0, 0, (k.y + 0.5) * T - 256.0); c.y = relief.hauteur(c.x, c.z); var o := multi(br, par[k], c); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; noeuds.append([o, 30.0, 1.0, ""]); grain(k, o, par[k], "", 30.0)
 
 func touffe(brins: int, seg: int, k_larg: float) -> ArrayMesh:
 	var al := RandomNumberGenerator.new(); al.seed = 3; var P := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var W := PackedVector2Array(); var I := PackedInt32Array()
@@ -241,7 +283,7 @@ func semer(tex_relief: Texture2D, tex_masque: Texture2D) -> void:
 		var m := ShaderMaterial.new(); m.shader = sh("herbe" if k == 0 else "litiere"); m.set_shader_parameter("relief", tex_relief); m.set_shader_parameter("masque", tex_masque); mats.append(m)
 		if k == 0: mat_herbe = m
 		else: mat_feuilles = m
-	herbes = cellules(touffe(9, 2, 1.0), touffe(6, 1, 1.35), mat_herbe, 44, 34, int(ceil(rayon_herbe / CEL)) + 1); feuilles = cellules(feuille(), feuille(), mat_feuilles, 44, 30, int(ceil(rayon_feuilles / CEL)) + 1)
+	herbes = cellules(touffe(9, 2, 1.0), touffe(7, 0, 1.5), mat_herbe, 44, 34, int(ceil(rayon_herbe / CEL)) + 1); feuilles = cellules(feuille(), feuille(), mat_feuilles, 44, 30, int(ceil(rayon_feuilles / CEL)) + 1)
 
 func semis(mesh: Mesh, cote: int) -> MultiMesh:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = cote * cote
@@ -260,6 +302,17 @@ func cellules(pres: Mesh, loin: Mesh, mat: Material, cote: int, cote2: int, r: i
 var _cel := Vector2i(9999, 9999)
 func suivre(o: Vector3) -> void:
 	for m in mats: m.set_shader_parameter("oeil", o)
+	var ou := Vector2(o.x, o.z)
+	if _ordre.is_empty(): _ordre = tuiles.values()
+	if o.distance_to(_dernier) > 6.0: # téléportation, changement de caméra : tout d'un coup
+		for t: Dictionary in _ordre: trier_tuile(t, ou)
+	else:
+		var fait := 0
+		for i in 90:
+			_ici = (_ici + 1) % _ordre.size()
+			if trier_tuile(_ordre[_ici], ou): fait += 1
+			if fait >= 5: break
+	_dernier = o
 	var c := Vector2i(floori(o.x / CEL), floori(o.z / CEL))
 	if c == _cel: return
 	_cel = c
@@ -275,14 +328,18 @@ func suivre(o: Vector3) -> void:
 
 func portee(v: Variant) -> float:
 	if v is String: return portees[v] if v != "" else 0.0
-	return float(v) * facteur_sous
+	return float(v) * facteur_sous * (0.5 if facteur_sous <= 0.5 and v <= 30.0 else 1.0)          # niveau bas : petites plantes et branches au plus près seulement
 
 func regler(n: int) -> void:
-	portees = [{"plein": 14.0, "leger": 40.0, "loin": 330.0, "ombre": 20.0, "ombre_loin": 50.0}, {"plein": 18.0, "leger": 52.0, "loin": 400.0, "ombre": 26.0, "ombre_loin": 80.0}, {"plein": 21.0, "leger": 62.0, "loin": 460.0, "ombre": 34.0, "ombre_loin": 120.0}, {"plein": 34.0, "leger": 90.0, "loin": 600.0, "ombre": 55.0, "ombre_loin": 160.0}][n]
-	facteur_sous = [0.55, 0.75, 1.0, 1.4][n]
+	portees = [{"plein": 14.0, "leger": 40.0, "loin": 280.0, "ombre": 20.0, "ombre_loin": 42.0}, {"plein": 18.0, "leger": 52.0, "loin": 400.0, "ombre": 26.0, "ombre_loin": 80.0}, {"plein": 21.0, "leger": 62.0, "loin": 460.0, "ombre": 32.0, "ombre_loin": 120.0}, {"plein": 34.0, "leger": 90.0, "loin": 600.0, "ombre": 44.0, "ombre_loin": 150.0}][n]
+	facteur_sous = [0.45, 0.75, 1.0, 1.4][n]
 	for s in suivi: s[0].set_shader_parameter("portee", Vector2(portee(s[1]), portee(s[2]))); s[0].set_shader_parameter("marge", 6.0 if s[2] is String else maxf(3.0, portee(s[2]) * 0.18))
 	for q in noeuds:
 		var o: GeometryInstance3D = q[0]; o.visibility_range_end = portee(q[1]) + 23.0; o.visibility_range_begin = maxf(0.0, portee(q[3]) - 30.0) if q[3] != "" else 0.0
+	_portee_max = 0.0; _dernier = Vector3(1e6, 0, 0)
+	for t: Dictionary in tuiles.values():
+		t.vu = Vector2(1e6, 0)
+		for g: Grain in t.l: g.mini = -1.0 if g.d0 is String and g.d0 == "" else portee(g.d0) - 6.0 - AVANCE; g.maxi = portee(g.d1) + AVANCE; _portee_max = maxf(_portee_max, g.maxi)
 	rayon_herbe = [18.0, 26.0, 38.0, 46.0][n]; rayon_feuilles = [6.0, 9.0, 13.0, 16.0][n]
 	mat_herbe.set_shader_parameter("rayon", rayon_herbe); mat_herbe.set_shader_parameter("densite", [0.45, 0.7, 1.0, 1.0][n]); mat_feuilles.set_shader_parameter("rayon", rayon_feuilles); mat_feuilles.set_shader_parameter("densite", [0.3, 0.55, 0.8, 1.0][n])
 	_cel = Vector2i(9999, 9999)

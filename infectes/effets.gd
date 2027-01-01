@@ -32,7 +32,7 @@ func _ready() -> void:
 	for g: String in ["jet", "gouttes", "flaque"]: _tex[g] = [load("res://infectes/textures/sang_%s.png" % g), load("res://infectes/textures/sang_%s_n.png" % g)]
 	for i in NB_GERBES: _gerbes.append(_creer_gerbe())
 	for i in NB_TACHES:
-		var d := Decal.new(); d.visible = false; d.cull_mask = 0xFFFFF & ~COUCHE_INFECTES; d.upper_fade = 0.2; d.lower_fade = 0.2
+		var d := Decal.new(); d.visible = false; d.cull_mask = 0xFFBFF & ~COUCHE_INFECTES; d.upper_fade = 0.2; d.lower_fade = 0.2
 		d.distance_fade_enabled = true; d.distance_fade_begin = 32.0; d.distance_fade_length = 8.0; d.texture_orm = load("res://infectes/textures/sang_orm.png")
 		add_child(d); _taches.append(d)
 	for i in NB_SONS:

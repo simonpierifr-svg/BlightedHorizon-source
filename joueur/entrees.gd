@@ -29,6 +29,15 @@ static func installer() -> void:
 	_action("interagir", 0.5, [_touche(KEY_E), _bouton(JOY_BUTTON_Y)])
 	_action("lampe", 0.5, [_touche(KEY_F), _bouton(JOY_BUTTON_DPAD_UP)])
 	_action("pause", 0.5, [_touche(KEY_ESCAPE), _bouton(JOY_BUTTON_START)])
+	# sac (ouvert sans pause) et raccourcis : bas = se soigner, droite = cocktail
+	_action("sac", 0.5, [_touche(KEY_TAB), _bouton(JOY_BUTTON_TOUCHPAD), _bouton(JOY_BUTTON_BACK)])
+	_action("soigner", 0.5, [_touche(KEY_H), _bouton(JOY_BUTTON_DPAD_DOWN)])
+	_action("cocktail", 0.5, [_touche(KEY_G), _bouton(JOY_BUTTON_DPAD_RIGHT)])
+	_action("sac_haut", 0.5, [_touche(KEY_UP), _bouton(JOY_BUTTON_DPAD_UP)]); _action("sac_bas", 0.5, [_touche(KEY_DOWN), _bouton(JOY_BUTTON_DPAD_DOWN)])
+	_action("sac_gauche", 0.5, [_touche(KEY_LEFT), _bouton(JOY_BUTTON_DPAD_LEFT)]); _action("sac_droite", 0.5, [_touche(KEY_RIGHT), _bouton(JOY_BUTTON_DPAD_RIGHT)])
+	_action("sac_utiliser", 0.5, [_touche(KEY_ENTER), _touche(KEY_KP_ENTER), _bouton(JOY_BUTTON_A)]); _action("sac_jeter", 0.5, [_touche(KEY_G), _touche(KEY_DELETE), _bouton(JOY_BUTTON_X)])
+	_action("sac_fermer", 0.5, [_bouton(JOY_BUTTON_B)])
+	_action("sac_onglet_g", 0.5, [_touche(KEY_Q), _bouton(JOY_BUTTON_LEFT_SHOULDER)]); _action("sac_onglet_d", 0.5, [_touche(KEY_E), _bouton(JOY_BUTTON_RIGHT_SHOULDER)])
 	for i in 4: _action("objet_%d" % (i + 1), 0.5, [_touche((KEY_1 + i) as Key)])
 	# navigation des menus entièrement à la manette
 	_ajoute("ui_accept", _bouton(JOY_BUTTON_A)); _ajoute("ui_cancel", _bouton(JOY_BUTTON_B))

@@ -21,7 +21,7 @@ class Ressort:
 		var n := maxi(1, ceili(dt / 0.008)); var h := dt / n
 		for i in n: v += ((but - x) * k - v * c) * h; x += v * h
 
-signal evenement(nom: String)   ## "son:…", "ejecter_chargeur", "ejecter_cartouches", "charge", "fini", "coup"
+signal evenement(nom: String)   ## "son:…", "ejecter_chargeur", "ejecter_cartouches", "charge", "fini", "coup", "soin_fini", "cocktail_allume", "cocktail_lache"
 
 var fiches: Array[Dictionary] = ArmesJoueur.fiches()
 var actuelle := 0
@@ -71,9 +71,30 @@ var _t_coup := -1.0
 var _tr_piece: Dictionary = {}              # repère des pièces mobiles, dans le repère de l'arme
 var canon_leve := 0
 
+# mains occupées à autre chose que l'arme : "soin" ou "cocktail"
+const DUREE_SOIN := 2.5
+var mode := ""
+var abaisse := 0.0                           ## arme un peu baissée (sac ouvert)
+var bande_posee := false                     ## le bandage reste visible sur l'avant-bras gauche
+var _range := 0.0
+var _t_mode := 0.0
+var _t_sortie := -1.0
+var _t_jet := -1.0
+var _bande_avant := false
+var _av: Dictionary = {}                     # avant-bras : repère de l'os, par côté
+var _rouleau: Node3D
+var _bande: MeshInstance3D
+var _ruban: MeshInstance3D
+var _bande_p := PackedVector3Array()
+var _bande_n := PackedVector3Array()
+var _bande_u := PackedVector2Array()
+var _gaze: BaseMaterial3D
+var _bouteille: Node3D
+var _flamme: GPUParticles3D
+
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_monter_bras(); _monter_armes(); _monter_eclair(); _montrer(actuelle)
+	_monter_bras(); _monter_armes(); _monter_eclair(); _monter_soin(); _montrer(actuelle)
 
 # ---------------------------------------------------------------- montage
 
@@ -185,10 +206,65 @@ func _monter_eclair() -> void:
 	for i in 3:
 		var m := MeshInstance3D.new(); var q := QuadMesh.new(); q.material = _eclair_mat; m.mesh = q; _maillage(m); m.visible = false; add_child(m); _eclair.append(m)
 
+## Rouleau, bande enroulée et bouteille tenus par les mains.
+func _monter_soin() -> void:
+	_rouleau = Node3D.new(); add_child(_rouleau); _rouleau.visible = false; var g := MeshInstance3D.new(); g.mesh = ObjetsJoueur.rouleau(0.022); g.rotation_degrees.x = 90.0; _rouleau.add_child(g); _maillage(g)
+	_gaze = _regle(ObjetsJoueur._matiere("gaze").duplicate() as BaseMaterial3D); g.material_override = _gaze
+	_bande = MeshInstance3D.new(); _bande.visible = false; add_child(_bande); _maillage(_bande); _bande.material_override = _gaze
+	_ruban = MeshInstance3D.new(); _ruban.visible = false; add_child(_ruban); _maillage(_ruban); _ruban.material_override = _gaze
+	for i in SEG_BANDE + 1:
+		var u := float(i) / SEG_BANDE; var a := _angle_bande(u); var ce := 0.113 + 0.032 * (0.5 - 0.5 * cos(u * PI * 3.0)); var ep := 0.0022 + 0.0008 * u * TOURS_BANDE
+		for k in 4:
+			var y := ce + (k / 3.0 - 0.5) * 0.030 + 0.0016 * sin(a * 3.0 + k); var e := _section(y); var ro := ep - (0.0009 if k == 0 or k == 3 else 0.0)
+			_bande_p.append(Vector3(e.x + cos(a) * (e.y + ro), y, e.z + sin(a) * (e.w + ro))); _bande_n.append(Vector3(cos(a), 0.12 * (k - 1.5), sin(a)).normalized()); _bande_u.append(Vector2(u * 9.0, k / 3.0 * 0.35))
+	_bouteille = Node3D.new(); _bouteille.visible = false; add_child(_bouteille); var b := ObjetsJoueur.modele("cocktail"); b.position.y = -0.085; _bouteille.add_child(b)
+	for m: MeshInstance3D in b.find_children("*", "MeshInstance3D", true, false): _maillage(m); m.material_override = _regle((m.material_override as BaseMaterial3D).duplicate() as BaseMaterial3D)
+	_flamme = FeuAuSol.flammes(12, 0.42, 0.125); _flamme.local_coords = true; _flamme.layers = 2; _flamme.extra_cull_margin = 4.0; _flamme.emitting = false; _flamme.position.y = 0.137; var fm := (_flamme.draw_pass_1 as QuadMesh).material as StandardMaterial3D; fm.proximity_fade_enabled = false; _regle(fm); _bouteille.add_child(_flamme)
+
+const SEG_BANDE := 132
+const TOURS_BANDE := 4.0
+static func _angle_bande(u: float) -> float: return -4.1 - u * TOURS_BANDE * TAU
+
+## Coupe de l'avant-bras gauche (manche puis peau) à la distance y du coude : centre x, demi-largeur, centre z, demi-épaisseur.
+static func _section(y: float) -> Vector4:
+	const S := [[0.090, -0.002, 0.0515, 0.000, 0.0480], [0.105, -0.003, 0.0500, 0.000, 0.0475], [0.120, -0.002, 0.0440, 0.000, 0.0435], [0.135, -0.003, 0.0390, -0.001, 0.0395], [0.147, 0.000, 0.0330, 0.002, 0.0325], [0.162, 0.000, 0.0285, 0.002, 0.0285]]
+	for i in range(1, S.size()):
+		if y <= S[i][0] or i == S.size() - 1: var k := clampf((y - S[i - 1][0]) / (S[i][0] - S[i - 1][0]), 0.0, 1.0); return Vector4(lerpf(S[i - 1][1], S[i][1], k), lerpf(S[i - 1][2], S[i][2], k), lerpf(S[i - 1][3], S[i][3], k), lerpf(S[i - 1][4], S[i][4], k))
+	return Vector4(0, 0.04, 0, 0.04)
+
+func _montrer_bande(u: float) -> void:
+	var n := int(u * SEG_BANDE); _bande.visible = n > 0
+	if n < 1 or _bande.get_meta("n", -1) == n: return
+	_bande.set_meta("n", n); var ix := PackedInt32Array()
+	for i in n: for k in 3: var a := i * 4 + k; ix.append_array([a, a + 1, a + 4, a + 1, a + 5, a + 4])
+	var t: Array = []; t.resize(Mesh.ARRAY_MAX); t[Mesh.ARRAY_VERTEX] = _bande_p; t[Mesh.ARRAY_NORMAL] = _bande_n; t[Mesh.ARRAY_TEX_UV] = _bande_u; t[Mesh.ARRAY_INDEX] = ix; var tg := PackedFloat32Array(); tg.resize(_bande_p.size() * 4)
+	for i in _bande_p.size(): var q := Vector3(_bande_n[i].z, 0, -_bande_n[i].x).normalized(); tg[i * 4] = q.x; tg[i * 4 + 1] = q.y; tg[i * 4 + 2] = q.z; tg[i * 4 + 3] = 1.0
+	t[Mesh.ARRAY_TANGENT] = tg; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t); _bande.mesh = m
+
 # ---------------------------------------------------------------- commandes
 
+## Pose un bandage : 2,5 s, puis evenement("soin_fini").
+func soigner(propre: bool) -> void:
+	mode = "soin"; _t_mode = 0.0; _t_sortie = -1.0; _marques.clear(); _bande_avant = bande_posee; bande_posee = false; _gaze.albedo_color = Color(0.86, 0.86, 0.83) if propre else Color(0.70, 0.665, 0.57)
+
+func prendre_cocktail() -> void: mode = "cocktail"; _t_mode = 0.0; _t_sortie = -1.0; _t_jet = -1.0; _marques.clear(); _flamme.emitting = false
+func pret_a_lancer() -> bool: return mode == "cocktail" and _t_mode > 0.75 and _t_jet < 0.0 and _t_sortie < 0.0
+func lancer_cocktail() -> void: _t_jet = 0.0
+func jet_en_cours() -> bool: return _t_jet >= 0.0
+
+## Lâche ce que tiennent les mains et reprend l'arme ; sec = sans animation (mort, chargement).
+func liberer_mains(sec := false) -> void:
+	if mode == "": return
+	if mode == "soin": bande_posee = _bande_avant
+	if sec: mode = ""; _t_jet = -1.0; _rouleau.visible = false; _ruban.visible = false; _bouteille.visible = false; _flamme.emitting = false
+	elif _t_sortie < 0.0: _t_sortie = 0.0
+
+## Montre tout de suite un objet, sans animation (partie restaurée).
+func poser(i: int, vide: bool) -> void:
+	liberer_mains(true); _t_equipe = -1.0; _t_recharge = -1.0; _t_coup = -1.0; _cartouches.visible = false; _montrer(i); _culasse_ouverte = vide and fiches[i].nom == "pistolet"; set_meta("vide", vide)
+
 func fiche() -> Dictionary: return fiches[actuelle]
-func occupee() -> bool: return _t_equipe >= 0.0 or _t_recharge >= 0.0 or _t_coup >= 0.0
+func occupee() -> bool: return mode != "" or _range > 0.35 or _t_equipe >= 0.0 or _t_recharge >= 0.0 or _t_coup >= 0.0
 func recharge_en_cours() -> bool: return _t_recharge >= 0.0
 func change_en_cours() -> bool: return _t_equipe >= 0.0
 
@@ -297,6 +373,7 @@ func maj(dt: float, e: Dictionary) -> void:
 			_montrer(_suivante); f = fiche(); _culasse_ouverte = get_meta("vide", false) and f.nom == "pistolet"; _r_pos.x = Vector3.ZERO; _r_rot.x = Vector3.ZERO; evenement.emit("son:sortie")
 		baisse = _s(0.0, 0.24, _t_equipe) if _t_equipe < 0.24 else 1.0 - _s(0.24, 0.66, _t_equipe)
 		if _t_equipe >= 0.66: _t_equipe = -1.0; evenement.emit("fini")
+	_range = move_toward(_range, 1.0 if mode != "" else abaisse, dt * 4.0); baisse = maxf(baisse, smoothstep(0.0, 1.0, _range))
 	# --- balancements
 	_course = move_toward(_course, 1.0 if e.course and _t_recharge < 0.0 and _t_coup < 0.0 else 0.0, dt * 4.5); var co := smoothstep(0.0, 1.0, _course)
 	_mur = lerpf(_mur, e.mur, 1.0 - exp(-dt * 14.0)); _nage = move_toward(_nage, 1.0 if e.nage else 0.0, dt * 3.0)
@@ -356,15 +433,76 @@ func maj(dt: float, e: Dictionary) -> void:
 	# --- mains
 	if _detente > 0.0 and f.plombs > 0:
 		var q: Array = (md[1] as Array).duplicate(); q[6] = (q[6] as Quaternion) * Quaternion(Vector3.RIGHT, deg_to_rad(7.0 * _detente)); q[7] = (q[7] as Quaternion) * Quaternion(Vector3.RIGHT, deg_to_rad(5.0 * _detente)); md = [md[0], q]
+	_armes[actuelle].visible = mode == "" or _range < 0.999
+	if mode != "" and _mains_occupees(dt, pas, ph, al): _eclair_eteint(); return
+	_bande.visible = bande_posee; if bande_posee: _montrer_bande(1.0)
+	if actuelle == 2 and v > 0.0:   # en visée, l'œil passe au-dessus de la crosse : les doigts repliés ne doivent pas en dépasser à gauche
+		var q: Array = (md[1] as Array).duplicate()
+		for k: Array in [[8, 0.45], [9, 0.45], [10, 0.45], [12, 0.35], [13, 0.35]]: q[k[0]] = (q[k[0]] as Quaternion) * Quaternion(Vector3.BACK, -k[1] * v)
+		md = [md[0], q]
 	_bras_ik("d", tr * (md[0] as Transform3D), md[1], f.epaule_d + Vector3(0, -0.10 * baisse, 0), Vector3(0.7, -1.0, 0.2))
 	if f.nom == "lampe":
 		# main libre : le long du corps, elle ne monte qu'avec la course
 		var libre := Transform3D(Basis.from_euler(_rad(Vector3(70.0 - 20.0 * sin(ph) * al, -60, 0))), Vector3(-0.24, -0.50 + 0.10 * co * (0.5 - 0.5 * sin(ph)), -0.20)); mg = [libre, mg[1]]; _bras_ik("g", mg[0], mg[1], f.epaule_g, Vector3(-0.6, -1.0, 0.4))
 	else: _bras_ik("g", tr * (mg[0] as Transform3D), mg[1], f.epaule_g + Vector3(0, -0.10 * baisse, 0), Vector3(-0.6, -1.0, 0.2))
+	if bande_posee: _bande.transform = _av["g"]
 	# --- éclair de bouche
 	if _t_eclair > 0.0:
 		_t_eclair -= dt
 		for m in _eclair: m.visible = _t_eclair > 0.0; m.transform = tr * (m.get_meta("tr") as Transform3D)
+
+func _eclair_eteint() -> void:
+	_t_eclair = 0.0
+	for m in _eclair: m.visible = false
+
+## Soin ou cocktail. Renvoie faux tant que l'arme n'est pas encore sortie du champ.
+func _mains_occupees(dt: float, pas: Vector3, ph: float, al: float) -> bool:
+	_t_mode += dt
+	if _t_sortie >= 0.0: _t_sortie += dt; if _t_sortie > 0.22 or _range < 0.999: liberer_mains(true); return false
+	if _range < 0.999: return false
+	var bas := _s(0.0, 0.22, _t_sortie) if _t_sortie >= 0.0 else 0.0
+	return _pose_soin(pas, bas) if mode == "soin" else _pose_cocktail(dt, pas, bas, ph, al)
+
+func _pose_soin(pas: Vector3, bas: float) -> bool:
+	var t := _t_mode; var leve := _s(0.26, 0.62, t) * (1.0 - _s(2.20, 2.48, t)) * (1.0 - bas)
+	var u: float = _piste(t, [[0.66, 0.0], [1.02, 0.28], [1.10, 0.31], [1.46, 0.62], [1.54, 0.65], [1.98, 1.0]])
+	var tire := sin(u * TOURS_BANDE * TAU); var serre := _s(1.98, 2.06, t) * (1.0 - _s(2.12, 2.2, t))
+	# avant-bras gauche présenté en travers, face interne vers soi, qui répond à chaque tour
+	var d := Vector3(0.84, 0.25 + 0.02 * tire, -0.48).normalized(); var w := Vector3(0.030, -0.068 + 0.004 * tire - 0.006 * serre, -0.455) + pas * 1.4 + Vector3(-0.10, -0.40, 0.06) * (1.0 - leve); var co := w - d * L_AVANT
+	var fo := _base_os(d, Vector3(0.25, 0.55, 0.9)) * Basis(Vector3.UP, 0.10 * tire); var mg := _prise("poing_g", Transform3D.IDENTITY); var ou := _prise("ouverte_g", Transform3D.IDENTITY); var q: Array = _melange(ou, mg, 0.78 + 0.2 * serre)[1]
+	_pose_bras("g", co + Vector3(-0.16, -0.26, 0.17).normalized() * L_BRAS, co, w, fo, fo * PrisesMain.LIE_G[1], q)
+	# main droite : fait tourner le rouleau autour du bras
+	_montrer_bande(u); _bande.transform = _av["g"]; var av: Transform3D = _av["g"]
+	var i := clampi(int(u * SEG_BANDE), 0, SEG_BANDE) * 4; var p0 := _bande_p[i]; var p1 := _bande_p[i + 3]; var a := _angle_bande(u) - 0.75; var y := (p0.y + p1.y) * 0.5; var e := _section(y)
+	var tendu := lerpf(0.046, 0.024, serre); var ro := Vector3(e.x + cos(a) * (e.y + tendu), y + 0.006, e.z + sin(a) * (e.w + tendu)); var c := av * ro
+	var fin := _s(2.10, 2.46, t); var debut := 1.0 - _s(0.30, 0.64, t); c += Vector3(0.16, -0.30, 0.10) * maxf(maxf(fin, debut), bas)
+	var z := -d; var x := Vector3.UP.cross(z).normalized(); var rb := Basis(x, z.cross(x), z) * Basis(Vector3.BACK, 0.5 * sin(a + 0.6) - 0.25); var rt := Transform3D(rb, c)
+	_rouleau.visible = true; _rouleau.transform = rt * Transform3D(Basis(Vector3.BACK, u * 20.0), Vector3.ZERO)
+	var md := _prise("bandage_d", rt); _bras_ik("d", md[0], md[1], Vector3(0.24, -0.38, 0.10), Vector3(0.9, -0.8, 0.3))
+	# ruban tendu entre le bras et le rouleau
+	_ruban.visible = u > 0.0 and fin < 0.05 and bas <= 0.0
+	if _ruban.visible:
+		var r0 := rt * Vector3(0, 0, 0.0145); var r1 := rt * Vector3(0, 0, -0.0145); var b0 := av * p0; var b1 := av * p1; var n := (r0 - b0).cross(b1 - b0).normalized(); var cr := (r0 + r1 - b0 - b1) * 0.5; var tg := (c - av * Vector3(e.x, y, e.z)).cross(av.basis.y).normalized(); if tg.dot(cr) > 0.0: tg = -tg
+		r0 += tg * 0.021; r1 += tg * 0.021; var im := ImmediateMesh.new(); im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		for k in 2: im.surface_set_normal(n); im.surface_set_tangent(Plane(cr.normalized(), 1.0)); im.surface_set_uv(Vector2(k * 0.5, 0)); im.surface_add_vertex(b0 if k == 0 else r0); im.surface_set_normal(n); im.surface_set_tangent(Plane(cr.normalized(), 1.0)); im.surface_set_uv(Vector2(k * 0.5, 0.35)); im.surface_add_vertex(b1 if k == 0 else r1)
+		im.surface_end(); _ruban.mesh = im
+	for k: Array in [["g1", 0.66], ["g2", 1.10], ["g3", 1.54]]: if _marque(k[0], t, k[1]): evenement.emit("son:gaze")
+	if t >= DUREE_SOIN: mode = ""; bande_posee = true; _rouleau.visible = false; _ruban.visible = false; evenement.emit("soin_fini")
+	return true
+
+func _pose_cocktail(dt: float, pas: Vector3, bas: float, ph: float, al: float) -> bool:
+	var leve := _s(0.28, 0.66, _t_mode) * (1.0 - bas); if _t_jet >= 0.0: _t_jet += dt
+	var j := maxf(0.0, _t_jet); var po: Vector3 = _piste(j, [[0.0, Vector3(0.150, -0.150, -0.430)], [0.24, Vector3(0.265, 0.045, -0.300)], [0.36, Vector3(0.060, 0.050, -0.560)], [0.58, Vector3(-0.040, -0.420, -0.420)]]); var ro: Vector3 = _piste(j, [[0.0, Vector3(-10, 12, -6)], [0.24, Vector3(44, -6, -24)], [0.36, Vector3(-52, 10, 6)], [0.58, Vector3(-95, 20, 14)]])
+	var rt := Transform3D(Basis.from_euler(_rad(ro + Vector3(sin(_temps * 1.3) * 1.2, 0, sin(ph) * 1.5 * al))), po + pas * 1.5 + Vector3(0.05, -0.36, 0.06) * (1.0 - leve))
+	_bouteille.transform = rt; _bouteille.visible = j < 0.35
+	if _marque("feu", _t_mode, 0.62): _flamme.restart(); _flamme.emitting = true; evenement.emit("cocktail_allume")
+	var lache := _s(0.33, 0.42, j); var md := _melange(_prise("bouteille_d", rt), [(rt * (PrisesMain.PRISES["bouteille_d"][0] as Transform3D)), PrisesMain.PRISES["ouverte_d"][1]], lache)
+	_bras_ik("d", md[0], md[1], Vector3(0.24, -0.34, 0.14), Vector3(0.9, -0.8, 0.2))
+	var mg := _prise("ouverte_g", Transform3D(Basis.from_euler(_rad(Vector3(70, -60, 0))), Vector3(-0.24, -0.56, -0.20))); _bras_ik("g", mg[0], mg[1], Vector3(-0.17, -0.40, 0.0), Vector3(-0.6, -1.0, 0.4))
+	if bande_posee: _bande.transform = _av["g"]
+	if j > 0.0 and _marque("lache", j, 0.35): _flamme.emitting = false; evenement.emit("cocktail_lache")
+	if j >= 0.60: mode = ""; _t_jet = -1.0; _bouteille.visible = false
+	return true
 
 func _recharge_fusil(t: float) -> Array:
 	var P := Vector3(-0.007, 0.040, -0.008)
@@ -442,7 +580,11 @@ func _bras_ik(c: String, main: Transform3D, doigts: Array, epaule: Vector3, pole
 	var droit := (mb * lie[1].transposed()).y; var av := (w - coude).normalized(); var pli := av.angle_to(droit)
 	var mx := PLI_MAX_D if c == "d" else lerpf(PLI_MAX_G, 0.55, _manip)
 	if pli > mx and pli < 3.1: coude = w - av.rotated(av.cross(droit).normalized(), pli - mx) * L_AVANT; s = coude + (s - coude).normalized() * L_BRAS
-	var fo := _base_os((w - coude).normalized(), (mb * lie[1].transposed()).z)   # la torsion du poignet passe dans l'avant-bras
+	_pose_bras(c, s, coude, w, _base_os((w - coude).normalized(), (mb * lie[1].transposed()).z), mb, doigts)   # la torsion du poignet passe dans l'avant-bras
+
+## Pose un bras dont épaule, coude et poignet sont connus ; fo = repère de l'avant-bras, mb = celui de la main.
+func _pose_bras(c: String, s: Vector3, coude: Vector3, _w: Vector3, fo: Basis, mb: Basis, doigts: Array) -> void:
+	var lie: Array[Basis] = PrisesMain.LIE_D if c == "d" else PrisesMain.LIE_G; _av[c] = Transform3D(fo, coude)
 	var ar := _base_os((coude - s).normalized(), (fo * lie[0].transposed()).z)
 	var p := _tronc.affine_inverse() * Transform3D(ar, s)
 	var i: int = _os["Arm_1_" + c]; _sk.set_bone_pose_position(i, p.origin); _sk.set_bone_pose_rotation(i, p.basis.get_rotation_quaternion())

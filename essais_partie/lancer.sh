@@ -1,6 +1,6 @@
 #!/bin/bash
 # lancer.sh <étape> [options clé=valeur...] : un essai du robot, sans image. Journal complet dans $J.
-D=/tmp/claude-0/s/856564966519/scratchpad/testeur; mkdir -p $D/donnees; export XDG_DATA_HOME=$D/donnees;   # réglages du joueur non touchés
+D=/tmp/claude-0/s/856564966519/scratchpad/testeur; Q=$D/donnees_${1//+/_}${2//=/}; mkdir -p $Q; export XDG_DATA_HOME=$Q; find $Q -name 'partie.json*' -delete;   # réglages du joueur non touchés
  J=$D/${1//+/_}${2:+_${2//=/}}.log
 cd /home/user/godot/BlightedGodot; timeout 60 ../godot --headless --path . --check-only -s res://essais_partie/partie.gd > $J 2>&1; if grep -q "Parse Error" $J; then grep -A1 "Parse Error" $J; exit 9; fi
 ( while sleep 3; do [ -e $J.fin ] && break; grep -q 'partie.gd:' $J 2>/dev/null && grep -q 'SCRIPT ERROR' $J && { sleep 2; kill $(cat $J.pid) 2>/dev/null; break; }; done ) & rm -f $J.fin

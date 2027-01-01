@@ -30,8 +30,11 @@ void fragment() {
 	// coulures de pluie, saleté du pied, mousse
 	float coul = fbm(vec2(u.x * 5., u.y * .35)) * (1. - b.y); a.rgb *= mix(1., .62, smoothstep(.45, .75, coul) * .8);
 	a.rgb *= mix(.55, 1., smoothstep(-.1, 1.1, pl.y + (g2 - .5) * .8 + (uv ? 9. : 0.)));
-	float mo = mousse * smoothstep(.52, .72, g2 * .6 + g * .25 + max(nm.y, 0.) * .32 + max(-nm.z, 0.) * .1 - a.a * .12); a.rgb = mix(a.rgb, vec3(.07, .088, .026) * (.55 + g2), mo);
+	bool sec = dans_maison(pm);          // à l'abri : ni mousse verte ni pellicule d'eau, mais de la poussière
+	float mo = (sec ? .12 : 1.) * mousse * smoothstep(.52, .72, g2 * .6 + g * .25 + max(nm.y, 0.) * .32 + max(-nm.z, 0.) * .1 - a.a * .12); a.rgb = mix(a.rgb, vec3(.07, .088, .026) * (.55 + g2), mo);
 	float mouille = .35 + .4 * smoothstep(.4, .8, g);
-	ALBEDO = a.rgb * mix(1., .72, mouille); ROUGHNESS = clamp(mix(n.a, n.a * .62, mouille * brillant) + mo * .3, .12, 1.); SPECULAR = .4; AO = n.b; AO_LIGHT_AFFECT = .2;
+	if (sec) { mouille = .15; a.rgb = mix(a.rgb, vec3(.17, .145, .115), smoothstep(.3, .75, g2) * max(nm.y, 0.) * .55); }
+	else if (bh_pluie > 0.) mouille = mix(mouille, 1.25, bh_pluie * mix(.75, 1., max(nm.y, 0.)));
+	ALBEDO = a.rgb * mix(1., .72, mouille); ROUGHNESS = clamp(mix(n.a, n.a * .62, min(mouille, 1.5) * brillant) + mo * .3, .12, 1.); SPECULAR = .4; AO = n.b; AO_LIGHT_AFFECT = .2;
 	NORMAL = normalize(NORMAL + T * nn.x * (1. - mo * .5) + B * nn.y * (1. - mo * .5));
 }

@@ -1,0 +1,203 @@
+{
+ "connections": [
+  {
+   "from": "relief",
+   "from_port": 0,
+   "to": "tampon",
+   "to_port": 0
+  },
+  {
+   "from": "tampon",
+   "from_port": 0,
+   "to": "couleur",
+   "to_port": 0
+  },
+  {
+   "from": "couleur",
+   "from_port": 0,
+   "to": "Material",
+   "to_port": 0
+  },
+  {
+   "from": "couleur",
+   "from_port": 1,
+   "to": "Material",
+   "to_port": 2
+  },
+  {
+   "from": "couleur",
+   "from_port": 2,
+   "to": "normale",
+   "to_port": 0
+  },
+  {
+   "from": "normale",
+   "from_port": 0,
+   "to": "Material",
+   "to_port": 4
+  },
+  {
+   "from": "couleur",
+   "from_port": 2,
+   "to": "occlusion",
+   "to_port": 0
+  },
+  {
+   "from": "occlusion",
+   "from_port": 0,
+   "to": "Material",
+   "to_port": 5
+  },
+  {
+   "from": "couleur",
+   "from_port": 2,
+   "to": "Material",
+   "to_port": 6
+  }
+ ],
+ "label": "Graph",
+ "longdesc": "",
+ "name": "graphe",
+ "node_position": {
+  "x": 0,
+  "y": 0
+ },
+ "nodes": [
+  {
+   "name": "relief",
+   "node_position": {
+    "x": -900,
+    "y": 0
+   },
+   "parameters": {},
+   "seed_int": 0,
+   "type": "shader",
+   "shader_model": {
+    "code": "vec4 $(name_uv)_r=MT_H($uv);",
+    "global": "\nfloat mt_h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}\nvec2 mt_h2(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}\nfloat mt_n(vec2 uv,vec2 per,float s){vec2 p=uv*per;vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);\nfloat a=mt_h(mod(i,per)+s),b=mt_h(mod(i+vec2(1.,0.),per)+s),c=mt_h(mod(i+vec2(0.,1.),per)+s),d=mt_h(mod(i+vec2(1.,1.),per)+s);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}\nfloat mt_fbm(vec2 uv,vec2 per,int o,float g,float s){float r=0.,a=1.,t=0.;for(int i=0;i<o;i++){r+=a*mt_n(uv,per,s+float(i)*17.3);t+=a;a*=g;per*=2.;}return r/t;}\nvec2 mt_w(vec2 uv,vec2 per,int o,float s){return vec2(mt_fbm(uv,per,o,.5,s),mt_fbm(uv,per,o,.5,s+71.7))-.5;}\nvec4 mt_v(vec2 uv,vec2 per,float s){vec2 p=uv*per,i=floor(p),f=fract(p);vec2 mg=vec2(0.),mr=vec2(0.);float md=8.;\nfor(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(float(x),float(y));vec2 r=g+.12+.76*mt_h2(mod(i+g,per)+s)-f;float d=dot(r,r);if(d<md){md=d;mr=r;mg=g;}}\nfloat e=8.;for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){vec2 g=mg+vec2(float(x),float(y));vec2 r=g+.12+.76*mt_h2(mod(i+g,per)+s)-f;if(dot(mr-r,mr-r)>.00001)e=min(e,dot(.5*(mr+r),normalize(r-mr)));}\nreturn vec4(sqrt(md),e,mt_h(mod(i+mg,per)+s+5.5),mt_h(mod(i+mg,per)+s+9.1));}\nfloat mt_s(float a,float b,float x){return smoothstep(a,b,x);}\n// bois : renvoie hauteur, cerne sombre, noeud, fente\nvec4 mt_bois(vec2 uv){\n float k=0.,hal=0.;vec2 dep=vec2(0.);\n vec2 per=vec2(5.,3.);vec2 p=uv*per,i=floor(p),f=fract(p);\n for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(float(x),float(y));vec2 id=mod(i+g,per)+3.7;if(mt_h(id+4.4)>.3)continue;\n  vec2 r=(g+.2+.6*mt_h2(id)-f)/per;float t=.008+.012*mt_h(id+8.8);float d=length(r*vec2(1.,.55));\n  hal=max(hal,exp(-d*d/(t*t*9.)));k=max(k,1.-smoothstep(t*.75,t,d+(mt_n(uv,vec2(90.),2.)-.5)*.006));dep.x-=r.x/(d+.006)*t*1.1*exp(-d*d/(t*t*14.));}\n vec2 q=uv+dep;q.x+=(mt_fbm(uv,vec2(5.,2.),4,.5,31.)-.5)*.055;\n float cerne=mt_fbm(q,vec2(34.,1.),4,.62,3.);cerne=mt_s(.38,.68,cerne);\n float fib=mt_fbm(q,vec2(120.,4.),4,.75,12.);float fin=mt_fbm(q,vec2(520.,20.),2,.7,41.);\n float am=mt_s(.50,.72,mt_fbm(q,vec2(9.,2.),3,.5,77.));\n float l=abs(mt_fbm(q,vec2(22.,1.),3,.45,55.)-.5);float fe=(1.-smoothstep(.0015,.006+.012*am,l))*am;\n float l2=abs(mt_fbm(q,vec2(60.,3.),2,.5,58.)-.5);fe=max(fe,(1.-smoothstep(.002,.02,l2))*mt_s(.5,.7,mt_fbm(uv,vec2(14.,5.),3,.5,91.))*.7);\n fe*=1.-k;\n float h=.62+(.5-cerne)*.20+(fib-.5)*.17+(fin-.5)*.15-fe*.5+hal*.05-k*.05*(1.-fib);\n return vec4(h,cerne*.6+(1.-fib)*.4,k+hal*.35*(1.-k),fe);}\n\nvec4 MT_H(vec2 uv){\n vec2 w=mt_w(uv,vec2(6.),5,1.)*.06+mt_w(uv,vec2(40.),3,8.)*.006;\n float g=mt_fbm(uv+w,vec2(3.),8,.56,20.);float ec=mt_s(.566,.572,g);float lev=mt_s(.535,.566,g)*(1.-ec);\n float g3=mt_fbm(uv+w*1.3+.37,vec2(7.),7,.58,120.);float ec2=mt_s(.655,.661,g3)*(1.-ec);\n float tal=mt_fbm(uv+mt_w(uv,vec2(5.),2,44.)*.16,vec2(7.,22.),3,.45,33.)*.5+mt_fbm(uv+mt_w(uv,vec2(5.),2,48.)*.16,vec2(26.,9.),3,.45,37.)*.5;\n float sab=mt_n(uv,vec2(430.),2.)*.55+mt_n(uv,vec2(870.),5.)*.45;\n vec4 v=mt_v(uv+mt_w(uv,vec2(9.),5,60.)*.11,vec2(3.,4.),7.);vec4 v2=mt_v(uv+mt_w(uv,vec2(18.),4,66.)*.07,vec2(9.,8.),9.);\n float mf=mt_s(.47,.60,mt_fbm(uv,vec2(3.),4,.5,90.));float fi=(1.-mt_s(.0006,.0042*(.5+mf),v.y))*mf;float fi2=(1.-mt_s(.001,.007,v2.y))*mt_s(.56,.66,mt_fbm(uv,vec2(5.),4,.5,94.));\n float f=max(fi,fi2*.8)*(1.-ec);\n vec2 ug=uv+mt_w(uv,vec2(170.),2,5.)*.006;vec4 gr=mt_v(ug,vec2(190.),13.);vec4 gs=mt_v(ug+.31,vec2(78.),14.);float gra=max(mt_s(.40*gr.w,.05,gr.x)*step(.3,gr.z),mt_s(.42*gs.w,.1,gs.x)*step(.72,gs.z)*1.5);\n vec4 tr=mt_v(uv,vec2(46.),17.);float trou=mt_s(.16*tr.w,.05*tr.w,tr.x)*step(.88,tr.z)*(1.-ec);\n float h=.66+(tal-.5)*.16+(sab-.5)*.045+(mt_fbm(uv,vec2(3.),3,.5,11.)-.5)*.12+lev*.03;\n float fond=.42+(mt_fbm(uv,vec2(22.),5,.6,15.)-.5)*.16+gra*.07+(sab-.5)*.07;\n h=mix(h,fond,ec);h-=ec2*.055;h-=f*.22+trou*.14;\n return vec4(h,ec,f,lev+ec2*2.);}\n",
+    "inputs": [],
+    "instance": "",
+    "name": "relief",
+    "outputs": [
+     {
+      "rgba": "$(name_uv)_r",
+      "type": "rgba"
+     }
+    ],
+    "parameters": []
+   }
+  },
+  {
+   "name": "tampon",
+   "node_position": {
+    "x": -650,
+    "y": 0
+   },
+   "parameters": {
+    "f32": true,
+    "filter": true,
+    "mipmap": false,
+    "size": 11
+   },
+   "type": "buffer"
+  },
+  {
+   "name": "couleur",
+   "node_position": {
+    "x": -400,
+    "y": 0
+   },
+   "parameters": {},
+   "seed_int": 0,
+   "type": "shader",
+   "shader_model": {
+    "code": "vec4 $(name_uv)_h=$h($uv);vec4 $(name_uv)_c=MT_C($uv,$(name_uv)_h);",
+    "global": "\nfloat mt_h(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}\nvec2 mt_h2(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}\nfloat mt_n(vec2 uv,vec2 per,float s){vec2 p=uv*per;vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);\nfloat a=mt_h(mod(i,per)+s),b=mt_h(mod(i+vec2(1.,0.),per)+s),c=mt_h(mod(i+vec2(0.,1.),per)+s),d=mt_h(mod(i+vec2(1.,1.),per)+s);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}\nfloat mt_fbm(vec2 uv,vec2 per,int o,float g,float s){float r=0.,a=1.,t=0.;for(int i=0;i<o;i++){r+=a*mt_n(uv,per,s+float(i)*17.3);t+=a;a*=g;per*=2.;}return r/t;}\nvec2 mt_w(vec2 uv,vec2 per,int o,float s){return vec2(mt_fbm(uv,per,o,.5,s),mt_fbm(uv,per,o,.5,s+71.7))-.5;}\nvec4 mt_v(vec2 uv,vec2 per,float s){vec2 p=uv*per,i=floor(p),f=fract(p);vec2 mg=vec2(0.),mr=vec2(0.);float md=8.;\nfor(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(float(x),float(y));vec2 r=g+.12+.76*mt_h2(mod(i+g,per)+s)-f;float d=dot(r,r);if(d<md){md=d;mr=r;mg=g;}}\nfloat e=8.;for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){vec2 g=mg+vec2(float(x),float(y));vec2 r=g+.12+.76*mt_h2(mod(i+g,per)+s)-f;if(dot(mr-r,mr-r)>.00001)e=min(e,dot(.5*(mr+r),normalize(r-mr)));}\nreturn vec4(sqrt(md),e,mt_h(mod(i+mg,per)+s+5.5),mt_h(mod(i+mg,per)+s+9.1));}\nfloat mt_s(float a,float b,float x){return smoothstep(a,b,x);}\n// bois : renvoie hauteur, cerne sombre, noeud, fente\nvec4 mt_bois(vec2 uv){\n float k=0.,hal=0.;vec2 dep=vec2(0.);\n vec2 per=vec2(5.,3.);vec2 p=uv*per,i=floor(p),f=fract(p);\n for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(float(x),float(y));vec2 id=mod(i+g,per)+3.7;if(mt_h(id+4.4)>.3)continue;\n  vec2 r=(g+.2+.6*mt_h2(id)-f)/per;float t=.008+.012*mt_h(id+8.8);float d=length(r*vec2(1.,.55));\n  hal=max(hal,exp(-d*d/(t*t*9.)));k=max(k,1.-smoothstep(t*.75,t,d+(mt_n(uv,vec2(90.),2.)-.5)*.006));dep.x-=r.x/(d+.006)*t*1.1*exp(-d*d/(t*t*14.));}\n vec2 q=uv+dep;q.x+=(mt_fbm(uv,vec2(5.,2.),4,.5,31.)-.5)*.055;\n float cerne=mt_fbm(q,vec2(34.,1.),4,.62,3.);cerne=mt_s(.38,.68,cerne);\n float fib=mt_fbm(q,vec2(120.,4.),4,.75,12.);float fin=mt_fbm(q,vec2(520.,20.),2,.7,41.);\n float am=mt_s(.50,.72,mt_fbm(q,vec2(9.,2.),3,.5,77.));\n float l=abs(mt_fbm(q,vec2(22.,1.),3,.45,55.)-.5);float fe=(1.-smoothstep(.0015,.006+.012*am,l))*am;\n float l2=abs(mt_fbm(q,vec2(60.,3.),2,.5,58.)-.5);fe=max(fe,(1.-smoothstep(.002,.02,l2))*mt_s(.5,.7,mt_fbm(uv,vec2(14.,5.),3,.5,91.))*.7);\n fe*=1.-k;\n float h=.62+(.5-cerne)*.20+(fib-.5)*.17+(fin-.5)*.15-fe*.5+hal*.05-k*.05*(1.-fib);\n return vec4(h,cerne*.6+(1.-fib)*.4,k+hal*.35*(1.-k),fe);}\n\nvec4 MT_C(vec2 uv,vec4 h){\n float big=mt_fbm(uv,vec2(2.),5,.55,200.),moy=mt_fbm(uv,vec2(9.),5,.6,210.),pet=mt_fbm(uv,vec2(60.),4,.65,220.);float sab=mt_n(uv,vec2(640.),3.);\n vec3 c=mix(vec3(.255,.228,.172),vec3(.335,.308,.245),mt_s(.3,.7,big*.5+moy*.5));\n c=mix(c,vec3(.40,.385,.335),mt_s(.55,.75,moy*.6+pet*.4)*.5);\n c=mix(c,vec3(.19,.165,.12),mt_s(.52,.72,mt_fbm(uv+.3,vec2(4.),6,.62,230.))*.45);\n float p2=step(1.5,h.a);c=mix(c,c*vec3(.80,.77,.72),p2);\n c*=.90+.2*pet;c*=.95+.1*sab;\n vec2 ug=uv+mt_w(uv,vec2(170.),2,5.)*.006;vec4 gr=mt_v(ug,vec2(190.),13.);vec4 gs=mt_v(ug+.31,vec2(78.),14.);vec3 f=mix(vec3(.20,.165,.118),vec3(.29,.245,.18),moy)*(.72+.5*pet);f=mix(f,mix(vec3(.10,.085,.07),vec3(.34,.30,.235),fract(gr.w*7.3)),mt_s(.40*gr.w,.2*gr.w,gr.x)*step(.3,gr.z)*.55);f=mix(f,mix(vec3(.12,.11,.10),vec3(.33,.28,.21),fract(gs.w*5.1)),mt_s(.42*gs.w,.3*gs.w,gs.x)*step(.72,gs.z)*.75);\n c=mix(c,f,h.y);c=mix(c,vec3(.45,.43,.385),h.a*(1.-p2)*(1.-h.y)*.35);\n c*=1.-.72*h.z;\n return vec4(pow(c,vec3(1./2.2)),clamp(.86+(pet-.5)*.16-h.a*.02+h.y*.05,0.,1.));}\n",
+    "inputs": [
+     {
+      "name": "h",
+      "label": "",
+      "type": "rgba",
+      "default": "vec4(0.5)"
+     }
+    ],
+    "instance": "",
+    "name": "couleur",
+    "outputs": [
+     {
+      "rgb": "$(name_uv)_c.rgb",
+      "type": "rgb"
+     },
+     {
+      "f": "$(name_uv)_c.a",
+      "type": "f"
+     },
+     {
+      "f": "$(name_uv)_h.x",
+      "type": "f"
+     }
+    ],
+    "parameters": []
+   }
+  },
+  {
+   "name": "normale",
+   "node_position": {
+    "x": 0,
+    "y": 100
+   },
+   "parameters": {
+    "buffer": 1,
+    "param2": 0,
+    "size": 11,
+    "strength": 1.1
+   },
+   "type": "normal_map2"
+  },
+  {
+   "name": "occlusion",
+   "node_position": {
+    "x": 0,
+    "y": 250
+   },
+   "parameters": {
+    "param0": 11,
+    "param1": 18,
+    "param2": 1.5,
+    "param3": 1
+   },
+   "type": "occlusion2"
+  },
+  {
+   "name": "Material",
+   "node_position": {
+    "x": 400,
+    "y": 0
+   },
+   "parameters": {
+    "albedo_color": {
+     "a": 1,
+     "b": 1,
+     "g": 1,
+     "r": 1,
+     "type": "Color"
+    },
+    "ao": 1,
+    "depth_scale": 0.5,
+    "emission_energy": 1,
+    "metallic": 0,
+    "normal": 1,
+    "roughness": 1,
+    "size": 11,
+    "sss": 0
+   },
+   "seed_int": 0,
+   "type": "material",
+   "export_paths": {}
+  }
+ ],
+ "parameters": {},
+ "seed_int": 0,
+ "shortdesc": "",
+ "type": "graph"
+}
