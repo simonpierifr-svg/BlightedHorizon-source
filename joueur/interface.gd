@@ -14,7 +14,7 @@ var rendu := 0
 var qualite := 2
 var plein_ecran := true
 var auto_qualite := true        ## lu par jeu/ ; choisir une qualité à la main le met sur Non
-var volumes := {"son": 1.0, "musique": 1.0}
+var volumes := {"son": 1.0, "musique": 1.0, "voix": 1.0}
 var sac: InventaireJoueur
 
 var _racine: Control
@@ -194,7 +194,7 @@ func _style(c: Color, b := Color(0, 0, 0, 0)) -> StyleBoxFlat:
 func _monter_pause() -> void:
 	_pause = Control.new(); _pause.visible = false; _racine.add_child(_pause)
 	var f := ColorRect.new(); f.color = Color(0.012, 0.014, 0.015, 0.84); f.set_anchors_preset(Control.PRESET_FULL_RECT); _pause.add_child(f)
-	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 4); _pause.add_child(v); v.set_anchors_preset(Control.PRESET_CENTER_LEFT); v.position = Vector2(150, -385); v.custom_minimum_size = Vector2(640, 0)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 4); _pause.add_child(v); v.set_anchors_preset(Control.PRESET_CENTER_LEFT); v.position = Vector2(150, -413); v.custom_minimum_size = Vector2(640, 0)
 	var t := _texte(v, 40, CLAIR, _fine, HORIZONTAL_ALIGNMENT_LEFT, Rect2()); t.text = "Pause"; _titre_menu = t
 	var e := Control.new(); e.custom_minimum_size = Vector2(0, 26); v.add_child(e)
 	_bouton(v, "Reprendre", fermer_pause)
@@ -205,18 +205,18 @@ func _monter_pause() -> void:
 	_choix(v, "Qualité automatique", func() -> String: return "Oui" if auto_qualite else "Non", func(_d: int) -> void: auto_qualite = not auto_qualite)
 	_choix(v, "Résolution de rendu", func() -> String: return RENDUS[rendu][0], func(d: int) -> void: rendu = wrapi(rendu + d, 0, RENDUS.size()); _appliquer_rendu())
 	_choix(v, "Plein écran", func() -> String: return "Oui" if plein_ecran else "Non", func(_d: int) -> void: plein_ecran = not plein_ecran; _appliquer_ecran())
-	for k: String in ["Son", "Musique"]: _choix(v, k, func() -> String: return "%d %%" % roundi(float(volumes[k.to_lower()]) * 100.0), func(d: int) -> void: volumes[k.to_lower()] = clampf(snappedf(float(volumes[k.to_lower()]) + d * 0.1, 0.1), 0.0, 1.0); appliquer_volumes())
+	for k: String in ["Son", "Musique", "Voix"]: _choix(v, k, func() -> String: return "%d %%" % roundi(float(volumes[k.to_lower()]) * 100.0), func(d: int) -> void: volumes[k.to_lower()] = clampf(snappedf(float(volumes[k.to_lower()]) + d * 0.1, 0.1), 0.0, 1.0); appliquer_volumes())
 	_bouton(v, "Quitter le jeu", func() -> void: _enregistrer(); get_tree().quit())
 	_relier()
 
-## Chaîne la navigation entre les lignes montrées : « Son » et « Musique » n'existent que si leur bus existe.
+## Chaîne la navigation entre les lignes montrées : « Son », « Musique » et « Voix » n'existent que si leur bus existe.
 func _relier() -> void:
-	for k: String in ["Son", "Musique"]: ((_lignes_valeur[k] as Label).get_parent() as Control).visible = _bus(k.to_lower()) >= 0
+	for k: String in ["Son", "Musique", "Voix"]: ((_lignes_valeur[k] as Label).get_parent() as Control).visible = _bus(k.to_lower()) >= 0
 	var l: Array = _lignes.filter(func(c: Control) -> bool: return c.visible)
 	for i in l.size():
 		var c: Control = l[i]; c.focus_neighbor_top = c.get_path_to(l[wrapi(i - 1, 0, l.size())]); c.focus_neighbor_bottom = c.get_path_to(l[wrapi(i + 1, 0, l.size())]); c.focus_neighbor_left = c.get_path_to(c); c.focus_neighbor_right = c.get_path_to(c)
 
-func _bus(quoi: String) -> int: return SonsJoueur.trouve_bus(["Son", "Sons", "Bruitages", "SFX"] if quoi == "son" else ["Musique", "Musiques", "Music"])
+func _bus(quoi: String) -> int: return SonsJoueur.trouve_bus(["Son", "Sons", "Bruitages", "SFX"] if quoi == "son" else ["Voix"] if quoi == "voix" else ["Musique", "Musiques", "Music"])
 
 func appliquer_volumes() -> void:
 	for k: String in volumes:

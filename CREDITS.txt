@@ -248,3 +248,6 @@ Voix d'Élise Varenne : synthèse Piper (https://github.com/OHF-Voice/piper1-gpl
 
 Matières rouille, bois peint, enduit : réalisées avec Material Maker (Rodolphe Suescun et contributeurs, MIT).
 Feu, fumée et explosions : simulation et images originales de ce projet.
+
+Voix françaises : voix de synthèse créées pour ce jeu avec Qwen3-TTS (Alibaba Cloud, licence Apache 2.0). Aucune personne réelle n'est imitée.
+Sirène du quai nord : fabriquée par le code de ce projet.

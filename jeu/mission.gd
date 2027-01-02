@@ -206,7 +206,9 @@ func _butin() -> void:
 
 # ------------------------------------------------------------------ paroles et lecture
 func _dire(t: String, d: float) -> void:
+	d = Voix.duree(t, d)
 	_t_dit = d + 0.3
+	Voix.dire(t)
 	if joueur and joueur.has_method("message"):
 		joueur.call("message", t, d)
 
@@ -216,6 +218,7 @@ func _dialogue(l: Array) -> void:
 func _lire(cle: String, apres: Callable = Callable()) -> void:
 	if lecture:
 		return
+	Voix.taire()
 	lecture = LectureFeuille.new()
 	add_child(lecture)
 	lecture.fermee.connect(func() -> void:
@@ -302,6 +305,7 @@ func _reussie() -> void:
 func filmer(nom: String) -> void:
 	guide.visible = false
 	_dits.clear()
+	Voix.taire()
 	if joueur.has_method("message"):
 		joueur.call("message", "", 0.0)
 	joueur.set("actif", false)
@@ -416,6 +420,7 @@ func _controler(s: Dictionary) -> void:
 			_suivis[i.get_instance_id()] = true
 			i.connect("tue", func(_a: Variant = null, _b: Variant = null) -> void: tues += 1)
 	if joueur.get("vivant") == false:
+		Voix.taire()
 		return
 	var p := joueur.global_position
 	for r: Array in Recit.REMARQUES:
@@ -423,6 +428,11 @@ func _controler(s: Dictionary) -> void:
 		if not nom in _pris and etape >= Recit.rang(r[4]) and etape <= Recit.rang(r[5]) and Vector2(p.x - r[1], p.z - r[2]).length() < r[3]:
 			_pris.append(nom)
 			_dialogue([[r[6], 5.0]])
+	for o: Array in Recit.ONDES:
+		if o[1] == s["id"] and _t >= float(o[2]) and _dits.is_empty() and not o[0] in _pris:
+			_pris.append(o[0])
+			_dialogue([[o[3], 7.0]])
+			break
 	match s["type"]:
 		"aller":
 			if _loin(_but()) < float(s["r"]) and (not s.has("cine") or _calme(12.0) or _loin(_but()) < float(s["r"]) * 0.4):
@@ -459,6 +469,14 @@ func _tenir() -> void:
 		_vague += 1
 	if _replique < Recit.REPLIQUES.size() and _t >= float(Recit.REPLIQUES[_replique][0]):
 		_dire(Recit.REPLIQUES[_replique][1], 6.0)
+		# la sirène promise par Morel monte au loin, au nord
+		if str(Recit.REPLIQUES[_replique][1]).begins_with("Morel"):
+			var so := AudioStreamPlayer.new()
+			so.stream = load("res://sons/histoire/sirene.ogg")
+			so.volume_db = -13.0
+			so.finished.connect(so.queue_free)
+			add_child(so)
+			create_tween().tween_callback(so.play).set_delay(8.0)
 		_replique += 1
 	if _t >= Recit.DUREE_APPEL and joueur.get("vivant") != false:
 		guide.jauge("", 0.0)

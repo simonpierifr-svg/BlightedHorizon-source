@@ -36,7 +36,7 @@ func _ready() -> void:
 	add_child(mo); add_child(j); add_child(me)
 	for n: String in ScenesHistoire.FILMS:
 		var bon := true
-		for p: Dictionary in ScenesHistoire.FILMS[n]:
+		for p: Dictionary in Voix.caler(ScenesHistoire.FILMS[n]):
 			for x: Array in p.get("textes", []): bon = bon and float(x[1]) <= float(p["duree"]) and float(x[1]) - float(x[0]) >= str(x[2]).length() / 24.0
 			for x: Array in p.get("sons", []): bon = bon and (x[1] == "souffle" or ResourceLoader.exists(x[1]))
 			for a: Dictionary in p.get("acteurs", []): bon = bon and ResourceLoader.exists("res://import/Infecte_%s/Infecte_%s.gltf" % [a.modele, a.modele])

@@ -1,4 +1,4 @@
-# Blighted Horizon, version Godot 3
+# Blighted Horizon, version Godot 4
 
 Un morceau d'île jouable, refait sous Godot 4.8, pour le comparer à la version Unity. Les deux versions s'installent côte à côte : celle-ci ne remplace rien.
 
@@ -19,6 +19,11 @@ Depuis trois soirs, la voix d'Élise ne passe plus à la radio. Sacha part la ch
 Cinq chapitres, 20 étapes, 9 cinématiques. Compte 15 à 20 minutes. Un repère orange suit les sentiers et indique la distance ; si tu te perds, le jeu te redit où aller. Après une mort, tu repars au début de l'étape.
 
 Pour passer une cinématique : maintiens **croix**. La partie s'enregistre toute seule, et l'écran titre propose **Continuer**. Une partie commencée dans la version 2 est reprise au bon endroit de la nouvelle histoire.
+
+## Nouveau dans la version 4
+- **Tout est dit en français** : narration, Sacha, Élise, le capitaine du Vigilant, la ferme du Ruisseau, le caporal Morel, et la personne qui a écrit chaque feuille. Les sous-titres restent affichés aussi longtemps que la voix. Ce sont des voix de synthèse.
+- **Options** : réglage **Voix** à part. La musique baisse un peu quand quelqu'un parle.
+- **Histoire enrichie** : le récepteur capte en chemin les messages qu'Élise avait laissés, et un homme de la Garde, Morel, abandonné au quai nord. Ce que Sacha a réparé compte dans l'histoire. L'appel et la fin sont réécrits.
 
 ## Nouveau dans la version 3
 - **Presque tout se casse**, chaque matière avec sa résistance : enduit, pierres et mortier, poutres, planches, tuiles, vitres, câbles, meubles, caisses, sacs de sable, arbres. Les murs montrent leur intérieur, les débris tombent et restent, les trous se traversent.

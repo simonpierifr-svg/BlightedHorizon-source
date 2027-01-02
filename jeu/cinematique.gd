@@ -40,7 +40,7 @@ var _lampe: OmniLight3D
 func lancer(m: Node3D, j: Node3D, plans_: Array, musique: String = "") -> void:
 	monde = m
 	joueur = j
-	plans = plans_
+	plans = Voix.caler(plans_)
 	cam = Camera3D.new()
 	cam.far = 1500.0
 	cam.near = 0.06
@@ -256,6 +256,11 @@ func _declencher() -> void:
 			_faits[x] = true
 			_son(x[1], x[2] if x.size() > 2 else 0.0)
 
+	for x: Array in p.get("textes", []):
+		if t >= float(x[0]) and not _faits.has(x):
+			_faits[x] = true
+			Voix.dire(x[2])
+
 func _son(chemin: String, db: float) -> void:
 	var f: AudioStream = null
 	if chemin == "souffle":
@@ -294,6 +299,7 @@ func passer() -> void:
 	if fini:
 		return
 	passee = true
+	Voix.taire()
 	while i < plans.size():
 		t = 1e6
 		for x: Array in plans[i].get("evts", []):

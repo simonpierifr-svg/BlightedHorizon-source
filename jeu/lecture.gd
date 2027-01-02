@@ -8,6 +8,7 @@ var _t: float = 0.0
 var _part: bool = false
 var _racine: Control
 var _touche: Control
+var _voix: AudioStreamPlayer
 
 func ouvrir(titre: String, texte: String, j: Node3D) -> void:
 	_joueur = j
@@ -66,6 +67,12 @@ func ouvrir(titre: String, texte: String, j: Node3D) -> void:
 	b.pitch_scale = 0.8
 	add_child(b)
 	b.play()
+	# la personne qui a écrit la feuille la lit, jusqu'à ce qu'on la repose
+	_voix = Voix.lecteur()
+	_voix.stream = Voix.flux(texte)
+	add_child(_voix)
+	if _voix.stream:
+		create_tween().tween_callback(_voix.play).set_delay(0.5)
 
 ## Papier jauni, plus sombre au bord.
 static func _papier() -> ImageTexture:
@@ -89,6 +96,7 @@ func _process(d: float) -> void:
 	_racine.modulate.a = move_toward(_racine.modulate.a, 0.0 if _part else 1.0, d * 5.0)
 	_touche.queue_redraw()
 	if _part:
+		_voix.volume_db -= d * 120.0
 		if _racine.modulate.a <= 0.0 and not _appui():
 			get_tree().paused = false
 			_joueur.set("actif", true)

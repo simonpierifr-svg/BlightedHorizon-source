@@ -110,18 +110,29 @@ func _piece(chemin: String) -> Node3D:
 		return null
 	return (load(chemin) as PackedScene).instantiate() as Node3D
 
-## Deux bus réglables dans le menu : la musique, et tout le reste.
+## Trois bus réglables dans le menu : la musique, les voix, et tout le reste.
 func _bus_audio() -> void:
-	for n: String in ["Son", "Musique"]:
+	for n: String in ["Son", "Musique", "Voix"]:
 		if AudioServer.get_bus_index(n) < 0:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, n)
+	# la musique s'efface un peu sous les voix
+	var m := AudioServer.get_bus_index("Musique")
+	if AudioServer.get_bus_effect_count(m) == 0:
+		var c := AudioEffectCompressor.new()
+		c.sidechain = &"Voix"
+		c.threshold = -32.0
+		c.ratio = 3.0
+		c.attack_us = 2000.0
+		c.release_ms = 600.0
+		AudioServer.add_bus_effect(m, c)
 	get_tree().node_added.connect(_ranger_son)
+	Voix.installer(self)
 
 func _ranger_son(n: Node) -> void:
 	if (n is AudioStreamPlayer or n is AudioStreamPlayer3D) and n.get("bus") == &"Master":
 		var s: AudioStream = n.get("stream")
-		n.set("bus", &"Musique" if s and "/music/" in s.resource_path else &"Son")
+		n.set("bus", &"Musique" if s and ("/music/" in s.resource_path or "/histoire/theme_" in s.resource_path) else &"Son")
 
 func _ecran() -> CanvasLayer:
 	var c := CanvasLayer.new()

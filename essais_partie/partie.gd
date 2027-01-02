@@ -60,6 +60,8 @@ func _vie() -> void:
 	relacher()
 	dire("BILAN %d OK / %d ; échecs : %s" % [ok, ok + ko, rates]); bilan_coince()
 	dire("temps de jeu %.0f s, temps réel %d s" % [t, (Time.get_ticks_msec() - murs) / 1000])
+	var tous: Array = load("res://jeu/outils/repliques.gd").call("liste"); var muets: Array = tous.filter(func(x: Dictionary) -> bool: return not Voix.dites.has(x["texte"])).map(func(x: Dictionary) -> String: return x["qui"] + ":" + str(x["texte"]).left(34).replace("\n", " "))
+	dire("VOIX dites en jeu %d / %d ; pas entendues : %s" % [tous.size() - muets.size(), tous.size(), muets])
 	get_tree().quit()
 
 ## attend que main.tscn ait posé monde, joueur, meute (et mission si passer)

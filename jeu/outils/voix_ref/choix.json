@@ -1,0 +1,42 @@
+{
+ "sacha": [
+  "sacha.flac",
+  "Trois soirs que je n'entends plus sa voix. Je répare des lignes, moi, je ne sais pas chercher les gens. Mais je ne peux plus attendre."
+ ],
+ "elise": [
+  "elise.flac",
+  "Sacha, écoute-moi bien. J'ai lu leur texte une seule fois, et je le regrette encore. Prends soin de toi, et ne reste pas dans le noir."
+ ],
+ "narration": [
+  "narration.flac",
+  "L'île était fermée depuis des semaines. Plus personne n'entrait, plus personne ne sortait. Et chaque soir, la radio parlait encore."
+ ],
+ "vigilant": [
+  "vigilant.flac",
+  "Ici le Vigilant. Je suis à deux milles de la côte, moteur lent. Je vous entends bien. Ne quittez pas ce canal, j'arrive."
+ ],
+ "ferme": [
+  "ferme.flac",
+  "Allô ? Il y a quelqu'un ? On est encore là, nous autres, dans la grange. On n'osait plus répondre à personne."
+ ],
+ "greffe": [
+  "greffe.flac",
+  "Registre du matin. Douze arrivées, aucune sortie. Il manque des couvertures, et l'eau sera coupée à dix-huit heures."
+ ],
+ "officier": [
+  "officier.flac",
+  "Le départ est fixé à six heures. Aucun civil ne sera informé. Ce document doit être détruit après lecture."
+ ],
+ "pecheur": [
+  "pecheur.flac",
+  "J'ai quarante ans de mer derrière moi. Ils ont coulé mon bateau devant moi, sans même me regarder."
+ ],
+ "soldat": [
+  "soldat.flac",
+  "On ne sait plus sur qui on tire. Le sergent est parti dans le fossé, et il n'est pas revenu. Je veux rentrer chez moi."
+ ],
+ "mere": [
+  "mere.flac",
+  "Mets ton manteau, mon cœur. Demain on marche toute la journée, et après on dormira au chaud, c'est promis."
+ ]
+}
