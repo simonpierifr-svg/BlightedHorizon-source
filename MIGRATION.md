@@ -1,6 +1,6 @@
 # MIGRATION : du jeu Godot vers Unreal Engine 5
 
-Phase 1, partie faite sans le PC : lecture du projet Godot (branche `godot`, commit 7c707e26f836, environ 9 700 lignes). Valeurs relevées dans le code. Reste à faire sur le PC : version d'Unreal, Visual Studio, pilote et place disque.
+Phase 1, partie faite sans le PC : lecture du projet Godot (branche `godot`, commit 451ba9f8cdaf, environ 9 700 lignes). Valeurs relevées dans le code. Reste à faire sur le PC : version d'Unreal, Visual Studio, pilote et place disque.
 
 Distances en mètres ici ; Unreal compte en centimètres (x 100).
 
@@ -83,6 +83,7 @@ Six modèles et leur santé : Rôdeur 100, Femme 85, Hazmat 120 (plus lent), Ouv
 - [ ] 3 lectures obligatoires et 5 feuilles facultatives, 7 remarques au passage
 - [ ] Combats : 3 dans la maison, 5 au convoi ; appel radio de 100 s avec vagues de 5, 6 et 8 (à 3, 34 et 66 s), à moins de 45 m du camp
 - [ ] Cinématique passée en tenant croix 0,8 s, sans perdre d'évènement
+- [ ] 103 paroles doublées en français (`sons/voix/fr`), sous-titres calés sur les voix ; 7 messages captés par le récepteur ; réglage Voix
 - [ ] Fusée rouge, bateau, écran de fin avec temps, infectés abattus et morts ; rejouer
 - [ ] Sauvegarde à chaque étape et toutes les 45 s au calme. Les parties Godot ne passeront pas dans Unreal
 
