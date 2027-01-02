@@ -1,6 +1,6 @@
 ---
 tags: [codex, objets]
-état: à refaire
+état: bon
 identifiant: "monture_barque"
 ---
 # Barque à moteur
@@ -9,7 +9,7 @@ identifiant: "monture_barque"
 
 Traverse la mer et les lacs. Apparaît sur l'eau la plus proche.
 
-**État : à refaire.** Un rond marron, et en jeu une barque en boîtes. Refaite dans la prochaine version.
+**État : bon.** Refaite : vraie barque à moteur. *(La photo ci-dessus date d'avant la correction.)*
 
 | Détail | Valeur |
 |---|---|

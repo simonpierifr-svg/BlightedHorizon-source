@@ -30,4 +30,4 @@
 - [[Touffes d’herbe]]
 - [[Tronc mort]]
 
-Retour : [[Accueil]]
+Retour : [[Accueil Blighted Horizon]]

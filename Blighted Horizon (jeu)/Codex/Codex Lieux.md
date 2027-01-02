@@ -52,4 +52,4 @@
 - [[Village de pêcheurs]]
 - [[Ville de Harlow]]
 
-Retour : [[Accueil]]
+Retour : [[Accueil Blighted Horizon]]

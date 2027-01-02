@@ -100,4 +100,4 @@
 - [[Étagère métallique étroite]]
 - [[Étau]]
 
-Retour : [[Accueil]]
+Retour : [[Accueil Blighted Horizon]]

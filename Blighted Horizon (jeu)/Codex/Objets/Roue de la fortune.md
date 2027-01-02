@@ -1,6 +1,6 @@
 ---
 tags: [codex, objets]
-état: à refaire
+état: moyen
 identifiant: "roue"
 ---
 # Roue de la fortune
@@ -9,7 +9,7 @@ identifiant: "roue"
 
 Camp des Nomades : on mise des bons, la roue décide.
 
-**État : à refaire.** Un rond jaune à la place. Corrigé dans la prochaine version.
+**État : moyen.** Vraie roue de loterie, mais son icône penche. *(La photo ci-dessus date d'avant la correction.)*
 
 | Détail | Valeur |
 |---|---|

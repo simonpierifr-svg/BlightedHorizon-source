@@ -57,4 +57,4 @@
 - [[Vieux parquet]]
 - [[Écorce]]
 
-Retour : [[Accueil]]
+Retour : [[Accueil Blighted Horizon]]

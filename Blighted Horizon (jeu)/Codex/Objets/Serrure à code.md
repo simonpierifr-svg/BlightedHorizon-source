@@ -1,6 +1,6 @@
 ---
 tags: [codex, objets]
-état: à refaire
+état: bon
 identifiant: "serrure_code"
 ---
 # Serrure à code
@@ -9,7 +9,7 @@ identifiant: "serrure_code"
 
 Se pose sur une porte ou un coffre : choisis un code à 4 chiffres ; qui le connaît peut entrer.
 
-**État : à refaire.** Icône vue de dos : on ne voit pas le clavier. Corrigé dans la prochaine version.
+**État : bon.** Clavier et écran visibles. *(La photo ci-dessus date d'avant la correction.)*
 
 | Détail | Valeur |
 |---|---|

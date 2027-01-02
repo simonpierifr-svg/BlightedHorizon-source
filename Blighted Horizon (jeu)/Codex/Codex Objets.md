@@ -1,19 +1,6 @@
 # Codex Objets
 
-146 éléments : 79 bon, 56 moyen, 11 à refaire.
-
-## À refaire
-- [[Barque à moteur]]
-- [[Carreau]]
-- [[Carte d'accès bleue]]
-- [[Carte d'accès rouge]]
-- [[Carte d'accès verte]]
-- [[Combinaison NRBC]]
-- [[Métal raffiné]]
-- [[Roue de la fortune]]
-- [[Serrure à code]]
-- [[Veste en panneaux]]
-- [[Âne de bât]]
+146 éléments : 85 bon, 61 moyen.
 
 ## Moyen
 - [[Arc]]
@@ -24,6 +11,9 @@
 - [[Batterie]]
 - [[Bons de la Garde]]
 - [[Canne à pêche]]
+- [[Carte d'accès bleue]]
+- [[Carte d'accès rouge]]
+- [[Carte d'accès verte]]
 - [[Cartouches de chevrotine]]
 - [[Casque de chantier]]
 - [[Casque en os]]
@@ -63,6 +53,7 @@
 - [[Poncho en peau]]
 - [[Pupitre de l'excavatrice]]
 - [[Revolver]]
+- [[Roue de la fortune]]
 - [[Sac de couchage]]
 - [[Seringue de soin]]
 - [[Table de recherche]]
@@ -70,6 +61,7 @@
 - [[Torche]]
 - [[Tôle]]
 - [[Veste chaude]]
+- [[Âne de bât]]
 - [[Épée de récupération]]
 - [[Établi]]
 
@@ -81,6 +73,7 @@
 - [[Baies sauvages]]
 - [[Bandage]]
 - [[Bandana]]
+- [[Barque à moteur]]
 - [[Barre de céréales]]
 - [[Batte de baseball]]
 - [[Bois]]
@@ -94,6 +87,7 @@
 - [[Cadenas]]
 - [[Caillou]]
 - [[Carburant artisanal]]
+- [[Carreau]]
 - [[Cartouches artisanales]]
 - [[Champignon]]
 - [[Charbon]]
@@ -101,6 +95,7 @@
 - [[Charge de démolition]]
 - [[Coffre]]
 - [[Collecteur d'eau]]
+- [[Combinaison NRBC]]
 - [[Comptoir d'échange]]
 - [[Conserve]]
 - [[Conserve de thon]]
@@ -129,6 +124,7 @@
 - [[Masse]]
 - [[Massue en os]]
 - [[Munitions de fusil]]
+- [[Métal raffiné]]
 - [[Pantalon en peau]]
 - [[Pantalon en toile]]
 - [[Pied-de-biche]]
@@ -145,13 +141,15 @@
 - [[Ressort]]
 - [[Ruban adhésif]]
 - [[Sacs de sable]]
+- [[Serrure à code]]
 - [[Soufre]]
 - [[Table de vingt-et-un]]
 - [[Tissu]]
 - [[Trousse de soins]]
 - [[Tuyau métallique]]
+- [[Veste en panneaux]]
 - [[Viande crue]]
 - [[Viande cuite]]
 - [[Établi de réparation]]
 
-Retour : [[Accueil]]
+Retour : [[Accueil Blighted Horizon]]

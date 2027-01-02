@@ -1,6 +1,6 @@
 ---
 tags: [codex, objets]
-état: à refaire
+état: moyen
 identifiant: "carte_bleue"
 ---
 # Carte d'accès bleue
@@ -9,7 +9,7 @@ identifiant: "carte_bleue"
 
 Ouvre les portes à lecteur bleu (plateforme, cargo). Usage unique.
 
-**État : à refaire.** Icône vue de dos : les trois cartes se ressemblent. Corrigé dans la prochaine version.
+**État : moyen.** Vue de face, mais la couleur est trop pâle pour distinguer les trois cartes. *(La photo ci-dessus date d'avant la correction.)*
 
 | Détail | Valeur |
 |---|---|

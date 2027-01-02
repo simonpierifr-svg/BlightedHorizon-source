@@ -1,6 +1,6 @@
 ---
 tags: [codex, objets]
-état: à refaire
+état: bon
 identifiant: "veste_panneau"
 ---
 # Veste en panneaux
@@ -9,7 +9,7 @@ identifiant: "veste_panneau"
 
 Panneaux routiers cousus : solide.
 
-**État : à refaire.** Plaque sombre unie. Refaite dans la prochaine version.
+**État : bon.** Refaite avec de vrais panneaux de signalisation. *(La photo ci-dessus date d'avant la correction.)*
 
 | Détail | Valeur |
 |---|---|

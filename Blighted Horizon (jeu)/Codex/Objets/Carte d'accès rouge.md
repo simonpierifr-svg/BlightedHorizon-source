@@ -1,6 +1,6 @@
 ---
 tags: [codex, objets]
-état: à refaire
+état: moyen
 identifiant: "carte_rouge"
 ---
 # Carte d'accès rouge
@@ -9,7 +9,7 @@ identifiant: "carte_rouge"
 
 Ouvre la salle forte du bunker. Usage unique.
 
-**État : à refaire.** Icône vue de dos : les trois cartes se ressemblent. Corrigé dans la prochaine version.
+**État : moyen.** Vue de face, mais la couleur est trop pâle pour distinguer les trois cartes. *(La photo ci-dessus date d'avant la correction.)*
 
 | Détail | Valeur |
 |---|---|

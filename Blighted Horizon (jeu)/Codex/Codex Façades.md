@@ -22,4 +22,4 @@
 - [[Fenêtre vide]]
 - [[Fenêtre vitrée]]
 
-Retour : [[Accueil]]
+Retour : [[Accueil Blighted Horizon]]

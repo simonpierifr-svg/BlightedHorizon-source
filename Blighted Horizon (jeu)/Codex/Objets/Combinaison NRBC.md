@@ -1,6 +1,6 @@
 ---
 tags: [codex, objets]
-état: à refaire
+état: bon
 identifiant: "combinaison"
 ---
 # Combinaison NRBC
@@ -9,7 +9,7 @@ identifiant: "combinaison"
 
 Étanche : immunise contre le brouillard toxique.
 
-**État : à refaire.** Bonhomme jaune gonflé. Refaite dans la prochaine version.
+**État : bon.** Refaite : vraie combinaison avec masque, gants et bottes. *(La photo ci-dessus date d'avant la correction.)*
 
 | Détail | Valeur |
 |---|---|

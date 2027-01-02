@@ -1,6 +1,6 @@
 ---
 tags: [codex, objets]
-état: à refaire
+état: bon
 identifiant: "carreau"
 ---
 # Carreau
@@ -9,7 +9,7 @@ identifiant: "carreau"
 
 Pour l'arbalète.
 
-**État : à refaire.** L’icône montre une poutre au lieu du carreau. Corrigé dans la prochaine version.
+**État : bon.** Vrai carreau, bien reconnaissable. *(La photo ci-dessus date d'avant la correction.)*
 
 | Détail | Valeur |
 |---|---|

@@ -22,4 +22,4 @@
 - [[Âne]]
 - [[Écorché]]
 
-Retour : [[Accueil]]
+Retour : [[Accueil Blighted Horizon]]

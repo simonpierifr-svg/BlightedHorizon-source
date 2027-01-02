@@ -1,4 +1,31 @@
 # Nouveautés
+- **Corps** : un infecté tué tombe selon la physique, poussé par la balle, le coup ou l'explosion, et se pose sur le relief. Une balle traverse un corps déjà mort.
+- **Foules** : les infectés d'un groupe gardent leurs distances au lieu de se rentrer dedans.
+- **Décor** : chaises, pneus, fûts, cartons, seaux et une soixantaine d'objets légers bougent sous les balles, les coups, les explosions et les véhicules.
+- **Explosions** : flammes, fumée, poussière et trace au sol refaites.
+- **Hordes** : les infectés éloignés sont dessinés avec beaucoup moins de triangles.
+- En multijoueur, tous les joueurs doivent avoir cette version.
+- **Lieux** : le complexe Helix a son contrôle routier et ses sas, le cargo échoué une vraie proue et une passerelle pour monter à bord, le village de vraies haies, le marais des mares et des roseaux ; carrière et ranch signalés et clôturés.
+- **Textures** : routes, falaises, tôles, sols, murs et plafonds refaits, avec beaucoup moins de répétitions.
+- **Objets** : 36 modèles refaits (outils de fortune, couteau, épée, minerais, grand coffre, munitions, poncho, protections en bois, sac de couchage, parachute, avion…) et vêtements, gants, masque à gaz et épaves retravaillés.
+- **Sauvegarde** : barricades du camp et caisses entamées sont enregistrées ; un objet abîmé ramassé reste abîmé ; reprendre une partie de nuit ne relance pas la vague d'infectés. Les anciennes parties restent lisibles.
+- **Bogues** : on descend de la barque sur le quai, un sac jeté ne passe plus derrière un mur ou au fond de l'eau.
+- **Objets lointains** : canapés, chaises, climatiseurs et lampadaires ne sont plus troués quand on les voit de loin.
+- **Loup** : il mord vraiment et tombe sur le flanc quand il meurt.
+- **Barque** : on ne voit plus la mer à travers la coque.
+- **Nuits sans pluie** plus claires loin des lampes.
+- **Fondations** fermées par-dessous ; icônes des cartes d'accès, de l'âne et de la roue corrigées.
+- **Dix lieux enrichis** : camp des nomades, camp de quarantaine, antenne radio, plateformes en mer, station d'épuration,
+  gare de triage, décharge, dôme, hôpital et supermarché ont leurs vraies installations.
+- **Tes constructions refaites** : planches, pierre, tôle et blindage en relief, murs, sols et fondations plus détaillés.
+- **Animaux** : sanglier entièrement refait, pelage du loup réparé, plus de tremblement au moment de mordre.
+- **Arbres et neige** : aiguilles refaites, neige qui ne se répète plus.
+- **Visages nets** : les infectés s'affichaient en basse définition de près ; le soldat infecté a un nouveau visage.
+- **Barque, combinaison, veste en panneaux et lingots** refaits ; icônes du sac photographiées du bon côté.
+- **Écran dégagé** : les jauges s'effacent quand tout va bien, la boussole montre la quête, taille de l'affichage réglable.
+- **Manette, dans le sac** : R3 divise une pile, L2 / R2 changent d'onglet de fabrication, CARRÉ fabrique.
+- **Plus d'objets perdus** : fourneau plein, sac de mort, fabrication annulée, rechargement de la partie ; on ne descend plus
+  de la barque au fond de l'eau ni dans un mur, et on réapparaît à côté du lit.
 - **Combat plus propre** : le sang épouse le sol au lieu de former des plaques, les membres arrachés gardent leur texture
   et ne deviennent plus roses, et les traces d'explosion ne sont plus des carrés noirs.
 - **Cadavres** : plus aucun reflet de plastique, et les nouveaux infectés en font partie.

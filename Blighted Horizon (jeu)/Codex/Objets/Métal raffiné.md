@@ -1,6 +1,6 @@
 ---
 tags: [codex, objets]
-état: à refaire
+état: bon
 identifiant: "metal_raffine"
 ---
 # Métal raffiné
@@ -9,7 +9,7 @@ identifiant: "metal_raffine"
 
 Métal de haute qualité : armures et armes avancées.
 
-**État : à refaire.** Blocs sans forme claire. Refait en lingots dans la prochaine version.
+**État : bon.** Refait : pile de lingots. *(La photo ci-dessus date d'avant la correction.)*
 
 | Détail | Valeur |
 |---|---|

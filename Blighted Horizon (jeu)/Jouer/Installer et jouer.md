@@ -1,7 +1,7 @@
 # Installer et jouer
 1. Bouton vert **Code** → **Download ZIP** (environ 3,9 Go).
 2. Extrais le zip (clic droit → *Extraire tout*).
-3. Double-clique sur **`INSTALLER.bat`** : il assemble les 39 parties, vérifie qu'aucune n'est abîmée,
+3. Double-clique sur **`INSTALLER.bat`** : il assemble les 40 parties, vérifie qu'aucune n'est abîmée,
    installe le jeu, crée un raccourci « Blighted Horizon » sur le Bureau et lance le jeu.
 
 Pour rejouer, utilise ce raccourci-là. Un raccourci fait à la main vers le jeu peut le bloquer au démarrage.

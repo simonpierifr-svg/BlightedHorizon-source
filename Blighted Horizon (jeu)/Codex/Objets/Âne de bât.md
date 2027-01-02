@@ -1,6 +1,6 @@
 ---
 tags: [codex, objets]
-état: à refaire
+état: moyen
 identifiant: "monture_ane"
 ---
 # Âne de bât
@@ -9,7 +9,7 @@ identifiant: "monture_ane"
 
 Monture robuste : marche, trot, galop (Maj). E pour monter et descendre.
 
-**État : à refaire.** Un rond gris à la place. Corrigé dans la prochaine version.
+**État : moyen.** Vrai âne, mais son icône penche. *(La photo ci-dessus date d'avant la correction.)*
 
 | Détail | Valeur |
 |---|---|

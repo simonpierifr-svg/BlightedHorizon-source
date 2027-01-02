@@ -18,4 +18,4 @@
 - [[Mur en bois]]
 - [[Sol]]
 
-Retour : [[Accueil]]
+Retour : [[Accueil Blighted Horizon]]
